@@ -3,7 +3,7 @@
 The nine planned classical/specialized milestones have scoped implementations.
 The base wheel installs only NIL; numerical backends remain explicit optional
 extras. Public sklearn APIs remain available through nil.sklearn. See
-[CLASSICAL_SPECIALIZED.md](CLASSICAL_SPECIALIZED.md) for contracts and acceptance.
+[CLASSICAL_SPECIALIZED.md](CLASSICAL_SPECIALIZED.md) for contracts and acceptance..
 
 | Area | Implemented | Beyond the accepted scope |
 |---|---|---|
