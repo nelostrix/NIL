@@ -89,7 +89,9 @@ class Trainer:
         self.torch = require("torch", "torch")
         if not isinstance(model, self.torch.nn.Module):
             raise TypeError("nil.train requires a torch.nn.Module; use nil.fit for classical models or nil.rl.train for control algorithms")
-        self.config = config or TrainingConfig()
+        if config is not None and not isinstance(config, TrainingConfig):
+            raise TypeError("config must be a TrainingConfig")
+        self.config = TrainingConfig() if config is None else config
         self.device = device(self.config.device)
         if self.config.precision != "fp32" and self.device.type not in {"cpu", "cuda"}:
             raise NotImplementedError("Mixed precision currently supports CPU/CUDA only")

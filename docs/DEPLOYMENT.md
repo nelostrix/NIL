@@ -114,8 +114,6 @@ Reports: `docs/benchmarks/2026-11-22-cgroup-kernel*.json` and
 `2026-11-22-tls-serving*.json`. These replace the earlier untested-delegation
 status for this supported user-unit setup. Interactive sessions without delegation
 still fail explicitly; GPU memory quotas remain unimplemented.
-<<<<<<< HEAD
-=======
 
 ## Observability and credential acceptance
 
@@ -152,4 +150,3 @@ errors are sanitized, periodic snapshots advance and final active counts are zer
 The minimum/current Linux CPU backend workflow reruns the service tests against
 the installed wheel. See [backend compatibility](BACKEND_COMPATIBILITY.md) for
 exact profiles and their evidence; no skipped case counts as acceptance.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

@@ -41,6 +41,20 @@ PROFILES={
         'exclude':'not cuda',
         'examples':(('deep_workflows.py','--architecture','cnn'),('deep_workflows.py','--architecture','lstm'),('deep_workflows.py','--architecture','transformer'),('image_classification.py',),('compact_research.py',)),
     },
+    'workflows': {
+        'packages': ('torch', 'numpy', 'Pillow', 'scikit-learn', 'pytest'),
+        'tests': (
+            'test_framework_contracts.py', 'test_documentation.py',
+            'test_seven_core.py', 'test_seven_classical.py',
+            'test_seven_media.py', 'test_seven_neural.py',
+        ),
+        'exclude': '',
+        'examples': (
+            ('knowledge_workflows.py',), ('statistical_workflows.py',),
+            ('representation_workflows.py',), ('media_workflows.py',),
+            ('graph_workflows.py',),
+        ),
+    },
 }
 
 

@@ -83,6 +83,23 @@ verified; dependency-free universal AI training is not implemented.
 
 ## Release verification
 
+The bundle builder checks that the wheel's Python files, offline help, kernel
+sources and workflow inventory match the source tree. The offline verifier
+installs the base wheel with normal dependency resolution, runs the CLI and
+removes the package. For a release upgrade, provide the previous accepted wheel
+to exercise replacing it and reading a native artifact generated before the
+upgrade.
+
+```sh
+python scripts/verify_core_install.py ./dist/candidate.whl \
+  --source nil-sdk/nil --previous-wheel ./previous/nil_sdk-0.2.1-py3-none-any.whl
+```
+
+The installed backend verifier runs outside the checkout. The `workflows`
+profile exercises the seven preview areas with their bundled examples on CPU
+using explicit `classical` and `vision` extras. FFmpeg/ffprobe decoding has a
+separate source acceptance test that runs when both executables are available.
+
 From the repository, with the development build tools already available:
 
 ```sh

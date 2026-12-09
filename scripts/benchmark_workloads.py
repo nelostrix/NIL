@@ -13,8 +13,6 @@ import tempfile
 import time
 
 
-<<<<<<< HEAD
-=======
 def validate_sample(case,sample):
     """Latency alone cannot pass acceptance when the numerical work is broken."""
     for name in ('workload_s','peak_rss_mib'):
@@ -33,7 +31,6 @@ def validate_sample(case,sample):
             raise ValueError('Neural loss did not improve with finite measurements')
 
 
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 def worker(case,size="medium"):
     import resource
     started = time.perf_counter()
@@ -96,10 +93,7 @@ def main():
     parser.add_argument('--timeout',type=float,default=120)
     parser.add_argument('--budgets',type=Path,help='Explicit JSON case budgets (max_wall_s, max_peak_rss_mib)')
     parser.add_argument('--host-label',default='current-host')
-<<<<<<< HEAD
-=======
     parser.add_argument('--installed',action='store_true',help='Use isolated workers with installed NIL, ignoring PYTHONPATH')
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or not 0<args.timeout<=3600: parser.error('--timeout must be finite, positive and <=3600')
     if args.worker: worker(args.worker,args.size); return 0
@@ -134,16 +128,10 @@ def main():
         for index in range(args.repeats):
             started=time.perf_counter()
             try:
-<<<<<<< HEAD
-                completed=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--worker',case,'--size',args.size],
-                    capture_output=True,text=True,check=True,timeout=args.timeout,env=env)
-                sample=json.loads(completed.stdout)
-=======
                 completed=subprocess.run([sys.executable,*(['-I'] if args.installed else []),str(Path(__file__).resolve()),'--worker',case,'--size',args.size],
                     capture_output=True,text=True,check=True,timeout=args.timeout,env=env)
                 sample=json.loads(completed.stdout)
                 validate_sample(case,sample)
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
                 sample['process_wall_s']=time.perf_counter()-started
                 samples.append(sample)
             except (subprocess.TimeoutExpired,subprocess.CalledProcessError,ValueError) as error:

@@ -12,7 +12,7 @@ def evaluate(model, data, targets=None, task=None, batch_size=32, device_name="a
         if targets is not None or sample_weight is not None or task is not None or device_name != 'auto' or batch_size != 32:
             raise ValueError('RL evaluation expects a separate environment and episodes/max_steps options')
         from nil.rl import evaluate as evaluate_rl
-        return evaluate_rl(unwrap(model), data, **options)
+        return evaluate_rl(model, data, **options)
     if is_classical(model):
         if device_name != "auto":
             raise ValueError("Configure classical devices through native estimator parameters")
@@ -29,6 +29,8 @@ def evaluate(model, data, targets=None, task=None, batch_size=32, device_name="a
         raise ValueError("Neural evaluation expects a dataset/loader of (inputs, targets)")
     task = task or "regression"
     torch = require("torch", "torch")
+    if not isinstance(model, torch.nn.Module):
+        raise TypeError("Neural evaluation requires a torch.nn.Module or TrainingResult")
     if task not in neural_tasks:
         raise ValueError(
             "Use regression, classification, binary_classification or multilabel_classification; provide a custom evaluator for other tasks"

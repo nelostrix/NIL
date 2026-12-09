@@ -24,3 +24,12 @@ def test_training_result_shared_entrypoints(tmp_path):
     result.model.eval()
     nil.predict(result,x,device_name='cpu')
     assert not result.model.training
+
+
+def test_neural_entrypoints_reject_invalid_types():
+    with pytest.raises(TypeError, match='torch.nn.Module'):
+        nil.predict(object(), None, device_name='cpu')
+    with pytest.raises(TypeError, match='torch.nn.Module'):
+        nil.evaluate(object(), None, device_name='cpu')
+    with pytest.raises(TypeError, match='TrainingConfig'):
+        nil.Trainer(torch.nn.Linear(1, 1), config={})

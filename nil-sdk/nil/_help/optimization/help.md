@@ -36,8 +36,6 @@ native `torch.nn.Sequential`, using nonreentrant activation recomputation during
 training and direct evaluation otherwise. RNG state is preserved. Modules with
 buffers are rejected. Actual saved-activation byte reduction, gradient parity and
 training/checkpoint reload are tested on CPU. It does not implement FSDP sharding.
-<<<<<<< HEAD
-=======
 
 ## Selective quantization and INT8 weight storage
 
@@ -62,4 +60,3 @@ under the declared +0.5 limit. Dynamic-activation INT8 failed that model's fidel
 limit, including the tested per-channel/head-excluded variant, and is not counted
 as accepted there. Existing small-model dynamic INT8 checks remain separate.
 See docs/PRETRAINED_CPU.md for exact source, memory and numerical limits.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

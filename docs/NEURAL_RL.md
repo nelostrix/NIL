@@ -125,7 +125,6 @@ unacknowledged iterable prefetch and unbounded iterables are explicitly rejected
 See `nil.help('training')` and `nil.help('data')` for scope and examples. Arbitrary
 map data/transform/collate content is caller-owned, not fingerprinted by type/length.
 
-<<<<<<< HEAD
 ## Compiled training and structured outputs
 
 NIL accepts custom PyTorch modules and objectives. For a model that computes
@@ -178,7 +177,7 @@ further and increased steady-state step time. Eager CPU was faster end to end
 for this short run. These results do not establish a speedup for larger models
 or other hardware. CUDA/NCCL, large sharded runs, and multi-node scaling need
 separate hardware benchmarks.
-=======
+
 ## Extended CPU RL contracts — 2026-11-23
 
 `collect_multiagent(..., masked_agents=('agent',))` supports explicit masked agents
@@ -282,4 +281,3 @@ failed configurations, source hashes and reproducible preparation/acceptance:
 [pretrained CPU target](PRETRAINED_CPU.md). This does not imply GPU, billion-scale,
 long-context or all-architecture acceptance. NIL still downloads no model during
 installation/import and default model loading remains local-only.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

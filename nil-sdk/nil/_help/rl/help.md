@@ -119,24 +119,15 @@ transitions require `terminal_action_masks` in info.
 `collect_multiagent(env, {'agent_id': policy}, steps=...)` accepts a parallel dict
 environment returning observation/reward/terminated/truncated/info dictionaries.
 `multiagent_fit(datasets, per_agent_options=...)` trains independent neural
-<<<<<<< HEAD
-policies; this is not centralized-critic MARL. Masked multi-agent collection is
-explicitly unsupported, rather than silently dropping terminal masks.
-=======
 policies; this is not centralized-critic MARL. Masked parallel collection is supported with explicit current/terminal masks,
 heterogeneous per-agent spaces and recurrent state lifecycle; see below.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 ## Exact supported simulator continuation
 
 `save(model, new_path, environment_state=True)` and
 `load(path, env=raw_env, trusted=True, restore_rng=True, restore_environment=True)`
-<<<<<<< HEAD
-restore CPU DQN with ordinary replay, one DummyVecEnv and the standard file-free
-=======
 restore CPU DQN with ordinary replay or PPO/A2C at complete rollout/update
 boundaries, one DummyVecEnv and the standard file-free
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 Monitor. The raw unwrapped environment must implement `state_dict()`, nonmutating
 `validate_state_dict(state)`, and `load_state_dict(state)`. State includes actual
 simulator, env/space RNG, vector buffers, monitor counters and last observation.
@@ -149,8 +140,6 @@ collection. Snapshots require a completed NIL train/cancel boundary; early False
 callbacks and failures cannot claim exact continuation. Compare identical learn
 chunk schedules: backend schedules may differ from one monolithic learn call.
 Measured five-seed learning results and limitations ship in docs/benchmarks.
-<<<<<<< HEAD
-=======
 
 ## Masked parallel collection and additional CPU offline learning
 
@@ -187,4 +176,3 @@ restore_rng=True/restore_environment=True with matching versions and trusted=Tru
 Five three-seed task-specific learning gates cover discrete CQL, centralized AWR,
 continuous BC, masked PPO and recurrent PPO. See docs/NEURAL_RL.md and the bundled
 raw coverage report for replay provenance, returns, intervals and limitations.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

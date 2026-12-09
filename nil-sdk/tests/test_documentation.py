@@ -14,7 +14,7 @@ from nil.documentation import topics
 
 
 def test_every_public_module_and_catalog_model_has_help():
-    source = Path(__file__).resolve().parents[1] / "nil"
+    source = Path(nil.__file__).resolve().parent
     public_modules = {p.stem for p in source.glob("*.py") if not p.stem.startswith("_")}
     public_modules |= {p.name for p in source.iterdir() if p.is_dir() and not p.name.startswith("_")}
     available = set(topics())
@@ -28,7 +28,7 @@ def test_every_public_module_and_catalog_model_has_help():
 
 
 def test_help_is_available_without_compute_backends_or_side_effects(tmp_path):
-    source = str(Path(__file__).resolve().parents[1])
+    source = str(Path(nil.__file__).resolve().parent.parent)
     script = """
 import nil, sys, pathlib
 from nil.documentation import topics
@@ -68,7 +68,7 @@ def test_custom_model_can_supply_its_own_help_file(tmp_path, monkeypatch):
 
 
 def test_cli_reads_help_offline_and_reports_invalid_topics(tmp_path):
-    source = str(Path(__file__).resolve().parents[1])
+    source = str(Path(nil.__file__).resolve().parent.parent)
     options = {"cwd": tmp_path, "env": {**os.environ, "PYTHONPATH": source},
                "text": True, "capture_output": True}
     command = [sys.executable, "-S", "-m", "nil", "help"]

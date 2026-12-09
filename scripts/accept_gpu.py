@@ -28,13 +28,6 @@ def run(mode='all',precision='all'):
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG',':4096:8')
     os.environ.setdefault('OMP_NUM_THREADS','1');os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
     report={'schema_version':1,'mode':mode,'precision':precision,'platform':platform.platform(),
-<<<<<<< HEAD
-        'python':platform.python_version(),'status':'failed','tests':{},'devices':[]}
-    try:
-        import torch
-        report.update(torch=str(torch.__version__),cuda_runtime=torch.version.cuda,cuda_available=torch.cuda.is_available())
-        if not torch.cuda.is_available():report['error']='Actual CUDA device required';return report,2
-=======
         'python':platform.python_version(),'status':'failed','tests':{},'devices':[],
         'scope':'Actual CUDA training acceptance; CPU results and non-CUDA display adapters cannot pass',
         'display_adapters':[]}
@@ -54,7 +47,6 @@ def run(mode='all',precision='all'):
             report['error']='Actual CUDA device and explicit CUDA-enabled Torch required'
             report['next_step']='Use a provisioned CUDA machine; this runner does not install drivers/backends or certify AMD/Intel adapters'
             return report,2
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
         count=torch.cuda.device_count()
         for index in range(count):
             properties=torch.cuda.get_device_properties(index)

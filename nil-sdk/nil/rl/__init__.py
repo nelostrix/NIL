@@ -23,11 +23,7 @@ _EXPORTS = {
 }
 for _name in ('algorithms', 'create', 'train', 'evaluate', 'save', 'load', 'make_env', 'her_replay_buffer', 'submit', 'RLTrainingResult'):
     _EXPORTS[_name] = ('nil.rl._control', _name)
-<<<<<<< HEAD
-for _name in ('offline_fit','offline_load','offline_save','collect_vector','collect_multiagent','multiagent_fit'):
-=======
 for _name in ('offline_fit','offline_load','offline_save','collect_vector','collect_multiagent','multiagent_fit','centralized_fit','centralized_load'):
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     _EXPORTS[_name]=('nil.rl._advanced',_name)
 __all__ = list(_EXPORTS)
 

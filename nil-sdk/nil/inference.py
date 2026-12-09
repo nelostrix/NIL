@@ -9,7 +9,6 @@ def predict(model, inputs, device_name="auto", **options):
     if is_rl(model):
         if device_name != 'auto':
             raise ValueError('Configure RL devices when constructing/loading the native algorithm')
-        model = unwrap(model)
         previous = model.policy.training
         try:
             return model.predict(inputs, **options)
@@ -18,12 +17,14 @@ def predict(model, inputs, device_name="auto", **options):
     if is_classical(model):
         if device_name != "auto":
             raise ValueError("Configure classical devices through native estimator parameters")
-        if not callable(getattr(unwrap(model), "predict", None)):
+        if not callable(getattr(model, "predict", None)):
             raise TypeError("Estimator has no predict method; use nil.transform for feature transformers")
-        return unwrap(model).predict(inputs, **options)
+        return model.predict(inputs, **options)
     if options:
         raise ValueError('Neural forward arguments belong in inputs (a dictionary or tuple)')
     torch = require("torch", "torch")
+    if not isinstance(model, torch.nn.Module):
+        raise TypeError("Neural prediction requires a torch.nn.Module or TrainingResult")
     if device_name == "auto" and any(
         isinstance(module, (
             torch.ao.nn.quantized.dynamic.Linear,

@@ -29,24 +29,14 @@ def quantize(model, method="dynamic_int8", *, exclude=(), weight_scheme=None):
     kinds = {torch.nn.Linear} if method=='weight_only_int8' else {torch.nn.Linear, torch.nn.LSTM, torch.nn.GRU}
     if not any(type(module) in kinds and name not in blocked for name,module in modules.items()):
         raise ValueError("Model has no supported dynamic-quantization layers")
-<<<<<<< HEAD
-    if torch.backends.quantized.engine == "none":
-        engines = [
-            engine for engine in torch.backends.quantized.supported_engines
-            if engine != "none"
-        ]
-        if not engines:
-            raise RuntimeError("This PyTorch build has no quantization engine")
-        torch.backends.quantized.engine = engines[0]
-=======
     if method=='weight_only_int8' and any(value.device.type!='cpu' or value.is_complex() or (value.is_floating_point() and value.dtype!=torch.float32)
             for value in list(model.parameters())+list(model.buffers())):
         raise ValueError('weight_only_int8 requires an explicit CPU float32 model')
-    if method=='dynamic_int8' and (not torch.backends.quantized.supported_engines or (
-        torch.backends.quantized.engine == "none"
-    )):
-        raise RuntimeError("This PyTorch build has no selected quantization engine")
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
+    if method == "dynamic_int8" and torch.backends.quantized.engine == "none":
+        engines = [name for name in torch.backends.quantized.supported_engines if name != "none"]
+        if not engines:
+            raise RuntimeError("This PyTorch build has no quantization engine")
+        torch.backends.quantized.engine = engines[0]
     native = copy.deepcopy(model).cpu().eval()
     # PyTorch does not replace a quantizable root module, so wrap just that case.
     if isinstance(native, tuple(kinds)):

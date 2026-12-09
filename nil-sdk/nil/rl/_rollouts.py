@@ -29,25 +29,16 @@ def _evaluation_context(policies,seed):
             yield
     finally:
         random.setstate(previous[0]); np.random.set_state(previous[1])
-<<<<<<< HEAD
-        for policy,mode in modes: policy.set_training_mode(mode)
-=======
         for policy,mode in modes:
             if hasattr(policy,'set_training_mode'):policy.set_training_mode(mode)
             else:policy.train(mode)
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
         for generator,state in rngs: generator.set_state(state)
 
 
 def _predict(policy,observation,state,episode_start,deterministic,mask=None):
     np=require('numpy','rl'); options={'deterministic':deterministic}
-<<<<<<< HEAD
-    if type(policy).__name__=='RecurrentPPO': options.update(state=state,episode_start=np.asarray(episode_start))
-    if type(policy).__name__=='MaskablePPO': options['action_masks']=mask
-=======
     if type(policy).__name__=='RecurrentPPO' or getattr(policy,'nil_recurrent',False): options.update(state=state,episode_start=np.asarray(episode_start))
     if mask is not None: options['action_masks']=mask
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     return policy.predict(observation,**options)
 
 
@@ -85,38 +76,6 @@ def collect_vector(policy,env,*,steps=100,seed=0,deterministic=False,max_transit
     return result
 
 
-<<<<<<< HEAD
-def collect_multiagent(env,policies,*,steps=100,seed=0,deterministic=True,max_transitions=10000):
-    np=require('numpy','rl'); positive_int(steps,'steps'); positive_int(max_transitions,'max_transitions')
-    if not isinstance(policies,dict) or not policies or len(policies)>128: raise ValueError('Provide 1–128 explicit agent policies')
-    if any(type(policy).__name__=='MaskablePPO' for policy in policies.values()): raise NotImplementedError('Masked multi-agent collection needs terminal mask metadata; use the vector masked contract or explicit per-agent datasets')
-    rows={agent:[] for agent in policies}; states={}; episode=0
-    with _evaluation_context(list(policies.values()),seed):
-        observations,_=env.reset(seed=seed)
-        for _ in range(steps):
-            if not observations:
-                episode+=1; observations,_=env.reset(seed=seed+episode); states={}
-            if not isinstance(observations,dict) or not observations or not set(observations)<=set(policies): raise ValueError('Unknown agents or invalid parallel observations')
-            if sum(len(values) for values in rows.values())+len(observations)>max_transitions: raise ValueError('Multi-agent transition budget exceeded')
-            actions={}
-            for agent,observation in observations.items():
-                mask=env.action_masks(agent) if type(policies[agent]).__name__=='MaskablePPO' else None
-                actions[agent],states[agent]=_predict(policies[agent],observation,states.get(agent),[agent not in states],deterministic,mask)
-            future,rewards,terminated,truncated,infos=env.step(actions)
-            if not all(isinstance(mapping,dict) for mapping in (future,rewards,terminated,truncated,infos)) or not all(set(observations)<=set(mapping) for mapping in (rewards,terminated,truncated,infos)): raise ValueError('Parallel step dictionaries must describe every acting agent')
-            for agent,observation in observations.items():
-                end,cut=terminated[agent],truncated[agent]
-                if type(end) not in (bool,np.bool_) or type(cut) not in (bool,np.bool_): raise ValueError('Agent termination flags must be boolean')
-                next_observation=future.get(agent,infos[agent].get('terminal_observation'))
-                if next_observation is None:
-                    if not end: raise ValueError('Truncated/nonterminal agents need a next observation')
-                    next_observation=np.zeros_like(observation)
-                row={'observations':np.array(observation,copy=True),'actions':np.array(actions[agent],copy=True),'next_observations':np.array(next_observation,copy=True),'rewards':float(rewards[agent]),'terminated':bool(end),'truncated':bool(cut)}
-                if not all(np.isfinite(value).all() for value in row.values()): raise ValueError('Nonfinite multi-agent transition')
-                rows[agent].append(row)
-                if end or cut: states.pop(agent,None)
-            observations={agent:value for agent,value in future.items() if not terminated.get(agent,False) and not truncated.get(agent,False)}
-=======
 def collect_multiagent(env,policies,*,steps=100,seed=0,deterministic=True,max_transitions=10000,masked_agents=()):
     np=require('numpy','rl');positive_int(steps,'steps');positive_int(max_transitions,'max_transitions')
     if not isinstance(policies,dict) or not policies or len(policies)>128:raise ValueError('Provide 1–128 explicit agent policies')
@@ -186,7 +145,6 @@ def collect_multiagent(env,policies,*,steps=100,seed=0,deterministic=True,max_tr
                 if end or cut:states.pop(agent,None)
             observations={agent:value for agent,value in future.items() if not terminated.get(agent,False) and not truncated.get(agent,False)}
             current_infos=infos
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     return {agent:{key:np.asarray([row[key] for row in values]) for key in values[0]} for agent,values in rows.items() if values}
 
 

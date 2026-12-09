@@ -115,8 +115,6 @@ Each has offline help; see CLASSICAL_SPECIALIZED.md for their exact scope.
 
 Each has offline help. Scope, measured tests and unaccepted hardware/deployment
 combinations: [CPU_COMPLETION.md](CPU_COMPLETION.md).
-<<<<<<< HEAD
-=======
 
 ## Framework contracts and images
 
@@ -134,4 +132,3 @@ local shared-block experiments. The runnable `compact_research.py` example and
 [readiness audit](RESEARCH_READINESS.md) document supported local behavior, the
 current tied-parameter distributed restriction, measurement gaps and experimental
 limits. There is no new mandatory research backend or import-time worker.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

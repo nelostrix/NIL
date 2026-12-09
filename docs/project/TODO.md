@@ -1,18 +1,3 @@
-<<<<<<< HEAD
-# NIL completion checklist
-
-Ordered follow-on work: [PHASES.md](PHASES.md). Phase 1 is active; target-specific
-acceptance remains separate from implementation and local test completion.
-
-This is the live implementation and validation checklist. Work proceeds in the
-numbered order below. An item is checked only after its stated acceptance gate
-passes; optional-backend adapters are labelled as integrations, not NIL-native
-numerical engines. Hardware/platform checks remain open until actually run.
-
-Every public module needs its own help.md. Every batch must retain a NIL-only
-base wheel installation, lazy imports, honest capability reports and a tested
-distribution artifact. No blanket claim of complete AI/DL/RL coverage is made.
-=======
 # NIL AI framework master TODO
 
 Updated: 2026-11-24. This is the active backlog for the 32-area capability map.
@@ -39,7 +24,9 @@ the historical section below; their old open boxes are not the current master st
 Evidence for these bounded foundation deliverables: [workflow inventory](../WORKFLOWS.md),
 [SDK contracts/release criteria](../SDK_CONTRACTS.md), `nil workflows --json`,
 `nil help coverage` and `nil help contracts`. Stable release criteria are defined;
-NIL is still alpha. The inventory has 30 scoped records, not 32 completed areas.
+NIL is still alpha. The inventory has 37 scoped workflows, including seven
+experimental entries for retrieval, planning, statistics, learning, media and
+graphs. Each advertised target needs installed-wheel acceptance.
 [2026-11-24 validation](../benchmarks/2026-11-24-framework.json): all nine base
 platform jobs and ten backend jobs passed; full SDK: 1,253 passed with 46 optional skips.
 
@@ -446,7 +433,6 @@ roadmap update. The first next task is Wave A's coverage/API audit and release s
 The records below are preserved from the preceding implementation batches. Their
 checkboxes and target availability describe those batches; use the master backlog
 above and the current PHASES.md gates for present planning and status.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 ## Validated foundation (existing work)
 
@@ -921,8 +907,6 @@ regular wheel; 197 Python sources match and 103 help guides are bundled.
 Native Windows acceptance is still unrun; ten real-kernel cases and three Windows
 CI cells require a target host. The Linux --require-windows report fails with
 exit 2, so portable test success is not mistaken for Windows certification.
-<<<<<<< HEAD
-=======
 
 ## Managed observability, installed profiles and native multiclass — 2026-11-23
 
@@ -1126,4 +1110,3 @@ The actual pretrained snapshot stays outside the distribution. Final runtime
 updates were published only on the already approved verification branch.
 
 </details>
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
