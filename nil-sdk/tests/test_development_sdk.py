@@ -188,7 +188,10 @@ def test_real_dynamic_quantization(tmp_path):
     quantized = nil.optimization.quantize(result.model)
     assert any(isinstance(m, torch.ao.nn.quantized.dynamic.Linear) for m in quantized.modules())
     x = data.tensors[0]
-    assert torch.max(torch.abs(nil.predict(model, x) - nil.predict(quantized, x))) < 0.05
+    assert torch.max(torch.abs(
+        nil.predict(model, x, device_name="cpu")
+        - nil.predict(quantized, x, device_name="cpu")
+    )) < 0.05
     report = nil.optimization.benchmark(quantized, x, iterations=3, warmup=1)
     assert report["mean_ms"] > 0
     assert isinstance(model[0], torch.nn.Linear)

@@ -19,10 +19,14 @@ def quantize(model, method="dynamic_int8"):
     kinds = {torch.nn.Linear, torch.nn.LSTM, torch.nn.GRU}
     if not any(isinstance(module, tuple(kinds)) for module in model.modules()):
         raise ValueError("Model has no supported dynamic-quantization layers")
-    if not torch.backends.quantized.supported_engines or (
-        torch.backends.quantized.engine == "none"
-    ):
-        raise RuntimeError("This PyTorch build has no selected quantization engine")
+    if torch.backends.quantized.engine == "none":
+        engines = [
+            engine for engine in torch.backends.quantized.supported_engines
+            if engine != "none"
+        ]
+        if not engines:
+            raise RuntimeError("This PyTorch build has no quantization engine")
+        torch.backends.quantized.engine = engines[0]
     native = copy.deepcopy(model).cpu().eval()
     # PyTorch does not replace a quantizable root module, so wrap just that case.
     if isinstance(native, tuple(kinds)):

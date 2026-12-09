@@ -64,6 +64,7 @@ def main():
             files['scripts/'+name]=root/'scripts'/name
         files['scripts/accept_gpu.py'] = root / 'scripts/accept_gpu.py'
         files['scripts/accept_execution.py'] = root / 'scripts/accept_execution.py'
+        files['scripts/benchmark_compile.py'] = root / 'scripts/benchmark_compile.py'
         files['scripts/benchmark_workloads.py'] = root / 'scripts/benchmark_workloads.py'
         for path in sorted((root / 'docs/benchmarks').glob('*')):
             if path.is_file():

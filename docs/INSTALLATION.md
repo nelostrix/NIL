@@ -6,6 +6,41 @@ NIL never runs an installer or downloads a missing backend when an API is called
 Importing NIL, listing models and reading bundled help require only Python's
 standard library. They do not start services or load compute frameworks.
 
+## Install the macOS app
+
+On an Apple silicon Mac running macOS 14 or later, open the NIL SDK disk image,
+drag **NIL SDK** to **Applications**, and launch it. The app opens a Terminal
+session with its bundled Python, PyTorch, scikit-learn, Transformers and PEFT.
+The bundle is locally signed. Public distribution requires Developer ID signing
+and notarization.
+
+In the NIL Terminal session:
+
+```sh
+nil models
+nil demo
+nil-python "$NIL_EXAMPLES/compiled_training.py"
+nil-python "$NIL_EXAMPLES/compiled_training.py" --device mps --compile inductor
+```
+
+The example generates its own data and needs no model weights or internet
+access. Inductor can require a compatible local compiler. To use the bundled
+environment from another terminal, call
+`/Applications/NIL SDK.app/Contents/Resources/bin/nil-python` directly.
+Use the wheel and explicit extras for other platforms or CUDA.
+
+Build this optional bundle on an Apple silicon Mac with Xcode Command Line Tools
+and a build Python that has the `build` package:
+
+```sh
+NIL_BUILD_PYTHON=python3.12 bash scripts/build_macos_sdk.sh
+```
+
+The packager verifies the Python archive checksum, checks dependency
+compatibility, verifies the NIL-only wheel separately, runs an offline training
+example, and verifies the disk image. The app records installed package versions
+in `Contents/Resources/packages.json`.
+
 ## Install the built wheel
 
 Extract the distribution bundle, then run:

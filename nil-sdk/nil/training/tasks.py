@@ -1,5 +1,7 @@
 """Task adapters. Supply a custom step for arbitrary architectures or objectives."""
 
+from collections.abc import Mapping
+
 from nil.runtime import require
 
 
@@ -54,6 +56,41 @@ class Supervised:
         return self.loss(prediction, targets)
 
 
+class ModelLoss:
+    """Train a module that returns its loss, or a mapping of named losses."""
+
+    def __init__(self, loss_keys=(), normalization_count=None):
+        if not isinstance(loss_keys, (tuple, list)) or any(
+            not isinstance(key, str) or not key for key in loss_keys
+        ) or len(set(loss_keys)) != len(loss_keys):
+            raise ValueError("loss_keys must be unique nonempty strings")
+        if normalization_count is not None and not callable(normalization_count):
+            raise TypeError("normalization_count must be callable")
+        self.loss_keys = tuple(loss_keys)
+        self.normalization_count = normalization_count or (lambda batch: 1.0)
+
+    def __call__(self, model, batch):
+        if isinstance(batch, Mapping):
+            output = model(**batch)
+        elif isinstance(batch, (tuple, list)):
+            output = model(*batch)
+        else:
+            output = model(batch)
+
+        torch = require("torch", "torch")
+        if self.loss_keys:
+            if not isinstance(output, Mapping) or any(key not in output for key in self.loss_keys):
+                raise ValueError("Model did not return all requested loss keys")
+            terms = [output[key] for key in self.loss_keys]
+        elif isinstance(output, Mapping):
+            terms = [output.get("loss")]
+        else:
+            terms = [output if isinstance(output, torch.Tensor) else getattr(output, "loss", None)]
+        if any(not isinstance(term, torch.Tensor) or term.ndim != 0 for term in terms):
+            raise ValueError("Model must return scalar loss tensors")
+        return sum(terms[1:], terms[0])
+
+
 class CausalLM:
     """Hugging Face-compatible causal LM batch with explicit labels.
 
@@ -81,6 +118,8 @@ def resolve(task):
         return Supervised("cross_entropy")
     if task in ("binary_classification", "multilabel_classification"):
         return Supervised("bce_logits")
+    if task == "model_loss":
+        return ModelLoss()
     if task == "causal_lm":
         return CausalLM()
     if callable(task):

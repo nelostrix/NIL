@@ -77,3 +77,12 @@ intentional. GPU large-model memory/speed and mixed-precision FSDP remain unacce
 Resume with `epochs` equal to the committed epoch exports the existing state
 without an extra optimizer step. In that case `checkpoint` keeps pointing to
 the original shard manifest and `export_checkpoint` names the new full export.
+
+## Compilation
+
+DDP can compile the inner model per rank with `compile_backend="inductor"` or
+`"aot_eager"`. Optionally select repeated submodules with `compile_regions`.
+Inductor uses one compile worker per rank unless `compile_threads` is supplied.
+Choose the per-rank count so all ranks together fit your host CPU budget. These
+options are part of the resume contract. Compiled DDP has two-rank CPU parity coverage. Compiled FSDP,
+cross-host compilation and CUDA performance require separate support or validation.

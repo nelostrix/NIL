@@ -12,6 +12,7 @@ from nil.runtime import device, move, require, seed
 from nil.training import checkpoint
 from nil.training.tasks import resolve
 from nil.training._loaders import LoaderContract
+from nil.training._compile import configure_compilation, validate_compilation
 
 
 @dataclass
@@ -32,8 +33,13 @@ class TrainingConfig:
     pin_memory: bool = False
     persistent_workers: bool = False
     max_batches_per_epoch: int | None = None
+    compile_backend: str | None = None
+    compile_threads: int | None = None
+    compile_regions: tuple[str, ...] = ()
 
     def __post_init__(self):
+        validate_compilation(self.compile_backend, self.compile_threads, self.compile_regions)
+        self.compile_regions = tuple(self.compile_regions)
         if self.precision not in {"fp32", "bf16", "fp16"}:
             raise ValueError("precision must be fp32, bf16 or fp16")
         if isinstance(self.num_workers, bool) or not isinstance(self.num_workers, int) or not 0 <= self.num_workers <= 8:
@@ -106,6 +112,7 @@ class Trainer:
             raise ValueError('Optimizer parameters must be unique members of this model; construct custom optimizers after moving the model to its device')
         if scheduler is not None and getattr(scheduler, 'optimizer', self.optimizer) is not self.optimizer:
             raise ValueError('Scheduler must be bound to this trainer optimizer')
+        configure_compilation(self.model, self.config.compile_backend, self.config.compile_threads, self.config.compile_regions)
         self.scaler = self.torch.amp.GradScaler("cuda", enabled=self.config.precision == "fp16")
         self._amp_skipped = 0
         self.callbacks = tuple(callbacks)
@@ -139,6 +146,7 @@ class Trainer:
         self._finish_reason = None
         self._data_contract = LoaderContract(data, self.config, self.torch)
         self._validation_contract = LoaderContract(validation, self.config, self.torch, False) if validation is not None else None
+        async_train_transfer = self.device.type == "cuda" and self._data_contract.description["pin_memory"]
         start, global_step, history = 0, 0, []
         if resume:
             payload = checkpoint.read(resume)
@@ -202,7 +210,7 @@ class Trainer:
                         return TrainingResult(
                             self.model, run, history, last_checkpoint, "cancelled"
                         )
-                    batch = move(batch, self.device)
+                    batch = move(batch, self.device, non_blocking=async_train_transfer)
                     with self._autocast():
                         loss = self.step(self.model, batch)
                     if not isinstance(loss, self.torch.Tensor) or loss.ndim != 0:
@@ -323,11 +331,12 @@ class Trainer:
     def _validate(self, data):
         previous = self.model.training
         self.model.eval()
+        async_transfer = self.device.type == "cuda" and self._validation_contract.description["pin_memory"]
         total, count = 0.0, 0.0
         try:
             with self.torch.inference_mode():
                 for batch in self._loader(data, 0, False):
-                    batch = move(batch, self.device)
+                    batch = move(batch, self.device, non_blocking=async_transfer)
                     with self._autocast():
                         value = self.step(self.model, batch)
                     if not isinstance(value, self.torch.Tensor) or value.ndim != 0:

@@ -19,7 +19,7 @@ print(result.status, result.history[-1])
 
 `model`, `data`, `task`, `epochs`, `learning_rate`, `device`, `output_dir`. Advanced users can pass a native optimizer and custom step through Trainer.
 Tasks include regression, multiclass classification, binary_classification,
-multilabel_classification, imitation_learning and causal_lm. Binary/multilabel
+multilabel_classification, imitation_learning, causal_lm and model_loss. Binary/multilabel
 models emit logits and use matching-shape BCE targets. Integer multiclass masks
 use -100 for ignored labels. Native convolutional segmentation works with the
 classification task; arbitrary sequence/multitask objectives use custom steps.
@@ -30,6 +30,23 @@ and an optional reduction='sum' when your objective needs different aggregation.
 `precision='fp32'` is the default; CPU/CUDA bf16 and CUDA fp16 use autocast.
 fp16 uses GradScaler, unscales before clipping, skips unsafe updates and saves
 scaler state. Use hardware-specific acceptance before relying on CUDA precision.
+
+`task="model_loss"` forwards dictionary batches as keyword arguments, sequences
+as positional arguments and other batches as one argument. It accepts a scalar
+tensor or an output with a scalar `loss`. For a mapping with several independent
+losses, pass `nil.training.ModelLoss(("loss_a", "loss_b"))` to sum those named
+terms. Supply `normalization_count` when accumulated microbatches need different
+weights. Validation requires the model to return the requested loss in eval
+mode. Use a custom task for architectures with a different validation contract.
+
+`compile_backend=None` uses eager training. Choose `"inductor"` for supported
+optimized workloads or `"aot_eager"` to test forward/backward graph capture.
+`compile_regions=("encoder.layers.0", "encoder.layers.1")` compiles only those
+qualified submodules. With Inductor, `compile_threads` sets the host worker count.
+Compilation applies in place to the supplied model and preserves parameter
+identities and state-dict names. Use a fresh model instance for an eager
+comparison. Native backend errors surface in training. CUDA batches from a
+pinned loader request non-blocking transfers.
 
 ## Output
 

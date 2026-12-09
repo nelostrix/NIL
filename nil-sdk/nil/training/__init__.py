@@ -7,6 +7,7 @@ _EXPORTS = {
     'EarlyStopping': ('nil.training.callbacks', 'EarlyStopping'),
     'SearchResult': ('nil.training.search', 'SearchResult'),
     'grid_search': ('nil.training.search', 'grid_search'),
+    'ModelLoss': ('nil.training.tasks', 'ModelLoss'),
     'CausalLM': ('nil.training.tasks', 'CausalLM'),
     'Supervised': ('nil.training.tasks', 'Supervised'),
     'Trainer': ('nil.training.trainer', 'Trainer'),

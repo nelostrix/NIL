@@ -23,6 +23,15 @@ def predict(model, inputs, device_name="auto", **options):
     if options:
         raise ValueError('Neural forward arguments belong in inputs (a dictionary or tuple)')
     torch = require("torch", "torch")
+    if device_name == "auto" and any(
+        isinstance(module, (
+            torch.ao.nn.quantized.dynamic.Linear,
+            torch.ao.nn.quantized.dynamic.LSTM,
+            torch.ao.nn.quantized.dynamic.GRU,
+        ))
+        for module in model.modules()
+    ):
+        device_name = "cpu"
     target = device(device_name)
     previous = model.training
     model.to(target).eval()

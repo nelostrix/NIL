@@ -124,3 +124,56 @@ preflights descriptor/cursor contracts before model mutation. Persistent workers
 unacknowledged iterable prefetch and unbounded iterables are explicitly rejected.
 See `nil.help('training')` and `nil.help('data')` for scope and examples. Arbitrary
 map data/transform/collate content is caller-owned, not fingerprinted by type/length.
+
+## Compiled training and structured outputs
+
+NIL accepts custom PyTorch modules and objectives. For a model that computes
+its own loss, use `task="model_loss"`. Use `nil.training.ModelLoss` to choose
+named scalar losses or supply a microbatch weight function. Architectures whose
+loss is available only in train mode need a separate evaluation step. The
+generic trainer does not supply architecture-specific datasets or recipes.
+
+```python
+result = nil.train(
+    model, data, task="model_loss", device="cuda",
+    num_workers=4, pin_memory=True,
+    compile_backend="inductor", compile_threads=4,
+)
+```
+
+The compiler is PyTorch. Inductor can compile kernels concurrently on host
+workers. CUDA training can use pinned input batches with non-blocking transfers.
+Qualified `compile_regions` let callers compile repeated blocks independently.
+Single-host DDP can distribute a training batch across CPU ranks or CUDA
+devices and compile each rank's inner module. Its existing finite FP32
+supervised SGD contract still applies. NIL does not schedule mixed CPU/CUDA
+model stages or distribute compilation artifacts across machines.
+
+Measure compilation separately from throughput. Use a fresh process and empty
+Inductor cache for each cold measurement:
+
+```sh
+python scripts/benchmark_compile.py --backend eager
+TORCHINDUCTOR_CACHE_DIR="$(mktemp -d)" python scripts/benchmark_compile.py --backend inductor --compile-threads 4
+TORCHINDUCTOR_CACHE_DIR="$(mktemp -d)" python scripts/benchmark_compile.py --backend inductor --compile-threads 4 --regional
+```
+
+A local Apple silicon run with PyTorch 2.15.0 used eight repeated 128-wide dense
+blocks and a batch of 32. Values are milliseconds from one process per row:
+
+| Device and backend | Setup | First step | Steady median |
+| --- | ---: | ---: | ---: |
+| CPU eager | <0.01 | 8.80 | 0.272 |
+| CPU Inductor, full, 1 worker | 336.51 | 3539.10 | 0.254 |
+| CPU Inductor, full, 4 workers | 330.75 | 2087.52 | 0.263 |
+| CPU Inductor, regional, 4 workers | 335.58 | 1890.72 | 0.404 |
+| Apple GPU MPS eager | <0.01 | 312.42 | 1.320 |
+| Apple GPU MPS AOT eager | 91.26 | 319.98 | 1.490 |
+| Apple GPU MPS Inductor, full, 4 workers | 337.67 | 1015.07 | 1.370 |
+
+The four-worker full compile reduced the combined setup and first-step time
+from 3.88 s to 2.42 s on this workload. Regional compilation reduced startup
+further and increased steady-state step time. Eager CPU was faster end to end
+for this short run. These results do not establish a speedup for larger models
+or other hardware. CUDA/NCCL, large sharded runs, and multi-node scaling need
+separate hardware benchmarks.

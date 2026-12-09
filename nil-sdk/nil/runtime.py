@@ -95,15 +95,15 @@ def seed(value: int):
         torch.cuda.manual_seed_all(value)
 
 
-def move(value, target):
+def move(value, target, *, non_blocking=False):
     """Move nested tensors without changing non-tensor user metadata."""
     torch = require("torch", "torch")
     if isinstance(value, torch.Tensor):
-        return value.to(target)
+        return value.to(target, non_blocking=non_blocking)
     if isinstance(value, dict):
-        return {k: move(v, target) for k, v in value.items()}
+        return {k: move(v, target, non_blocking=non_blocking) for k, v in value.items()}
     if isinstance(value, tuple):
-        return tuple(move(v, target) for v in value)
+        return tuple(move(v, target, non_blocking=non_blocking) for v in value)
     if isinstance(value, list):
-        return [move(v, target) for v in value]
+        return [move(v, target, non_blocking=non_blocking) for v in value]
     return value

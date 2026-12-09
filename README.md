@@ -15,6 +15,8 @@ by OpenAI. OpenAI-compatible provider support is an optional integration.
 
 ## Install
 
+The [Apple silicon macOS app bundle](docs/INSTALLATION.md#install-the-macos-app) includes Python and common model-development backends. The base wheel is available separately.
+
 From the repository root, using Python 3.10 or newer:
 
 ```sh
@@ -104,10 +106,18 @@ result = nil.train(model, data, epochs=20, device="cpu")
 print(nil.evaluate(result.model, data, device_name="cpu"))
 ```
 
-Neural workflows include custom objectives, accumulation, CPU BF16, checkpoint
-recovery, CNN/recurrent/Transformer construction, local language models and LoRA.
-`nil.distributed.train(..., strategy='fsdp')` adds CPU-tested, fixed-world FP32
-sharding with model/optimizer/RNG checkpoints and explicit trusted shard resume.
+Neural workflows include custom objectives, accumulation, mixed precision,
+checkpoint recovery, CNN/recurrent/Transformer construction, local language models
+and LoRA. The trainer accepts custom `torch.nn.Module` models. Use
+`task="model_loss"` for modules that return their own scalar loss, including
+models with structured input batches.
+
+Use `compile_backend="inductor"` to opt into PyTorch compilation on workloads
+supported by the selected backend. `compile_regions` selects repeated submodules
+and `compile_threads` bounds host compilation workers. Single-host DDP can also
+compile each rank’s inner model. `nil.distributed.train(..., strategy="fsdp")`
+offers CPU-tested fixed-world FP32 sharding and trusted shard resume.
+See [the training guide](docs/NEURAL_RL.md) for backend limits and benchmark commands.
 
 `nil.rl` provides optional environment-training integrations, neural behavior
 cloning/fitted-Q baselines, recurrent/masked policies and independent multi-agent
