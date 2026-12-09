@@ -44,6 +44,50 @@ group=..., help_path=...)`. Factories load lazily, names cannot replace built-in
 and a help.md accompanies each shipped module. Registration does not install
 packages, load plugins from the network or introduce a second registry.
 
+## Compatibility policy for the first stable release
+
+The CPU release scope covers the base install and CLI, offline help and model
+registration, native reference tensor and sparse operations, dataset snapshots,
+owned CPU workers and the workflows exercised by the installed classical,
+Torch and RL profiles. Each backend profile applies only to its named targets.
+Specialist adapters, larger pretrained workflows and the seven preview areas
+retain their published evidence and limits while wider release acceptance is
+open. Managed TLS serving has a single-tenant scope.
+
+- The base wheel targets CPython 3.10–3.12 on Linux, macOS and Windows. For
+  numerical workflows, the [backend matrix](BACKEND_COMPATIBILITY.md) specifies
+  the operating systems, backend versions and device combinations with evidence.
+  A dependency constraint describes what an installer can resolve. The workflow
+  inventory records what NIL has exercised on each target.
+- Public entry points are the documented APIs and CLI commands attached to
+  validated workflows. Experimental rows can change during alpha releases.
+  After a workflow enters stable support, compatible fixes use patch releases,
+  additive changes use minor releases, and breaking removals use major releases.
+  Give users at least one minor release of warning and a migration path for a
+  planned removal. Document urgent security changes in the applicable release notes.
+- Validate input shape and option values at the workflow boundary. Keep backend
+  failures and supported exception types visible to callers. Classical workflows
+  use explicit feature and target arguments. Neural training uses datasets or
+  loaders that yield input/target batches, or a documented custom scalar loss.
+  RL control takes a native algorithm and keeps environment ownership explicit.
+- Neural callbacks receive completed epoch metrics and can request an early
+  finish or cancellation. The cancelled result points to the last committed
+  checkpoint when one exists. RL callbacks keep the backend step contract and
+  record requested and actual timesteps. Native and classical jobs that need
+  external deadlines can use owned execution where the operating system supports it.
+- Treat artifact schemas as separate from the SDK version. Keep supported
+  readers for the previous stable artifact schema or ship an explicit checked
+  migration before changing a writer. Reject unrecognized schemas with the
+  original artifact intact. Classical joblib and trusted RL artifacts require
+  a trusted source and the documented backend version. Neural checkpoint resume
+  checks model structure, data and the recorded backend environment. Native JSON
+  artifacts retain their existing reader and are exercised in the wheel upgrade check.
+
+Before promotion, build the exact candidate on the declared CI matrix and
+attach installed-wheel, offline help, example, upgrade and uninstall evidence
+to that version. Record skipped or blocked targets alongside the passing jobs.
+See the [installation checks](INSTALLATION.md#release-verification).
+
 Independent-engine milestones remain separate: native dtype/device expansion,
 custom/higher-order differentiation, broader CPU kernels, then actual accelerator
 operators with numerical and resource acceptance. Integrated Torch/sklearn

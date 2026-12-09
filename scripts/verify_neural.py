@@ -34,11 +34,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     if args.cuda:
         return subprocess.call([sys.executable,str(root/'scripts/accept_gpu.py'),'--mode','amp','--output',str(root/'dist/gpu-acceptance.json')],cwd=root,env=os.environ)
-<<<<<<< HEAD
     tests = ['test_loader_resume.py', 'test_training_compile.py', 'test_dl_correctness.py', 'test_development_sdk.py', 'test_quick_development.py', 'test_execution.py','test_native_engine.py','test_distributed_training.py','test_fsdp_training.py','test_isolated_serving.py','test_neural_compatibility.py']
-=======
-    tests = ['test_loader_resume.py', 'test_dl_correctness.py', 'test_development_sdk.py', 'test_quick_development.py', 'test_execution.py','test_native_engine.py','test_distributed_training.py','test_fsdp_training.py','test_isolated_serving.py','test_neural_compatibility.py']
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     if args.rl:
         tests += ['test_rl.py', 'test_rl_correctness.py', 'test_rl_control.py','test_offline_neural_rl.py','test_rl_structured.py','test_rl_snapshot.py']
     environment = {**os.environ, 'PYTHONPATH': os.pathsep.join(filter(None, [str(root / 'nil-sdk'), os.environ.get('PYTHONPATH')]))}

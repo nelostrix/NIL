@@ -6,40 +6,23 @@ checkboxes: writing a runner or encountering a skip does not pass them. Preserve
 NIL-only installation, passive imports, shallow public modules and per-module
 help. Existing optional integrations remain available while native work expands.
 
-<<<<<<< HEAD
-=======
 The expanded [32-area master TODO](TODO.md) now defines the broader framework
 backlog and Waves A–E. The numbered phases below retain their concrete existing
 implementation and target-acceptance gates; they are not an exhaustive list of
 the expanded scope. Start new software work with the master coverage/API audit,
 and preserve open hardware/deployment gates while progressing independent tasks.
 
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 ## Phase 1 — Execution containment and resource budgets (active)
 
 - [x] Add optional Linux process-group RSS monitoring with typed resource-limit
   failure, durable peak/limit evidence and owned descendant cleanup.
 - [x] Add explicit cgroup-v2 request configuration and fail-closed preflight;
   invalid-root and actual missing-delegation refusal checks pass. Worker
-<<<<<<< HEAD
-  attachment/kernel containment code is implemented but its real-host acceptance
-  remains unchecked below.
-=======
   attachment and kernel containment passed the delegated-unit acceptance below.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 - [x] Test normal completion, limit breach, cancellation, descendant cleanup,
   missing permissions and supervisor survival after client exit.
 - [x] Publish a dependency-free platform acceptance runner with required-capability
   preflight; unsupported targets must fail acceptance rather than silently skip.
-<<<<<<< HEAD
-- [ ] Validate worker attachment, kernel memory/swap/group-OOM limits and
-  escaped-session descendant cleanup on a real delegated cgroup host.
-- [x] Implement Windows Job Object process-tree ownership, creation-time assignment,
-  handle cleanup and portable launch/failure contracts.
-- [ ] Run actual Windows kernel acceptance on the three configured Python cells;
-  portable contracts do not establish Windows verification.
-- [ ] Run actual macOS timeout/cancel/process-tree acceptance.
-=======
 - [x] Validate worker attachment, kernel memory/swap/group-OOM limits and
   escaped-session descendant cleanup in an owned delegated transient user unit.
   All eight real kernel tests pass; recorded peak reaches the 128 MiB job cap.
@@ -48,7 +31,6 @@ and preserve open hardware/deployment gates while progressing independent tasks.
 - [x] Run actual Windows kernel acceptance on Python 3.10, 3.11 and 3.12;
   installed-wheel acceptance and native Job Object tests passed in hosted CI.
 - [x] Run actual macOS timeout/cancel/process-tree acceptance on Python 3.10–3.12.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 - [ ] Specify and validate device-specific aggregate GPU memory containment;
   allocator preferences alone must not be advertised as hard GPU quotas.
 
@@ -62,12 +44,9 @@ and hard aggregate-memory acceptance remains open until the target checks pass.
 - [x] Extend the fresh-process benchmark runner with bounded time, per-sample
   failures, distribution summaries and machine-readable budget decisions.
 - [x] Run core/native, classical and neural profiles on the current host.
-<<<<<<< HEAD
-=======
 - [x] Run all three small installed-wheel profiles under real CPUQuota100%,
   MemoryMax1GiB, zero-swap and TasksMax64 limits. Accuracy/learning, latency/RSS
   budgets and zero OOM kills pass in three fresh transient user units.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 - [ ] Run the same workload/budgets on an identified ten-year-old PC; publish raw
   samples and compare NIL wrapper overhead against the corresponding backend.
 
@@ -104,14 +83,6 @@ Exit: current-host evidence can pass independently; old-PC certification cannot.
 
 ## Phase 6 — Production service acceptance
 
-<<<<<<< HEAD
-- [ ] Define deployment target, concurrent request/SLO and failure budgets.
-- [ ] Add deployment supervisor/gateway examples, TLS/identity integration and
-  bounded client retries; keep service internals out of application workflows.
-- [ ] Exercise sustained load, slow clients, disconnects, payload framing, worker
-  restart, shutdown and aggregate memory/CPU containment on the deployment target.
-- [ ] Validate observability, secret handling and deployment compatibility matrix.
-=======
 - [x] Define a managed single-tenant Linux/CPU target and warm inference budgets
   (four clients, zero failures, observed p95 <=250 ms for the declared affine model).
 - [x] Add explicit service lifecycle/systemd examples, TLS/mTLS gateway, protected
@@ -126,47 +97,10 @@ Exit: current-host evidence can pass independently; old-PC certification cannot.
   and other service targets remain separate acceptance.
 - [ ] Accept an actual public-facing or multi-tenant deployment, revocation/
   authorization policy and model-specific reliability targets on its chosen host.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 ## Phase 7 — Release compatibility matrix
 
 - [x] Define isolated Python 3.10–3.12 base-wheel CI checks on Linux/macOS/Windows.
-<<<<<<< HEAD
-  Local Linux base-wheel checks pass; nine remote cells have not been executed.
-- [ ] Run and publish all nine platform/Python matrix cells.
-- [ ] Add tested minimum/current optional-backend profiles and installed examples.
-- [x] Define manual-only GPU acceptance on explicitly provisioned trusted runners.
-  GPU job execution remains pending; no workflow was dispatched by this session.
-- [ ] Publish release artifacts and evidence for each actual passing matrix cell;
-  retain unrun/failed cells and reproducible commands.
-
-## Phase 8 — Expand the independent numerical engine
-
-- [ ] Define benchmarked stages beyond the existing CPU float64 reference engine:
-  N-dimensional shape/stride semantics, dtype policy and parameter/state contracts.
-- [ ] Add selected dense operators and optimizers with independent numerical
-  gradients, persistence and reference-backend parity before expanding further.
-- [ ] Add sparse representations/operators and explicit unsupported combinations.
-- [ ] Add compiled/vectorized CPU kernels before claiming large-array performance.
-- [ ] Add device/kernel management and GPU operators only with real-device tests.
-- [ ] Map which workflows can run using NIL alone; do not present adapters as
-  independent engines or force optional dependencies into base installation.
-
-## Phase 9 — Broader RL and model compatibility
-
-- [ ] Implement/test masked parallel multi-agent collection including terminal
-  masks, heterogeneous spaces and recurrent state lifecycle.
-- [ ] Add a separately scoped centralized-critic multi-agent learning algorithm
-  with real environments and multi-seed baseline comparisons.
-- [ ] Extend exact simulator-state continuation beyond the existing CPU DQN
-  contract only for explicitly supported env/wrapper/algorithm combinations.
-- [ ] Add offline CQL/IQL-style algorithms if required by the declared coverage
-  target, with dataset/OOD-action contracts and real held-out learning evidence.
-- [ ] Broaden RL learning benchmarks beyond the tiny bandit to discrete,
-  continuous, recurrent/masked and multi-agent tasks with seed-level intervals.
-- [ ] Broaden pretrained-model/LoRA/quantization/export cases and measure realistic
-  datasets/large models on documented supported hardware.
-=======
   Fresh base-wheel installation and execution passed in all nine remote cells.
 - [x] Run and publish all nine platform/Python matrix cells.
 - [x] Add tested minimum/current classical and Torch CPU profiles and installed
@@ -223,7 +157,6 @@ aligned agents/explicit team returns; discrete CQL (not continuous CQL or IQL);
 CPU PPO/A2C ordinary-rollout continuation with flat Box/discrete protocol envs;
 five three-seed learning tasks. These do not imply MAPPO, arbitrary simulator
 snapshots, partially observed memory learning or general benchmark superiority.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 Every phase must update TODO.md with exact commands, outcomes, versions and known
 limits before its acceptance checkbox can be closed. Do not infer a percentage
@@ -306,8 +239,6 @@ regular wheel; 197 Python sources match and 103 help guides are bundled.
 Native Windows acceptance is still unrun; ten real-kernel cases and three Windows
 CI cells require a target host. The Linux --require-windows report fails with
 exit 2, so portable test success is not mistaken for Windows certification.
-<<<<<<< HEAD
-=======
 
 
 ## Approved CI and workspace cleanup — 2026-11-23
@@ -414,4 +345,3 @@ synthetic compatibility check, not the proposed 1M/10M experiment or evidence of
 1T-level intelligence. Current strict distributed FSDP does not support this
 shared-parameter architecture, and training FLOP/energy measurement and SSD
 training offload still need implementation and target acceptance.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

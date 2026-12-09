@@ -16,17 +16,11 @@ print(model(nil.native.Tensor([[3.]])).tolist())
 ## Parameters
 
 `Tensor(data, requires_grad=False, dtype='float64', device='cpu')` accepts scalar,
-<<<<<<< HEAD
-vector (one row), or rectangular 2D built-in numbers. `Linear(inputs, outputs)`;
-=======
 vector (one row), or rectangular built-in arrays; explicit ND shapes are described below. `Linear(inputs, outputs)`;
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 `Sequential(Linear(...), Tanh(), Linear(...))`; `fit(..., loss='mse')` or
 `loss='bce_logits'`. Direct loss/backward and SGD support momentum and
 weight decay. `zero_grad()` before each independent update.
 
-<<<<<<< HEAD
-=======
 For multiclass learning, `Tensor.softmax()` and `Tensor.log_softmax()` operate
 across each row. `cross_entropy(logits, [class_index, ...])` computes mean loss
 from integer class labels, with stable log-sum-exp for extreme logits. Labels
@@ -47,7 +41,6 @@ mutating parameters or moments. `state_dict()` returns independent buffers;
 `save(model, path, optimizer=optimizer)` preserves exact supported continuation
 for both SGD and Adam. Optimizer parameters must match the model in order.
 
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 ## Output
 
 Tensor values/gradients, fit result dictionary, or immutable JSON model/optimizer
@@ -61,14 +54,6 @@ parity tests, never engine execution.
 ## Limitations
 
 Reference subset, bounded at 100,000 elements per Tensor, 16 layers and 10,000
-<<<<<<< HEAD
-fit epochs. CPU float64 only; sparse data, other dtypes/devices and ragged/nonfinite
-values are rejected. Supports row/column/scalar broadcasting, matmul, arithmetic,
-ReLU/tanh/sigmoid/exp/log, reductions, MSE and stable BCE logits. No convolution,
-GPU, sparse kernel, mixed precision or general-purpose large tensor engine.
-Pure Python prioritizes inspectability and zero backend dependencies; numerical
-backends are faster for large arrays. Stale graphs reject mutation before backward.
-=======
 fit epochs. CPU float64 only; implicit sparse conversion, other dtypes/devices and ragged/nonfinite
 values are rejected. Explicit COO/CSR is supported below. Supports row/column/scalar broadcasting, matmul, arithmetic,
 ReLU/tanh/sigmoid/exp/log, reductions, MSE, stable BCE/categorical losses and Adam.
@@ -105,4 +90,3 @@ loads explicit trusted code. `a.matmul(b, kernel=kernel)` uses it for forward an
 matrix gradients. Python remains the default; other operators remain Python.
 Rebuild per ABI/target; compiled and reference reductions need numerical tolerance.
 See docs/NATIVE_ENGINE.md for supported shapes, examples and measured limits.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

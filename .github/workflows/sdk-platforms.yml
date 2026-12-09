@@ -2,7 +2,7 @@ name: NIL base platform acceptance
 on:
   workflow_dispatch:
   push:
-    branches: ["codex/verify-*"]
+    branches: [main, "codex/verify-*"]
   pull_request:
     paths: ['nil-sdk/**', 'scripts/**', 'pyproject.toml', '.github/workflows/sdk-platforms.yml']
 permissions:

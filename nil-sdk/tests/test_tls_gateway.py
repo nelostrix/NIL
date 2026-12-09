@@ -145,8 +145,6 @@ def test_public_client_rejects_invalid_origins_budgets_and_exposes_typed_error()
         with pytest.raises(ValueError):nil.serving.client(url,'client-capability-secret')
     for options in ({'max_attempts':True},{'timeout':float('inf')},{'max_response_bytes':0}):
         with pytest.raises(ValueError):nil.serving.client('https://localhost','client-capability-secret',**options)
-<<<<<<< HEAD
-=======
 
 
 def test_metrics_require_auth_and_expose_only_aggregate_counters(proxy,capfd):
@@ -167,4 +165,3 @@ def test_metrics_require_auth_and_expose_only_aggregate_counters(proxy,capfd):
     text=json.dumps(body)+''.join(capfd.readouterr())
     assert all(secret not in text for secret in ('client-capability-secret','private-backend-capability','12345.6789','24691.3578'))
     assert state['calls']==1  # Metrics are local; they never reach inference.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

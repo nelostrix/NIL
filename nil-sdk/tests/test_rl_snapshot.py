@@ -59,8 +59,6 @@ def test_cancel_commits_complete_collection_and_rejects_unknown_simulator(tmp_pa
     nil.rl.train(other,total_timesteps=1,output_dir=tmp_path/'unsupported')
     with pytest.raises(ValueError,match='implement'): nil.rl.save(other,tmp_path/'unsupported-save',environment_state=True)
     other.get_env().close()
-<<<<<<< HEAD
-=======
 
 
 @pytest.mark.parametrize('algorithm',['ppo','a2c'])
@@ -79,4 +77,3 @@ def test_exact_onpolicy_rollout_boundary_resume_with_stateful_simulator(tmp_path
     np.testing.assert_array_equal(restored._last_obs,model._last_obs)
     assert restored.num_timesteps==model.num_timesteps and restored._n_updates==model._n_updates
     model.get_env().close();restored.get_env().close()
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

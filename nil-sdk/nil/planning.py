@@ -11,6 +11,12 @@ from nil.tools.base import Tool
 def _canonical(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
 
 
+def _publish(path, state):
+    if len(_canonical(state).encode()) > 1024*1024:
+        raise ValueError('Journal exceeds 1 MiB')
+    atomic_json(path, state)
+
+
 def _invoke(tool, arguments):
     if isinstance(tool, dict):
         value = importlib.import_module(tool['module'])
@@ -77,7 +83,7 @@ def run(steps, tools, *, allowed, journal, tool_versions, max_steps=32, timeout=
     else:
         if path.exists():raise FileExistsError(path)
         state=dict(schema_version=1,plan_sha256=identity,status='ready',completed=[])
-        atomic_json(path,state)
+        _publish(path,state)
     if len(state['completed'])>len(steps):raise ValueError('Invalid completed prefix')
     for step,done in zip(steps,state['completed']):
         if not isinstance(done,dict) or set(done)!={'id','result'} or done['id']!=step['id']:raise ValueError('Invalid completed prefix')
@@ -92,9 +98,9 @@ def run(steps, tools, *, allowed, journal, tool_versions, max_steps=32, timeout=
         return value
     for step in steps[len(state['completed']):]:
         if cancel_event is not None and cancel_event.is_set():
-            state.update(status='cancelled',active_step=None);atomic_json(path,state);return json.loads(_canonical(state))
+            state.update(status='cancelled',active_step=None);_publish(path,state);return json.loads(_canonical(state))
         arguments=resolve(step['arguments']);tools[step['tool']].validate(arguments)
-        state.update(status='running',active_step=step['id']);atomic_json(path,state)
+        state.update(status='running',active_step=step['id']);_publish(path,state)
         job=None
         try:
             job=submit(_invoke,_transfer(tools[step['tool']]),arguments,limits=limits,job_root=path.parent/'tool_jobs')
@@ -108,10 +114,10 @@ def run(steps, tools, *, allowed, journal, tool_versions, max_steps=32, timeout=
                 job.cancel()
                 try: job.result()
                 except BaseException: pass
-            state['status']='failed';atomic_json(path,state);raise
+            state['status']='failed';_publish(path,state);raise
         results[step['id']]=result;state['completed'].append(dict(id=step['id'],result=result))
-        state.update(status='ready',active_step=None);atomic_json(path,state)
-    state['status']='completed';atomic_json(path,state)
+        state.update(status='ready',active_step=None);_publish(path,state)
+    state['status']='completed';_publish(path,state)
     return json.loads(_canonical(state))
 
 

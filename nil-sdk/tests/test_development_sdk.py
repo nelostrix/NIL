@@ -212,7 +212,9 @@ def test_real_onnx_roundtrip(tmp_path):
     runtime = nil.inference.OnnxModel(path)
     x = data.tensors[0][:5]
     assert torch.allclose(
-        torch.from_numpy(runtime.predict(x.numpy())[0]), nil.predict(model, x), atol=1e-5
+        torch.from_numpy(runtime.predict(x.numpy())[0]),
+        nil.predict(model, x, device_name="cpu"),
+        atol=1e-5,
     )
     with pytest.raises(ValueError, match="unavailable"):
         nil.inference.OnnxModel(path, ["MadeUpExecutionProvider"])

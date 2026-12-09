@@ -589,8 +589,6 @@ regular wheel; 197 Python sources match and 103 help guides are bundled.
 Native Windows acceptance is still unrun; ten real-kernel cases and three Windows
 CI cells require a target host. The Linux --require-windows report fails with
 exit 2, so portable test success is not mistaken for Windows certification.
-<<<<<<< HEAD
-=======
 
 ## Phase8–9 implementation update — 2026-11-23
 
@@ -654,4 +652,3 @@ examples. Offline resolver-enabled base installation still adds NIL only. See
 and [evidence](../benchmarks/2026-11-24-compact-readiness.json). The existing scoped
 FSDP, feature-type adapters, training measurement and hardware/resource gaps are
 explicitly documented; no additional GPU or multi-host acceptance was performed.
->>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
