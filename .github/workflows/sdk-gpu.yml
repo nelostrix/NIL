@@ -22,7 +22,7 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
       CUBLAS_WORKSPACE_CONFIG: ':4096:8'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build without replacing the runner's explicitly provisioned GPU backend
         run: python -m pip install --no-deps --no-build-isolation .
       - name: Require measured GPU tests (no skip-only acceptance)
