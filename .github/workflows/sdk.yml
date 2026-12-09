@@ -34,6 +34,13 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
+      - name: Ensure loopback OpenSSH acceptance tooling is available
+        run: |
+          if ! command -v sshd; then
+            sudo apt-get update
+            sudo apt-get install -y openssh-server
+          fi
+          sudo install -d -m 0755 /run/sshd
       - run: python -m pytest nil-sdk/tests -q
         env:
           HF_HUB_OFFLINE: '1'

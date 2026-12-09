@@ -84,6 +84,7 @@ for name in ('pipeline', 'fit', 'save', 'load', 'split', 'cross_validate', 'tune
              'boosting', 'forecasting', 'ranking', 'recommendation', 'survival', 'datasets', 'native', 'distributed', 'contracts', 'coverage', 'vision'):
     assert getattr(nil, name) is not None, name
 assert len(nil.coverage.areas()) == 32
+assert nil.remote.SSHWorker and nil.help('remote')
 assert nil.coverage.describe('native.tensor')['requires'] == []
 assert nil.coverage.availability('neural.supervised')['runtime_verified'] is False
 assert nil.vision.ImageTransform.from_dict(nil.vision.ImageTransform().to_dict()).size == (64,64)

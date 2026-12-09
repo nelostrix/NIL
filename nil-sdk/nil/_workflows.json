@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.09.1",
+  "matrix_version": "2026.12.10.3",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -1979,6 +1979,55 @@
         "nil-sdk/examples/graph_workflows.py"
       ],
       "help": "graphs"
+    },
+    {
+      "id": "execution.ssh_experiments",
+      "title": "Authenticated dispatch of approved independent experiments",
+      "area_ids": [
+        4,
+        24,
+        29
+      ],
+      "api": [
+        "nil.remote.SSHWorker"
+      ],
+      "implementation": "hybrid",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [
+        "OpenSSH client and subsystem",
+        "Pinned host key and an authorized public key",
+        "Worker-side operation allowlist"
+      ],
+      "tested_profiles": [],
+      "targets": [
+        {
+          "os": [
+            "Darwin",
+            "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Explicit hostname, provisioned SSH credentials, configured operation, finite JSON and caller-owned job ID"
+      },
+      "outputs": {
+        "description": "Admission receipt, durable job status, cancellation or completed JSON value"
+      },
+      "limits": [
+        "16 KiB encoded inputs and results, one approved execution per retained job ID.",
+        "Operator-managed SSH enrollment and local artifacts. Network acceptance currently uses loopback."
+      ],
+      "evidence": [
+        "docs/DEPLOYMENT.md",
+        "nil-sdk/tests/test_remote_workers.py",
+        "nil-sdk/examples/remote_experiment.py"
+      ],
+      "help": "remote"
     }
   ]
 }

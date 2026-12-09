@@ -128,6 +128,12 @@ or proof of increased intelligence density.
 
 ## P5 — Cross-computer execution by address
 
+An OpenSSH subsystem dispatches independent approved JSON jobs with pinned
+host keys, durable IDs, admission limits and local deadline ownership.
+Enrollment and revocation use operator-managed SSH keys. Large artifact
+transfer, central scheduling, distributed FSDP and two-machine acceptance
+remain open. See [SSH worker setup](../DEPLOYMENT.md#ssh-workers-for-independent-experiments).
+
 - [ ] **R050** Define a supported initial topology/backend/OS set and a lightweight
   opt-in worker with explicit pairing/credentials, permissions and revocation.
 - [ ] **R051** Add address-based discovery/enrollment plus version/hardware/network/

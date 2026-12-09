@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.09.1; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.3; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -48,6 +48,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | audio.classification | integration | experimental | numpy |
 | video.multimodal | hybrid | experimental | numpy, torch, Pillow |
 | graphs.classification | hybrid | experimental | torch |
+| execution.ssh_experiments | hybrid | experimental | none |
 
 ## sdk.extensions
 
@@ -862,6 +863,28 @@ Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}]`
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
 Evidence: [test_seven_neural.py](../nil-sdk/tests/test_seven_neural.py), [graph_workflows.py](../nil-sdk/examples/graph_workflows.py)
+
+## execution.ssh_experiments
+
+Authenticated dispatch of approved independent experiments
+
+Areas: 4, 24, 29. Offline help: `nil help remote`.
+
+APIs: `nil.remote.SSHWorker`
+
+Input: Explicit hostname, provisioned SSH credentials, configured operation, finite JSON and caller-owned job ID
+
+Output: Admission receipt, durable job status, cancellation or completed JSON value
+
+Limits: 16 KiB encoded inputs and results, one approved execution per retained job ID. Operator-managed SSH enrollment and local artifacts. Network acceptance currently uses loopback.
+
+Prerequisites: OpenSSH client and subsystem; Pinned host key and an authorized public key; Worker-side operation allowlist
+
+Targets: `[{"device": "cpu", "os": ["Darwin", "Linux"], "python": ["3.12"]}]`
+
+Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
+
+Evidence: [DEPLOYMENT.md](../docs/DEPLOYMENT.md), [test_remote_workers.py](../nil-sdk/tests/test_remote_workers.py), [remote_experiment.py](../nil-sdk/examples/remote_experiment.py)
 
 ## Recorded backend profiles
 

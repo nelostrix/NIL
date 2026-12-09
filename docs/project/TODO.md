@@ -24,9 +24,9 @@ the historical section below; their old open boxes are not the current master st
 Evidence for these bounded foundation deliverables: [workflow inventory](../WORKFLOWS.md),
 [SDK contracts/release criteria](../SDK_CONTRACTS.md), `nil workflows --json`,
 `nil help coverage` and `nil help contracts`. Stable release criteria are defined;
-NIL is still alpha. The inventory has 37 scoped workflows, including seven
-experimental entries for retrieval, planning, statistics, learning, media and
-graphs. Each advertised target needs installed-wheel acceptance.
+NIL is still alpha. The inventory includes experimental workflows for retrieval,
+planning, statistics, learning, media, graphs and SSH experiment workers.
+Each advertised target needs installed-wheel acceptance.
 [2026-11-24 validation](../benchmarks/2026-11-24-framework.json): all nine base
 platform jobs and ten backend jobs passed; full SDK: 1,253 passed with 46 optional skips.
 
