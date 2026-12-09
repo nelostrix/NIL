@@ -6,7 +6,10 @@ import tempfile
 
 from nil.runtime import require
 from nil._classical_common import positive_int
+<<<<<<< HEAD
 from nil.training._compile import configure_compilation, validate_compilation
+=======
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 
 @dataclass
@@ -22,8 +25,12 @@ class DistributedResult:
 def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,seed=0,
           task='regression',output_dir='./nil_distributed',resume=None,callback=None,
           timeout=60,device='cpu',momentum=0,strategy='ddp',trusted_resume=False,
+<<<<<<< HEAD
           max_parameters=100_000_000,max_dataset_bytes=256*1024**2,
           compile_backend=None,compile_threads=None,compile_regions=()):
+=======
+          max_parameters=100_000_000,max_dataset_bytes=256*1024**2):
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     """Global batches are partitioned without duplication. Callback/checkpoint run only on rank zero.
 
     This scoped path uses fp32 supervised SGD, no BatchNorm, dropout or mutable
@@ -31,9 +38,12 @@ def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,se
     validation. A failed worker aborts its group; resume the last committed epoch.
     """
     if strategy not in ('ddp','fsdp'): raise ValueError('Choose ddp or fsdp strategy')
+<<<<<<< HEAD
     validate_compilation(compile_backend, compile_threads, compile_regions)
     if strategy == 'fsdp' and compile_backend is not None:
         raise ValueError('Compiled distributed training currently supports DDP only')
+=======
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     if strategy=='fsdp' and resume and not trusted_resume: raise ValueError('FSDP native partition metadata requires trusted_resume=True')
     import copy,hashlib,math
     torch=require('torch','torch')
@@ -60,11 +70,14 @@ def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,se
     for values in (x,y): digest.update(memoryview(values.numpy()))
     digest=digest.hexdigest()
     configuration={'batch_size':batch_size,'world_size':world_size,'lr':lr,'momentum':momentum,'seed':seed,'task':task,'device':device,'data_sha256':digest,'x_shape':list(x.shape),'y_shape':list(y.shape)}
+<<<<<<< HEAD
     if compile_backend is not None:
         threads = (compile_threads or 1) if compile_backend == 'inductor' else None
         configuration['compilation'] = {
             'backend': compile_backend, 'threads': threads, 'regions': list(compile_regions),
         }
+=======
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
     if strategy=='fsdp':
         configuration['strategy']='fsdp'
         configuration['model_schema']=[(name,list(p.shape),str(p.dtype)) for name,p in model.named_parameters()]
@@ -118,9 +131,12 @@ def _worker(rank,world,model,x,y,epochs,configuration,path,resume,callback,store
     try:
         import copy
         model=copy.deepcopy(model).to(target)
+<<<<<<< HEAD
         compilation = configuration.get('compilation')
         if compilation:
             configure_compilation(model, **compilation)
+=======
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
         sharded=configuration.get('strategy')=='fsdp'
         if sharded:
             from torch.distributed.fsdp import FullyShardedDataParallel as FSDP

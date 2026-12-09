@@ -36,7 +36,11 @@ for _name in (
     "AutonomousManipulationDomain",
 ):
     _EXPORTS[_name] = ("nil.robotics", _name)
+<<<<<<< HEAD
 _MODULES = {"native", "distributed", "boosting", "forecasting", "ranking", "recommendation", "survival", "datasets", "rl", "execution", "selection", "imbalance", "uncertainty", "streaming", "sklearn", "catalog", "preprocessing", "persistence", "validation", "inspection", "data", "nn", "training", "evaluation", "inference", "optimization",
+=======
+_MODULES = {"rag", "planning", "probabilistic", "learning", "audio", "multimodal", "graphs", "vision", "coverage", "contracts", "native", "distributed", "boosting", "forecasting", "ranking", "recommendation", "survival", "datasets", "rl", "execution", "selection", "imbalance", "uncertainty", "streaming", "sklearn", "catalog", "preprocessing", "persistence", "validation", "inspection", "data", "nn", "training", "evaluation", "inference", "optimization",
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
             "generative", "lifecycle", "runtime", "models", "robotics", "classical", "serving"}
 __all__ = list(_EXPORTS) + sorted(_MODULES)
 

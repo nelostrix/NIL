@@ -15,8 +15,11 @@ by OpenAI. OpenAI-compatible provider support is an optional integration.
 
 ## Install
 
+<<<<<<< HEAD
 The [Apple silicon macOS app bundle](docs/INSTALLATION.md#install-the-macos-app) includes Python and common model-development backends. The base wheel is available separately.
 
+=======
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 From the repository root, using Python 3.10 or newer:
 
 ```sh
@@ -24,6 +27,10 @@ python -m pip install .
 python -m nil models
 python -m nil help --list
 python -m nil doctor
+<<<<<<< HEAD
+=======
+python -m nil workflows
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 ```
 
 The dependency-free numerical subset can train small dense CPU models directly:
@@ -38,7 +45,15 @@ result = nil.native.fit(
 print(model(nil.native.Tensor([[3.]])).tolist())  # Approximately [[7.0]]
 ```
 
+<<<<<<< HEAD
 `nil.native` is a bounded float64 CPU reference engine. Larger classical,
+=======
+`nil.native` also supports stable multiclass loss, softmax and Adam with JSON
+checkpoint continuation. See the [independent engine scope](docs/NATIVE_ENGINE.md).
+It now includes nonempty multidimensional tensors, explicit COO/CSR sparse
+algebra and an optional locally compiled NIL-owned CPU matrix kernel.
+It is a bounded float64 CPU reference engine. Larger classical,
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 neural and specialized workflows use explicitly installed backends:
 
 | Install | Enables |
@@ -46,6 +61,10 @@ neural and specialized workflows use explicitly installed backends:
 | `python -m pip install '.[classical]'` | scikit-learn constructors, pipelines and validation |
 | `python -m pip install '.[boosting-cpu]'` | CPU XGBoost integration |
 | `python -m pip install '.[lightgbm,catboost,survival]'` | Specialized boosting and survival integrations |
+<<<<<<< HEAD
+=======
+| `python -m pip install '.[vision]'` | Local image loading, classification and checkpoint inference |
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 | `python -m pip install '.[torch]'` | Torch training, evaluation and distributed workflows |
 | `python -m pip install '.[generative]'` | Local causal models, LoRA and perplexity |
 | `python -m pip install '.[rl]'` | Gymnasium/SB3 environment training |
@@ -54,7 +73,13 @@ neural and specialized workflows use explicitly installed backends:
 
 Choose Torch wheels for your hardware explicitly. Selecting an extra requests its
 additional packages; NIL does not install backends automatically during execution.
+<<<<<<< HEAD
 See the [installation contract](docs/INSTALLATION.md).
+=======
+See the [installation contract](docs/INSTALLATION.md), [versioned workflow inventory](docs/WORKFLOWS.md)
+and [SDK contracts](docs/SDK_CONTRACTS.md). Image workflows have an explicit
+[preprocessing, label and resource contract](docs/VISION.md).
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 ## Classical machine learning
 
@@ -106,6 +131,7 @@ result = nil.train(model, data, epochs=20, device="cpu")
 print(nil.evaluate(result.model, data, device_name="cpu"))
 ```
 
+<<<<<<< HEAD
 Neural workflows include custom objectives, accumulation, mixed precision,
 checkpoint recovery, CNN/recurrent/Transformer construction, local language models
 and LoRA. The trainer accepts custom `torch.nn.Module` models. Use
@@ -141,6 +167,38 @@ Read [Windows execution](docs/WINDOWS_EXECUTION.md) and
 
 ## Project layout and help
 
+=======
+Neural workflows include custom objectives, accumulation, CPU BF16, checkpoint
+recovery, CNN/recurrent/Transformer construction, local language models and LoRA.
+`nil.distributed.train(..., strategy='fsdp')` adds CPU-tested, fixed-world FP32
+sharding with model/optimizer/RNG checkpoints and explicit trusted shard resume.
+
+`nil.rl` provides optional environment-training integrations, neural behavior
+cloning/fitted-Q baselines, recurrent/masked policies and independent multi-agent
+workflows. Exact simulator continuation supports a declared CPU DQN contract.
+Additional scoped CPU workflows include discrete CQL, offline centralized-value
+AWR, masked parallel collection and exact PPO/A2C protocol-environment continuation.
+See [DL/RL workflows](docs/NEURAL_RL.md) and [CPU acceptance](docs/CPU_COMPLETION.md).
+
+## Owned execution and serving
+
+- `nil.execution`: explicit workers, cancellation, deadlines, bounded logs,
+  read-only recovery and Linux memory controls. Real delegated-cgroup tests pass.
+- Windows Job Object ownership is implemented with creation-time assignment and
+  cleanup. Base-wheel and owned-execution checks passed on Linux, Windows and
+  macOS with Python 3.10–3.12 in [platform CI](https://github.com/nelostrix/NIL/actions/runs/45113943448).
+- `nil.serving`: isolated CPU inference, TLS/mTLS gateway, verified HTTPS client
+  with bounded retries, and an explicit service lifecycle. Gateway/client code
+  uses the standard library; Torch inference is an optional backend.
+- Managed Linux serving has passed local TLS, fault and resource-policy checks.
+  Public Internet deployment and arbitrary-model SLOs remain separate gates.
+
+Read [Windows execution](docs/WINDOWS_EXECUTION.md) and
+[managed deployment](docs/DEPLOYMENT.md) before selecting these workflows.
+
+## Project layout and help
+
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 ```text
 nil-sdk/nil/        SDK modules and bundled per-module help
 nil-sdk/tests/      Functional, numerical and platform tests
@@ -169,10 +227,22 @@ optional integrations do not make it an independent replacement for every AI
 library. GPU, older-PC, full platform/backend and public-production acceptance
 must be demonstrated on their actual targets.
 
+<<<<<<< HEAD
+=======
+Small core, classical and neural workloads passed under actual one-CPU quota,
+1 GiB memory and zero-swap limits on the current host. See the
+[hardware evidence and reproduction steps](docs/HARDWARE_ACCEPTANCE.md).
+
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 The [ordered phase checklist](docs/project/PHASES.md) and
 [live TODO](docs/project/TODO.md) distinguish implemented code, passing tests,
 unsupported combinations and unrun hardware gates. Detailed historical evidence
 is in the [implementation report](docs/project/SDK_IMPLEMENTATION_REPORT.md).
+<<<<<<< HEAD
+=======
+The [installed backend profiles](docs/BACKEND_COMPATIBILITY.md) document separate
+minimum/current classical and Torch CPU checks, including runnable examples.
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
 For development, install the explicit dev extra and run the relevant backend tests:
 
@@ -185,3 +255,22 @@ python scripts/build_sdk_bundle.py --output dist
 The bundle builder verifies a fresh offline installation adds only NIL. A skipped
 optional test is not acceptance for that feature. GPU tests require real devices;
 Windows acceptance requires Windows rather than portable mocks.
+<<<<<<< HEAD
+=======
+
+## Research readiness
+
+NIL is being prepared for efficient training and compact-model experiments:
+shared/repeated computation, adaptive depth, distillation, retrieval/tools, low-bit
+execution and alternative architectures. The [readiness audit](docs/RESEARCH_READINESS.md)
+distinguishes existing support from missing acceptance, and the
+[research TODO](docs/project/RESEARCH_TODO.md) orders the work. Address-based
+multi-host orchestration and SSD training offload remain future implementations.
+A 10–20B model matching a named 100B–1T baseline is a research target, not a current
+capability or a guaranteed outcome.
+
+`python -I nil-sdk/examples/compact_research.py --output /tmp/nil-compact-smoke`
+runs a tiny offline CPU compatibility example with explicit Torch dependencies.
+It tests shared attention, frozen-logit distillation and checkpoint reload;
+it is not a useful language-model or intelligence benchmark.
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962

@@ -60,10 +60,31 @@ assert nil.list_models() and nil.help('linear_regression')
 for name in ('pipeline', 'fit', 'save', 'load', 'split', 'cross_validate', 'tune',
              'Trainer', 'training', 'preprocessing', 'inspection', 'predict', 'evaluate', 'sklearn',
              'streaming', 'uncertainty', 'imbalance', 'selection', 'execution', 'rl',
+<<<<<<< HEAD
              'boosting', 'forecasting', 'ranking', 'recommendation', 'survival', 'datasets', 'native', 'distributed'):
     assert getattr(nil, name) is not None, name
 model = nil.native.Linear(1,1,seed=0)
 result = nil.native.fit(model, [[0.],[1.],[2.]], [[1.],[3.],[5.]], epochs=150, lr=.1)
+=======
+             'boosting', 'forecasting', 'ranking', 'recommendation', 'survival', 'datasets', 'native', 'distributed', 'contracts', 'coverage', 'vision'):
+    assert getattr(nil, name) is not None, name
+assert len(nil.coverage.areas()) == 32
+assert nil.coverage.describe('native.tensor')['requires'] == []
+assert nil.coverage.availability('neural.supervised')['runtime_verified'] is False
+assert nil.vision.ImageTransform.from_dict(nil.vision.ImageTransform().to_dict()).size == (64,64)
+model = nil.native.Linear(1,1,seed=0)
+result = nil.native.fit(model, [[0.],[1.],[2.]], [[1.],[3.],[5.]], epochs=150, lr=.1)
+classifier = nil.native.Linear(2,3,seed=7)
+classified = nil.native.fit(classifier, [[1,0],[0,1],[-1,-1]], [0,1,2], epochs=100, lr=.05,
+                            loss='cross_entropy', optimizer='adam')
+assert classified['history'][-1] < .1
+nd = nil.native.Tensor(list(range(24)), shape=(2,3,4), requires_grad=True)
+nd.mean(axis=(0,2)).sum().backward()
+assert nd.strides == (12,4,1) and nd.grad is not None
+sparse = nil.native.SparseCOO([(0,1),(0,1)], [2.,3.], (2,2)).to_csr()
+assert sparse.to_dense().tolist() == [[0.,5.],[0.,0.]]
+assert '_nil_cpu_kernels' not in sys.modules, 'Core must never compile/load kernels automatically'
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 assert result['history'][-1] < .001
 assert nil.help('native') and nil.help('distributed')
 try:
@@ -118,8 +139,18 @@ def verify(path):
         work.mkdir()
 
         def run(*args):
+<<<<<<< HEAD
             return subprocess.run([str(python), '-I', *args], cwd=work,
                                   text=True, encoding='utf-8', errors='replace', capture_output=True, check=True, timeout=60)
+=======
+            try:
+                return subprocess.run([str(python), '-I', *args], cwd=work,
+                                      text=True, encoding='utf-8', errors='replace', capture_output=True, check=True, timeout=60)
+            except subprocess.CalledProcessError as error:
+                print(error.stdout or '',end='')
+                print(error.stderr or '',end='')
+                raise
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
 
         before = json.loads(run('-c', _INVENTORY).stdout)
         # Do not use --no-deps: a bad mandatory dependency must fail resolution.

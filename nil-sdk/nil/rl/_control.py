@@ -271,7 +271,11 @@ def save(model, path, *, include_replay=True, environment_state=False):
         raise TypeError('Only supported native SB3 algorithms can use this bundle format')
     snapshot = None
     if environment_state:
+<<<<<<< HEAD
         if not include_replay: raise ValueError('Environment continuation requires replay')
+=======
+        if not include_replay and getattr(model,'replay_buffer',None) is not None: raise ValueError('Environment continuation requires replay')
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
         from nil.rl._snapshot import capture
         snapshot = capture(model)
     destination = Path(path).absolute()
@@ -351,7 +355,11 @@ def load(path, *, env=None, trusted=False, device='cpu', restore_rng=False, allo
                 current = None
             if current != version:
                 raise ValueError(f'RL backend version mismatch: {package}')
+<<<<<<< HEAD
     if restore_environment and ('environment.pkl' not in files or 'replay.pkl' not in files):
+=======
+    if restore_environment and ('environment.pkl' not in files or (manifest.get('algorithm')=='dqn' and 'replay.pkl' not in files)):
+>>>>>>> 17bec2e3755498f23e6bad0829806b8a4f249962
         raise ValueError('Bundle lacks exact environment/replay state')
     if 'normalization.pkl' in files:
         if env is None:
