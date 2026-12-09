@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.09.1",
+  "matrix_version": "2026.12.10.2",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -1979,6 +1979,108 @@
         "nil-sdk/examples/graph_workflows.py"
       ],
       "help": "graphs"
+    },
+    {
+      "id": "optimization.activation_offload",
+      "title": "Disk-backed saved activations for eager CPU training",
+      "area_ids": [
+        4,
+        10,
+        24
+      ],
+      "api": [
+        "nil.optimization.ActivationOffloadConfig",
+        "nil.optimization.activation_offload",
+        "nil.train"
+      ],
+      "implementation": "hybrid",
+      "validation": "experimental",
+      "requires": [
+        "torch",
+        "numpy"
+      ],
+      "prerequisites": [
+        "Caller-owned existing local scratch directory"
+      ],
+      "tested_profiles": [],
+      "targets": [
+        {
+          "os": [
+            "Darwin",
+            "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Eager CPU FP32 training and explicit per-backward scratch byte and file limits"
+      },
+      "outputs": {
+        "description": "TrainingResult and per-epoch scratch bytes written, read and peak payload"
+      },
+      "limits": [
+        "First-order gradients with synchronous I/O and eligible contiguous activations.",
+        "Scratch limits apply to stored activation payload. Other tensors and the filesystem cache contribute to memory use."
+      ],
+      "evidence": [
+        "docs/NEURAL_RL.md",
+        "nil-sdk/tests/test_activation_offload.py",
+        "nil-sdk/examples/activation_offload.py"
+      ],
+      "help": "optimization"
+    },
+    {
+      "id": "neural.torchrun_cpu",
+      "title": "Externally launched eager CPU DDP",
+      "area_ids": [
+        10,
+        24
+      ],
+      "api": [
+        "nil.distributed.train"
+      ],
+      "implementation": "integration",
+      "validation": "experimental",
+      "requires": [
+        "torch",
+        "numpy"
+      ],
+      "prerequisites": [
+        "Explicit torchrun launch on a restricted trusted network",
+        "Matching input data and software environment on all ranks"
+      ],
+      "tested_profiles": [],
+      "targets": [
+        {
+          "os": [
+            "Darwin",
+            "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Eager CPU FP32 model, identical finite data per rank and an explicit torchrun rendezvous"
+      },
+      "outputs": {
+        "description": "Trained model and history per rank with a rank-zero epoch checkpoint"
+      },
+      "limits": [
+        "Fixed-world Gloo DDP with separately staged data and resume replicas.",
+        "Network behavior is exercised by separate loopback launchers. Physical multi-host acceptance remains open."
+      ],
+      "evidence": [
+        "docs/NEURAL_RL.md",
+        "nil-sdk/tests/test_torchrun_distributed.py",
+        "nil-sdk/examples/distributed_launch.py"
+      ],
+      "help": "distributed"
     }
   ]
 }

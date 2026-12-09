@@ -1,4 +1,4 @@
-"""Opt-in single-host DDP for finite supervised tensors; no workers at import."""
+"""Opt-in distributed training for finite supervised tensors."""
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ from nil.training._compile import configure_compilation, validate_compilation
 class DistributedResult:
     model: object
     history: list
-    checkpoint: Path
+    checkpoint: Path | None
     world_size: int
     export_checkpoint: Path | None = None
     diagnostics: dict | None = None
@@ -23,14 +23,20 @@ def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,se
           task='regression',output_dir='./nil_distributed',resume=None,callback=None,
           timeout=60,device='cpu',momentum=0,strategy='ddp',trusted_resume=False,
           max_parameters=100_000_000,max_dataset_bytes=256*1024**2,
-          compile_backend=None,compile_threads=None,compile_regions=()):
+          compile_backend=None,compile_threads=None,compile_regions=(),launcher=None):
     """Global batches are partitioned without duplication. Callback/checkpoint run only on rank zero.
 
     This scoped path uses fp32 supervised SGD, no BatchNorm, dropout or mutable
     forward buffers; checkpoints represent completed epochs. GPU needs real-host
     validation. A failed worker aborts its group; resume the last committed epoch.
+    Use launcher='torchrun' for externally launched CPU DDP ranks. Only rank zero
+    produces a local checkpoint in that mode.
     """
     if strategy not in ('ddp','fsdp'): raise ValueError('Choose ddp or fsdp strategy')
+    if launcher not in (None, 'torchrun'):
+        raise ValueError("launcher must be None or 'torchrun'")
+    if launcher == 'torchrun' and (device != 'cpu' or strategy != 'ddp' or compile_backend is not None):
+        raise ValueError("The torchrun launcher supports eager CPU DDP only")
     validate_compilation(compile_backend, compile_threads, compile_regions)
     if strategy == 'fsdp' and compile_backend is not None:
         raise ValueError('Compiled distributed training currently supports DDP only')
@@ -75,7 +81,12 @@ def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,se
             from nil._sharded import inspect
             record,_=inspect(resume,configuration)
             if record['epoch']>epochs: raise ValueError('Checkpoint exceeds requested epochs')
-    path=Path(output_dir).resolve(); path.mkdir(parents=True,exist_ok=True)
+    path = Path(output_dir).resolve()
+    if launcher == 'torchrun':
+        return _external_train(
+            model, x, y, epochs, configuration, path, resume, callback, float(timeout)
+        )
+    path.mkdir(parents=True, exist_ok=True)
     # A fresh rendezvous per invocation prevents stale port/store reuse on restart.
     from nil.distributed import _worker
     with tempfile.TemporaryDirectory(prefix='nil-ddp-') as temporary:
@@ -104,7 +115,61 @@ def train(model,features,targets,*,epochs=1,batch_size=32,world_size=2,lr=.01,se
     return DistributedResult(model,payload['state']['history'],resumable,world_size,path/'latest.pt' if strategy=='fsdp' else None,payload['state'].get('diagnostics'))
 
 
-def _worker(rank,world,model,x,y,epochs,configuration,path,resume,callback,store,timeout):
+def _external_train(model, x, y, epochs, configuration, path, resume, callback, timeout):
+    import os
+    import sys
+
+    from nil import __version__
+    from nil.lifecycle import sha256
+
+    try:
+        rank = int(os.environ['RANK'])
+        world = int(os.environ['WORLD_SIZE'])
+        host = os.environ['MASTER_ADDR']
+        port = int(os.environ['MASTER_PORT'])
+    except (KeyError, ValueError) as error:
+        raise ValueError("Launch each rank with torchrun and explicit rendezvous settings") from error
+    if world != configuration['world_size'] or not 0 <= rank < world:
+        raise ValueError("torchrun rank/world must match the requested world_size")
+    if not host or not 0 < port < 65536:
+        raise ValueError("torchrun requires a valid rendezvous address and port")
+    torch = require('torch', 'torch')
+    if torch.distributed.is_initialized():
+        raise ValueError("NIL requires an uninitialized process group")
+    resume = str(Path(resume).resolve()) if resume else None
+    signature = {
+        'sdk': __version__,
+        'torch': str(torch.__version__),
+        'python': tuple(sys.version_info[:2]),
+        'training': configuration,
+        'epochs': epochs,
+        'timeout': timeout,
+        'resume': sha256(resume) if resume else None,
+        'modules': [
+            (name, type(module).__module__, type(module).__qualname__, module.extra_repr())
+            for name, module in model.named_modules()
+        ],
+        'parameters': [
+            (name, tuple(parameter.shape), parameter.requires_grad)
+            for name, parameter in model.named_parameters()
+        ],
+    }
+    if rank == 0:
+        path.mkdir(parents=True, exist_ok=True)
+    threads = torch.get_num_threads()
+    try:
+        trained, history, diagnostics = _worker(
+            rank, world, model, x, y, epochs, configuration, path, resume, callback,
+            None, timeout, signature,
+        )
+    finally:
+        torch.set_num_threads(threads)
+    model.load_state_dict(trained.state_dict())
+    return DistributedResult(model, history, path / 'latest.pt' if rank == 0 else None,
+                             world, diagnostics=diagnostics)
+
+
+def _worker(rank,world,model,x,y,epochs,configuration,path,resume,callback,store,timeout,signature=None):
     import random
     from datetime import timedelta
     torch=require('torch','torch'); distributed=torch.distributed
@@ -114,8 +179,17 @@ def _worker(rank,world,model,x,y,epochs,configuration,path,resume,callback,store
     target=torch.device('cpu' if configuration['device']=='cpu' else f'cuda:{rank}')
     if target.type=='cuda':
         torch.cuda.set_device(target); torch.cuda.reset_peak_memory_stats(target)
-    distributed.init_process_group('gloo' if target.type=='cpu' else 'nccl',init_method='file://'+store,rank=rank,world_size=world,timeout=timedelta(seconds=timeout))
+    rendezvous = 'env://' if store is None else 'file://' + store
+    distributed.init_process_group('gloo' if target.type=='cpu' else 'nccl',init_method=rendezvous,rank=rank,world_size=world,timeout=timedelta(seconds=timeout))
     try:
+        if signature is not None:
+            signatures = [None] * world
+            distributed.all_gather_object(signatures, signature)
+            mismatched = [
+                key for key in signature if any(row[key] != signatures[0][key] for row in signatures)
+            ]
+            if mismatched:
+                raise ValueError("torchrun ranks disagree on: " + ", ".join(mismatched))
         import copy
         model=copy.deepcopy(model).to(target)
         compilation = configuration.get('compilation')
@@ -196,5 +270,6 @@ def _worker(rank,world,model,x,y,epochs,configuration,path,resume,callback,store
             with FSDP.summon_full_params(ddp,writeback=False,rank0_only=True):
                 if rank==0: checkpoint.save(Path(path)/'latest.pt',model,epoch=epochs,history=history,distributed_config=configuration,diagnostics=diagnostics)
             distributed.barrier()
+        return model, history, diagnostics
     finally:
         distributed.destroy_process_group()

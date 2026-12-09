@@ -2,8 +2,10 @@
 
 from nil.optimization.profiling import profile
 from nil.optimization.quantization import benchmark, export_onnx, quantize
+from nil.optimization._offload import ActivationOffloadConfig, activation_offload
 
-__all__ = ["quantize", "export_onnx", "benchmark", "profile"]
+__all__ = ["quantize", "export_onnx", "benchmark", "profile",
+           "ActivationOffloadConfig", "activation_offload"]
 
 
 def activation_checkpoint(sequence,*,segments=2):

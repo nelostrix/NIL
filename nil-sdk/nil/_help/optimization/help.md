@@ -37,6 +37,33 @@ training and direct evaluation otherwise. RNG state is preserved. Modules with
 buffers are rejected. Actual saved-activation byte reduction, gradient parity and
 training/checkpoint reload are tested on CPU. It does not implement FSDP sharding.
 
+## Disk-backed saved activations
+
+```python
+config = nil.optimization.ActivationOffloadConfig(
+    "/existing/local/scratch", max_bytes=64 * 1024**2,
+    max_tensor_bytes=16 * 1024**2, min_tensor_bytes=4096,
+)
+result = nil.train(model, dataset, device="cpu", activation_offload=config)
+```
+
+Eager CPU FP32 training can write eligible contiguous saved activations to
+the chosen filesystem and reload them during first-order backward. Eligible
+activations must fit the per-tensor, per-batch byte and file-count budgets.
+Leaves, views, other dtypes and small tensors stay in memory. These limits
+bound scratch payloads. Model weights, gradients, optimizer state, restored
+tensors and the OS file cache also consume memory.
+
+For a custom training loop, wrap one forward and backward in
+`with nil.optimization.activation_offload(config) as usage:`. The counters report
+bytes written, bytes read and files created. Keep backward inside that scope
+and avoid in-place changes to saved tensors or their aliases. Use eager
+first-order autograd without other saved-tensor hooks in the same computation.
+The Trainer reports per-epoch transfers and peak scratch payload in its
+`activation_offload` events. It removes owned scratch files on normal exit
+and handled errors. For an abruptly killed job, remove its abandoned
+`nil-activations-*` directory after confirming the job has stopped.
+
 ## Selective quantization and INT8 weight storage
 
 `quantize(model, exclude=('module.path',), weight_scheme='per_channel')` supports

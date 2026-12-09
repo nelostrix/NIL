@@ -128,6 +128,12 @@ or proof of increased intelligence density.
 
 ## P5 — Cross-computer execution by address
 
+An external `torchrun` path now runs the existing eager CPU DDP loop with
+explicit TCP rendezvous, rank configuration checks and rank-zero epoch commits.
+Separate launchers on loopback exercise network collectives, local checkpoint
+replicas and rank exit. Worker enrollment, authenticated job dispatch, FSDP
+and two-machine acceptance remain open. See [External CPU DDP launch](../NEURAL_RL.md#external-cpu-ddp-launch).
+
 - [ ] **R050** Define a supported initial topology/backend/OS set and a lightweight
   opt-in worker with explicit pairing/credentials, permissions and revocation.
 - [ ] **R051** Add address-based discovery/enrollment plus version/hardware/network/
@@ -155,6 +161,12 @@ Exit: entering IP addresses is a usable interface backed by actual lifecycle and
 security contracts, not a claim that IP addresses alone establish a cluster.
 
 ## P6 — Configurable GPU/RAM/SSD budgets and offload
+
+The first CPU slice is implemented as eager saved-activation offload. It includes
+per-batch byte and file budgets, integrity-checked readback, committed-epoch
+resume, and an isolated comparison against eager and recomputed activations.
+GPU staging, whole-run resource budgets, optimizer state and NVMe target
+acceptance remain open. See [Disk-backed activation offload](../NEURAL_RL.md#disk-backed-activation-offload).
 
 - [ ] **R060** Profile model state, activations, optimizer, data and transfer buffers;
   define independent physical-memory and storage budgets with safety headroom.
