@@ -46,6 +46,14 @@ packages, load plugins from the network or introduce a second registry.
 
 ## Compatibility policy for the first stable release
 
+The CPU release scope covers the base install and CLI, offline help and model
+registration, native reference tensor and sparse operations, dataset snapshots,
+owned CPU workers and the workflows exercised by the installed classical,
+Torch and RL profiles. Each backend profile applies only to its named targets.
+Specialist adapters, larger pretrained workflows and the seven preview areas
+retain their published evidence and limits while wider release acceptance is
+open. Managed TLS serving has a single-tenant scope.
+
 - The base wheel targets CPython 3.10–3.12 on Linux, macOS and Windows. For
   numerical workflows, the [backend matrix](BACKEND_COMPATIBILITY.md) specifies
   the operating systems, backend versions and device combinations with evidence.
