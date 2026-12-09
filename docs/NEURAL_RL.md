@@ -178,6 +178,31 @@ for this short run. These results do not establish a speedup for larger models
 or other hardware. CUDA/NCCL, large sharded runs, and multi-node scaling need
 separate hardware benchmarks.
 
+## External CPU DDP launch
+
+The example starts the existing eager CPU DDP loop under two `torchrun` launchers.
+Both hosts need the same NIL, Torch and Python minor versions, the same model
+and training data, and a private network that allows the ranks to communicate.
+Torch's rendezvous and Gloo transport assume trusted peers. Restrict access
+to the participating hosts.
+
+Use the rank-zero host address for `MASTER_IPV4`. Set `NODE_RANK=0` on the
+first host and `NODE_RANK=1` on the second, then run this on each host.
+
+```sh
+torchrun --nnodes=2 --nproc-per-node=1 --node-rank="$NODE_RANK" \
+  --master-addr="$MASTER_IPV4" --master-port=29500 --max-restarts=0 \
+  nil-sdk/examples/distributed_launch.py --output ./nil-ddp-run
+```
+
+NIL partitions each global batch across ranks and uses rank zero to commit
+`latest.pt`. To resume after an interruption, stage that checkpoint and its
+`latest.pt.json` manifest on each host and pass `--resume` and a larger total
+`--epochs` value. NIL checks replica digests before constructing the distributed
+model. The loopback tests use separate launchers and rank-local output
+directories, and exercise mismatched settings and a worker exit after the first
+commit. Deploy to two actual machines before claiming that topology is accepted.
+
 ## Disk-backed activation offload
 
 For eager CPU FP32 training, supply `ActivationOffloadConfig` from

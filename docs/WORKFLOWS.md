@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.1; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.2; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -49,6 +49,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | video.multimodal | hybrid | experimental | numpy, torch, Pillow |
 | graphs.classification | hybrid | experimental | torch |
 | optimization.activation_offload | hybrid | experimental | torch, numpy |
+| neural.torchrun_cpu | integration | experimental | torch, numpy |
 
 ## sdk.extensions
 
@@ -885,6 +886,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin", "Linux"], "python": ["3.12"]}]`
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
 Evidence: [NEURAL_RL.md](../docs/NEURAL_RL.md), [test_activation_offload.py](../nil-sdk/tests/test_activation_offload.py), [activation_offload.py](../nil-sdk/examples/activation_offload.py)
+
+## neural.torchrun_cpu
+
+Externally launched eager CPU DDP
+
+Areas: 10, 24. Offline help: `nil help distributed`.
+
+APIs: `nil.distributed.train`
+
+Input: Eager CPU FP32 model, identical finite data per rank and an explicit torchrun rendezvous
+
+Output: Trained model and history per rank with a rank-zero epoch checkpoint
+
+Limits: Fixed-world Gloo DDP with separately staged data and resume replicas. Network behavior is exercised by separate loopback launchers. Physical multi-host acceptance remains open.
+
+Prerequisites: Explicit torchrun launch on a restricted trusted network; Matching input data and software environment on all ranks
+
+Targets: `[{"device": "cpu", "os": ["Darwin", "Linux"], "python": ["3.12"]}]`
+
+Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
+
+Evidence: [NEURAL_RL.md](../docs/NEURAL_RL.md), [test_torchrun_distributed.py](../nil-sdk/tests/test_torchrun_distributed.py), [distributed_launch.py](../nil-sdk/examples/distributed_launch.py)
 
 ## Recorded backend profiles
 

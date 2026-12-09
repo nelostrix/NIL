@@ -128,6 +128,12 @@ or proof of increased intelligence density.
 
 ## P5 — Cross-computer execution by address
 
+An external `torchrun` path now runs the existing eager CPU DDP loop with
+explicit TCP rendezvous, rank configuration checks and rank-zero epoch commits.
+Separate launchers on loopback exercise network collectives, local checkpoint
+replicas and rank exit. Worker enrollment, authenticated job dispatch, FSDP
+and two-machine acceptance remain open. See [External CPU DDP launch](../NEURAL_RL.md#external-cpu-ddp-launch).
+
 - [ ] **R050** Define a supported initial topology/backend/OS set and a lightweight
   opt-in worker with explicit pairing/credentials, permissions and revocation.
 - [ ] **R051** Add address-based discovery/enrollment plus version/hardware/network/

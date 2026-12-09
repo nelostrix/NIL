@@ -1,6 +1,6 @@
 # distributed
 
-Explicit single-host supervised DDP training. No worker starts at import.
+Explicit supervised DDP training with local workers or a caller-managed launch.
 
 ## Usage
 
@@ -38,7 +38,24 @@ FP32 SGD only, finite in-memory tensors, maximum eight ranks. No dropout,
 BatchNorm or mutable forward buffers. Last committed epoch is the recovery unit;
 failing ranks abort the group and require an explicit resume. CPU uneven-batch
 serial parity, rank-zero callbacks and fault recovery are tested. CUDA/NCCL
-implementation needs actual GPU acceptance. Default strategy='ddp'; optional FSDP is documented below. Multi-host is unsupported.
+implementation needs actual GPU acceptance. DDP is the default strategy.
+
+## External CPU DDP ranks
+
+`train(..., launcher="torchrun", device="cpu")` uses the rank and rendezvous
+settings supplied by `torchrun`. Launch each host explicitly on a trusted,
+restricted network. Every rank receives the same finite training data and
+model definition. NIL checks SDK, Torch and Python versions, model structure,
+data digest, options and resume artifact digest across ranks before training.
+Rank zero writes the epoch checkpoint. Other ranks return their trained model
+and history with `checkpoint=None`. To resume, give each rank a locally staged
+copy of the same committed checkpoint and its JSON manifest. The launcher
+owns process supervision. The `timeout` argument bounds rendezvous and
+collectives for this mode.
+
+The TCP path, resume, configuration mismatch and rank-exit behavior have a
+two-launcher loopback test. Physical multi-machine acceptance is still open.
+See [the training guide](docs/NEURAL_RL.md) for the launch commands.
 
 ## Fixed-world FSDP sharding
 
