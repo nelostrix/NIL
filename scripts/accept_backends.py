@@ -37,9 +37,10 @@ PROFILES={
                  'test_service_credentials.py','test_tls_gateway.py','test_tls_inference.py',
                  'test_native_nd.py','test_native_sparse.py','test_native_cpu.py',
                  'test_quantization_ownership.py','test_pretrained_loading_contract.py','test_pretrained_runner.py',
-                 'test_framework_contracts.py','test_neural_result_contract.py','test_vision.py','test_compact_research.py'),
+                 'test_framework_contracts.py','test_neural_result_contract.py','test_vision.py','test_compact_research.py',
+                 'test_activation_offload.py'),
         'exclude':'not cuda',
-        'examples':(('deep_workflows.py','--architecture','cnn'),('deep_workflows.py','--architecture','lstm'),('deep_workflows.py','--architecture','transformer'),('image_classification.py',),('compact_research.py',)),
+        'examples':(('deep_workflows.py','--architecture','cnn'),('deep_workflows.py','--architecture','lstm'),('deep_workflows.py','--architecture','transformer'),('image_classification.py',),('compact_research.py',),('activation_offload.py',)),
     },
     'workflows': {
         'packages': ('torch', 'numpy', 'Pillow', 'scikit-learn', 'pytest'),

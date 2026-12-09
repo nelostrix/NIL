@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from nil.lifecycle import Run
+from nil.optimization._offload import ActivationOffloadConfig, activation_offload
 from nil.runtime import device, move, require, seed
 from nil.training import checkpoint
 from nil.training.tasks import resolve
@@ -36,10 +37,16 @@ class TrainingConfig:
     compile_backend: str | None = None
     compile_threads: int | None = None
     compile_regions: tuple[str, ...] = ()
+    activation_offload: ActivationOffloadConfig | None = None
 
     def __post_init__(self):
         validate_compilation(self.compile_backend, self.compile_threads, self.compile_regions)
         self.compile_regions = tuple(self.compile_regions)
+        if self.activation_offload is not None:
+            if not isinstance(self.activation_offload, ActivationOffloadConfig):
+                raise TypeError("activation_offload must be an ActivationOffloadConfig")
+            if self.precision != "fp32" or self.compile_backend is not None:
+                raise ValueError("Activation offload requires eager FP32 training")
         if self.precision not in {"fp32", "bf16", "fp16"}:
             raise ValueError("precision must be fp32, bf16 or fp16")
         if isinstance(self.num_workers, bool) or not isinstance(self.num_workers, int) or not 0 <= self.num_workers <= 8:
@@ -93,6 +100,8 @@ class Trainer:
             raise TypeError("config must be a TrainingConfig")
         self.config = TrainingConfig() if config is None else config
         self.device = device(self.config.device)
+        if self.config.activation_offload is not None and self.device.type != "cpu":
+            raise ValueError("Activation offload requires device='cpu'")
         if self.config.precision != "fp32" and self.device.type not in {"cpu", "cuda"}:
             raise NotImplementedError("Mixed precision currently supports CPU/CUDA only")
         if self.config.precision == "fp16" and self.device.type != "cuda":
@@ -205,6 +214,7 @@ class Trainer:
                 skipped_before = self._amp_skipped
                 self.model.train()
                 total, denominator, batches, pending, pending_weight = 0.0, 0.0, 0, 0, 0.0
+                offload_written, offload_read, offload_peak = 0, 0, 0
                 self.model.zero_grad(set_to_none=True)
                 for batch in self._loader(data, epoch, True):
                     if self._cancelled.is_set():
@@ -214,20 +224,30 @@ class Trainer:
                             self.model, run, history, last_checkpoint, "cancelled"
                         )
                     batch = move(batch, self.device, non_blocking=async_train_transfer)
-                    with self._autocast():
-                        loss = self.step(self.model, batch)
-                    if not isinstance(loss, self.torch.Tensor) or loss.ndim != 0:
-                        raise ValueError("Training step must return a scalar loss tensor")
-                    if not self.torch.isfinite(loss).item():
-                        raise ValueError(
-                            "Non-finite loss; training stopped before optimizer update"
-                        )
-                    weight = self._weight(batch)
-                    weighted_loss = loss * weight
-                    if self.scaler.is_enabled():
-                        self.scaler.scale(weighted_loss).backward()
-                    else:
-                        weighted_loss.backward()
+                    activation_scope = (
+                        activation_offload(self.config.activation_offload)
+                        if self.config.activation_offload is not None else nullcontext()
+                    )
+                    with activation_scope as offload_usage:
+                        with self._autocast():
+                            loss = self.step(self.model, batch)
+                        if not isinstance(loss, self.torch.Tensor) or loss.ndim != 0:
+                            raise ValueError("Training step must return a scalar loss tensor")
+                        if not self.torch.isfinite(loss).item():
+                            raise ValueError(
+                                "Non-finite loss; training stopped before optimizer update"
+                            )
+                        weight = self._weight(batch)
+                        weighted_loss = loss * weight
+                        if self.scaler.is_enabled():
+                            self.scaler.scale(weighted_loss).backward()
+                        else:
+                            weighted_loss.backward()
+                    if offload_usage is not None:
+                        written = offload_usage["written_bytes"]
+                        offload_written += written
+                        offload_read += offload_usage["read_bytes"]
+                        offload_peak = max(offload_peak, written)
                     total += loss.detach().item() * weight
                     denominator += weight
                     batches += 1
@@ -253,6 +273,12 @@ class Trainer:
                         self.scheduler.step()
                 history.append({"epoch": epoch + 1, **metrics})
                 run.log(metrics, epoch + 1)
+                if self.config.activation_offload is not None:
+                    run.event("activation_offload", {
+                        "written_bytes": offload_written,
+                        "read_bytes": offload_read,
+                        "peak_scratch_bytes": offload_peak,
+                    }, epoch + 1)
                 for callback in self.callbacks:
                     callback(self, run, history[-1])
                 last_checkpoint = checkpoint.save(

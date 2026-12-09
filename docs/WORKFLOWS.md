@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.09.1; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.1; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -48,6 +48,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | audio.classification | integration | experimental | numpy |
 | video.multimodal | hybrid | experimental | numpy, torch, Pillow |
 | graphs.classification | hybrid | experimental | torch |
+| optimization.activation_offload | hybrid | experimental | torch, numpy |
 
 ## sdk.extensions
 
@@ -862,6 +863,28 @@ Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}]`
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
 Evidence: [test_seven_neural.py](../nil-sdk/tests/test_seven_neural.py), [graph_workflows.py](../nil-sdk/examples/graph_workflows.py)
+
+## optimization.activation_offload
+
+Disk-backed saved activations for eager CPU training
+
+Areas: 4, 10, 24. Offline help: `nil help optimization`.
+
+APIs: `nil.optimization.ActivationOffloadConfig`, `nil.optimization.activation_offload`, `nil.train`
+
+Input: Eager CPU FP32 training and explicit per-backward scratch byte and file limits
+
+Output: TrainingResult and per-epoch scratch bytes written, read and peak payload
+
+Limits: First-order gradients with synchronous I/O and eligible contiguous activations. Scratch limits apply to stored activation payload. Other tensors and the filesystem cache contribute to memory use.
+
+Prerequisites: Caller-owned existing local scratch directory
+
+Targets: `[{"device": "cpu", "os": ["Darwin", "Linux"], "python": ["3.12"]}]`
+
+Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
+
+Evidence: [NEURAL_RL.md](../docs/NEURAL_RL.md), [test_activation_offload.py](../nil-sdk/tests/test_activation_offload.py), [activation_offload.py](../nil-sdk/examples/activation_offload.py)
 
 ## Recorded backend profiles
 

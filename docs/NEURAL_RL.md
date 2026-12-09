@@ -178,6 +178,31 @@ for this short run. These results do not establish a speedup for larger models
 or other hardware. CUDA/NCCL, large sharded runs, and multi-node scaling need
 separate hardware benchmarks.
 
+## Disk-backed activation offload
+
+For eager CPU FP32 training, supply `ActivationOffloadConfig` from
+`nil.optimization` to `nil.train(..., activation_offload=config, device="cpu")`.
+Choose an existing scratch directory and limits for per-batch payload,
+per-tensor payload, minimum tensor size and file count. The Trainer releases
+each batch's scratch files after backward. Ordinary epoch checkpoints are
+portable between eager and offloaded runs with matching model and data
+contracts. An I/O failure or failed integrity check stops the batch before
+its optimizer update. Resume from the last committed epoch.
+
+The example compares eager training, activation recomputation and disk-backed
+activation storage in separate processes. It verifies exact weight and loss
+parity and records transfer bytes, process peak RSS on Linux/macOS and elapsed
+training time for the selected filesystem.
+
+```sh
+python nil-sdk/examples/activation_offload.py --output /tmp/nil-offload-comparison
+```
+
+The first-order CPU implementation uses synchronous transfers. Its scratch
+budget covers saved tensor payload and does not cap process memory or capture
+filesystem cache. CUDA, asynchronous prefetch, hard memory containment and
+multi-host sharding require separate implementations and target tests.
+
 ## Extended CPU RL contracts — 2026-11-23
 
 `collect_multiagent(..., masked_agents=('agent',))` supports explicit masked agents

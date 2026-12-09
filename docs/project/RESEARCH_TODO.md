@@ -156,6 +156,12 @@ security contracts, not a claim that IP addresses alone establish a cluster.
 
 ## P6 — Configurable GPU/RAM/SSD budgets and offload
 
+The first CPU slice is implemented as eager saved-activation offload. It includes
+per-batch byte and file budgets, integrity-checked readback, committed-epoch
+resume, and an isolated comparison against eager and recomputed activations.
+GPU staging, whole-run resource budgets, optimizer state and NVMe target
+acceptance remain open. See [Disk-backed activation offload](../NEURAL_RL.md#disk-backed-activation-offload).
+
 - [ ] **R060** Profile model state, activations, optimizer, data and transfer buffers;
   define independent physical-memory and storage budgets with safety headroom.
 - [ ] **R061** Define explicit memory tiers and bounded CPU/NVMe offload adapters;
