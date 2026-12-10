@@ -645,6 +645,26 @@ and 6.493 ms for the unpadded loop. Padding increased time by
 covers the native Python path on this small mixed-length fixture.
 [Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-variable-sequence.json)
 
+## Native decoder length bucketing
+
+On Apple M5, a grouped-query decoder trained on 13 sequences of
+lengths 2–20 using batches capped at three and SGD. Both policies
+used the native Python path and processed all 123 real tokens per
+epoch. Five fresh processes per policy alternated order on macOS
+27.2.1 with Python 3.12.16. Each process timed five epochs after
+one warmup. Results are medians of process medians.
+
+| Batching policy | Epoch time, ms | Token slots including padding | Dense score slots per head |
+|---|---:|---:|---:|
+| Global shuffle | 65.180 | 196 | 3,256 |
+| Length bucketing | 46.783 | 140 | 1,978 |
+
+Length bucketing reduced median epoch time by 28.2% and
+token slots by 28.6% on this fixture. The batching policies
+group examples differently. This benchmark measures execution and
+padding on the same dataset.
+[Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-length-buckets.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

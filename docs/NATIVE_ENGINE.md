@@ -442,6 +442,13 @@ real-token attention. The loss averages over real target tokens,
 giving padded positions zero gradient. Token ID zero remains valid
 in the data. The decoder itself accepts rectangular inputs.
 
+Set `bucket_by_length=True` to group similar lengths before
+training. Each epoch shuffles examples, sorts stably by length,
+forms batches of the requested size and shuffles the full batches.
+A short remainder stays last. Each row is visited once per epoch.
+The activation budget is checked against each length group. The
+default uses the existing global shuffle.
+
 The learning rate for update index `i`, starting at zero, is
 `base_lr * decay_factor ** (i // decay_every)`. By default the rate
 is constant. The checkpoint stores the model, optimizer, completed
@@ -461,9 +468,10 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_sequence_resume.py \
 The trainer accepts in-memory token and target arrays with up to
 100,000 tokens each. Every row must be nonempty. The padded batch
 must fit the decoder's activation budget. Streaming loaders,
-length-based batch scheduling and other schedulers remain open.
+token-budget batching and other schedulers remain open.
 Pass `--variable-length` to both example commands to try mixed-length
-minibatches.
+minibatches. Add `--bucket-by-length` to the initial command to
+enable bucketing. Resume restores the batching mode from the checkpoint.
 
 ## Native artifact publication
 

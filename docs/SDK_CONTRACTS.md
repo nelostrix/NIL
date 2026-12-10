@@ -82,8 +82,9 @@ complete, synced JSON file. An existing destination raises
 complete destination visible.
 [Native artifact publication](NATIVE_ENGINE.md#native-artifact-publication)
 Experimental `SequenceTrainer.save` and `SequenceTrainer.load`
-use `nil-native-sequence-training-v1`. Rectangular and mixed-length
-datasets share the format. This archive records the
+use `nil-native-sequence-training-v1` for globally shuffled batches.
+Length-bucketed runs use `nil-native-sequence-training-v2`.
+Both are readable by the current trainer. Each archive records the
 minibatch cursor, step-decay configuration, data fingerprint and
 execution kernel identity with the model and optimizer.
 [Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)

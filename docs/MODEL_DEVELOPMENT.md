@@ -152,6 +152,14 @@ unidirectional sequence module, map source names ending in `_l0`
 to the equivalent cell parameter names.
 [Native recurrent contract](NATIVE_ENGINE.md#native-gru-and-lstm)
 
+When moving a padded next-token dataset to `nil.native.SequenceTrainer`,
+use the source attention mask or sequence lengths to recover the real
+token and target rows. Preserve genuine tokens whose ID is zero.
+Set `bucket_by_length=True` when creating a new run to group similar
+lengths. Resume requires the original row order and restores the
+batching policy from the checkpoint.
+[Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

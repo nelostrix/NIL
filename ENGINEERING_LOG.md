@@ -481,3 +481,22 @@ public aliasing and dtype promotion await approval.
   skips. The offline wheel passed 184 focused tests and reproduced
   both rectangular and mixed-length resumes in isolated Python.
   [Benchmark evidence](BENCHMARKS.md#mixed-length-native-sequence-training)
+
+## December 10, 2026 — Deterministic length-bucketed decoder training
+
+- Added opt-in length bucketing to the native sequence trainer.
+  The shuffled sequence order is sorted stably by length, then
+  full batches are shuffled. The short remainder stays last.
+  Budget checks use each bucket's padded dimensions.
+- Across 300 randomized epochs, bucketing visited every example
+  exactly once and used no more padded slots than global shuffle
+  on those fixtures. Unit tests cover a dataset whose longest row
+  fits only in the short bucket.
+- Verified bit-for-bit fresh-process continuation of both legacy
+  shuffled checkpoints and new length-bucketed checkpoints.
+- On the Apple M5 fixture, bucketing reduced token slots from
+  196 to 140 and median epoch time from 65.180 to 46.783 ms.
+  The full macOS suite passed 1,527 tests with 53 skips.
+  The offline wheel passed 186 focused tests and reproduced
+  all three sequence checkpoint examples in isolated Python.
+  [Benchmark evidence](BENCHMARKS.md#native-decoder-length-bucketing)

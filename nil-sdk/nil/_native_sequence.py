@@ -11,6 +11,7 @@ from ._native_artifact import load_json, save_json
 from ._native_tensor import MAX_ELEMENTS
 
 _FORMAT = 'nil-native-sequence-training-v1'
+_BUCKET_FORMAT = 'nil-native-sequence-training-v2'
 
 
 def _kernel_digest(kernel):
@@ -21,14 +22,14 @@ def _kernel_digest(kernel):
     return sha256(Path(kernel.__file__).read_bytes()).hexdigest()
 
 
-def _freeze_dataset(model, tokens, targets, batch_size):
+def _freeze_dataset(model, tokens, targets):
     if (not isinstance(tokens, (list, tuple)) or not tokens
             or not isinstance(targets, (list, tuple)) or len(tokens) != len(targets)):
         raise ValueError('Training tokens and targets must have the same shape and row count')
     if len(tokens) > MAX_ELEMENTS:
         raise ValueError('Training token array exceeds the 100,000-token limit')
     inputs, labels = [], []
-    total, longest = 0, 0
+    total = 0
     for token_row, target_row in zip(tokens, targets):
         if (not isinstance(token_row, (list, tuple)) or not isinstance(target_row, (list, tuple))
                 or len(token_row) != len(target_row)):
@@ -43,37 +44,55 @@ def _freeze_dataset(model, tokens, targets, batch_size):
         model._check_token_ids(target_row)
         inputs.append(tuple(token_row))
         labels.append(tuple(target_row))
-        longest = max(longest, length)
-    model._check_activation_budget(min(batch_size, len(inputs)), longest)
     return tuple(inputs), tuple(labels)
+
+
+def _check_batch_budget(model, tokens, size, bucket_by_length):
+    lengths = [len(row) for row in tokens]
+    if not bucket_by_length:
+        model._check_activation_budget(min(size, len(tokens)), max(lengths))
+        return
+    # Every epoch has the same sorted length groups, even if examples
+    # within ties and the order of completed batches change.
+    lengths.sort()
+    for start in range(0, len(lengths), size):
+        stop = min(start + size, len(lengths))
+        model._check_activation_budget(stop - start, lengths[stop - 1])
 
 
 class SequenceTrainer:
     """Train a native CausalLM with deterministic shuffled minibatches."""
 
     def __init__(self, model, optimizer, tokens, targets, *, batch_size: int, seed: int = 0,
-                 decay_every: int = 1, decay_factor: float = 1., kernel: ModuleType | None = None):
+                 decay_every: int = 1, decay_factor: float = 1., bucket_by_length: bool = False,
+                 kernel: ModuleType | None = None):
         self._initialize(model, optimizer, tokens, targets, batch_size, seed, decay_every,
-                         decay_factor, getattr(optimizer, 'lr', None), 0, kernel)
+                         decay_factor, getattr(optimizer, 'lr', None), 0, bucket_by_length, kernel)
 
     def _initialize(self, model, optimizer, tokens, targets, batch_size, seed,
-                    decay_every, decay_factor, base_lr, steps, kernel):
+                    decay_every, decay_factor, base_lr, steps, bucket_by_length, kernel):
         from . import native as n
 
         if not isinstance(model, n.CausalLM) or type(optimizer) not in (n.Adam, n.SGD):
             raise TypeError('SequenceTrainer needs a native CausalLM and Adam or SGD')
         if type(batch_size) is not int or batch_size <= 0 or type(seed) is not int:
             raise ValueError('SequenceTrainer needs a positive integer batch_size and integer seed')
+        if type(bucket_by_length) is not bool:
+            raise TypeError('SequenceTrainer bucket_by_length must be boolean')
         if (type(decay_every) is not int or decay_every <= 0 or type(decay_factor) not in (int, float)
                 or not 0 < decay_factor <= 1 or type(base_lr) not in (int, float)
                 or not math.isfinite(base_lr) or base_lr <= 0):
             raise ValueError('Invalid native sequence learning-rate configuration')
         if type(steps) is not int or steps < 0:
             raise ValueError('Invalid native sequence update count')
-        self._tokens, self._targets = _freeze_dataset(model, tokens, targets, batch_size)
+        self._tokens, self._targets = _freeze_dataset(model, tokens, targets)
+        _check_batch_budget(model, self._tokens, batch_size, bucket_by_length)
         self._dataset = sha256(json.dumps([self._tokens, self._targets], separators=(',', ':')).encode()).hexdigest()
         self._config = dict(batch_size=batch_size, seed=seed, decay_every=decay_every,
                             decay_factor=decay_factor, base_lr=base_lr)
+        self._bucket_by_length = bucket_by_length
+        if bucket_by_length:
+            self._config['bucket_by_length'] = True
         self._kernel = kernel
         self._kernel_digest = _kernel_digest(kernel)
         self.model, self.optimizer = model, optimizer
@@ -106,11 +125,20 @@ class SequenceTrainer:
 
     def _indices(self):
         epoch, batch = divmod(self._steps, self._batches)
+        size = self._config['batch_size']
         if self._epoch_order is None or self._epoch_order[0] != epoch:
             order = list(range(len(self._tokens)))
-            Random(self._config['seed'] + epoch).shuffle(order)
+            rng = Random(self._config['seed'] + epoch)
+            rng.shuffle(order)
+            if self._bucket_by_length:
+                order.sort(key=lambda index: len(self._tokens[index]))
+                batches = [order[start:start + size] for start in range(0, len(order), size)]
+                partial = batches.pop() if len(batches[-1]) < size else None
+                rng.shuffle(batches)
+                if partial is not None:
+                    batches.append(partial)
+                order = [index for group in batches for index in group]
             self._epoch_order = (epoch, order)
-        size = self._config['batch_size']
         return self._epoch_order[1][batch * size:(batch + 1) * size]
 
     def _batch_loss(self, indices):
@@ -152,7 +180,8 @@ class SequenceTrainer:
         from .native import _model_payload
 
         self._check_boundary()
-        return save_json(path, {'format': _FORMAT, 'checkpoint': _model_payload(self.model, self.optimizer),
+        format_name = _BUCKET_FORMAT if self._bucket_by_length else _FORMAT
+        return save_json(path, {'format': format_name, 'checkpoint': _model_payload(self.model, self.optimizer),
                                 'data_sha256': self._dataset, 'kernel_sha256': self._kernel_digest,
                                 'steps': self._steps, 'configuration': self._config}, label='Sequence training')
 
@@ -162,18 +191,22 @@ class SequenceTrainer:
         from .native import _restore_model
 
         state = load_json(path, label='sequence training')
-        if (not isinstance(state, dict) or state.get('format') != _FORMAT
+        if (not isinstance(state, dict) or state.get('format') not in (_FORMAT, _BUCKET_FORMAT)
                 or state.keys() != {'format', 'checkpoint', 'data_sha256', 'kernel_sha256', 'steps', 'configuration'}):
             raise ValueError('Unsupported native sequence training artifact')
         config = state['configuration']
-        if not isinstance(config, dict) or config.keys() != {
-            'batch_size', 'seed', 'decay_every', 'decay_factor', 'base_lr',
-        }:
+        bucket_by_length = state['format'] == _BUCKET_FORMAT
+        fields = {'batch_size', 'seed', 'decay_every', 'decay_factor', 'base_lr'}
+        if bucket_by_length:
+            fields.add('bucket_by_length')
+        if (not isinstance(config, dict) or config.keys() != fields
+                or (bucket_by_length and config['bucket_by_length'] is not True)):
             raise ValueError('Invalid native sequence training configuration')
         model, optimizer = _restore_model(state['checkpoint'])
         trainer = cls.__new__(cls)
         trainer._initialize(model, optimizer, tokens, targets, config['batch_size'], config['seed'],
-                            config['decay_every'], config['decay_factor'], config['base_lr'], state['steps'], kernel)
+                            config['decay_every'], config['decay_factor'], config['base_lr'], state['steps'],
+                            bucket_by_length, kernel)
         if trainer._dataset != state['data_sha256']:
             raise ValueError('Native sequence training data differs from the saved token and target rows')
         if trainer._kernel_digest != state['kernel_sha256']:

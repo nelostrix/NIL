@@ -23,12 +23,12 @@ def _variable_data():
             [row[:length] for row, length in zip(targets, lengths)])
 
 
-def _trainer(optimizer_type, *, kernel=None, data=None):
+def _trainer(optimizer_type, *, kernel=None, data=None, bucket_by_length=False):
     tokens, targets = _batch_data() if data is None else data
     model = n.CausalLM(6, 8, 4, kv_heads=2, max_length=4, tie_weights=True, seed=7)
     optimizer = optimizer_type(model.parameters(), lr=.04)
     return n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=2, seed=13,
-                             decay_every=2, decay_factor=.5, kernel=kernel)
+                             decay_every=2, decay_factor=.5, bucket_by_length=bucket_by_length, kernel=kernel)
 
 
 @pytest.mark.parametrize('optimizer_type', [n.Adam, n.SGD])
@@ -142,6 +142,56 @@ def test_variable_rows_restore_exactly_and_validation_checks_each_target_row(tmp
     changed[1][-1] = True
     with pytest.raises(ValueError, match='token IDs'):
         n.SequenceTrainer.load(path, tokens, changed)
+
+
+def test_length_buckets_reduce_padding_and_keep_every_example(tmp_path):
+    data = _variable_data()
+    trainer = _trainer(n.Adam, data=data, bucket_by_length=True)
+    baseline = _trainer(n.Adam, data=data)
+    lengths = list(map(len, data[0]))
+    padded = []
+    for variant in (baseline, trainer):
+        total = 0
+        for _ in range(2):
+            seen = []
+            for size in (2, 2, 1):
+                indices = variant._indices()
+                assert len(indices) == size
+                seen.extend(indices)
+                total += size * max(lengths[i] for i in indices)
+                variant.step()
+            assert sorted(seen) == list(range(len(lengths)))
+        padded.append(total)
+    assert padded[1] < padded[0]
+    trainer.step()
+    export = trainer.save(tmp_path / 'bucket.json')
+    record = json.loads(export.read_text())
+    assert record['format'] == 'nil-native-sequence-training-v2'
+    assert record['configuration']['bucket_by_length'] is True
+    resumed = n.SequenceTrainer.load(export, *data)
+    assert [trainer.step() for _ in range(4)] == [resumed.step() for _ in range(4)]
+    assert trainer.save(tmp_path / 'whole.json').read_bytes() == resumed.save(tmp_path / 'resume.json').read_bytes()
+    record['configuration']['bucket_by_length'] = False
+    invalid = tmp_path / 'invalid.json'
+    invalid.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match='configuration'):
+        n.SequenceTrainer.load(invalid, *data)
+    default = json.loads(baseline.save(tmp_path / 'default.json').read_text())
+    assert default['format'] == 'nil-native-sequence-training-v1'
+    assert 'bucket_by_length' not in default['configuration']
+
+
+def test_sorted_buckets_can_fit_when_worst_case_padding_exceeds_budget():
+    model = n.CausalLM(4, 4, 4, max_length=100)
+    optimizer = n.SGD(model.parameters())
+    rows = [[0], [1], [2], [3] * 100]
+    with pytest.raises(ValueError, match='activation budget'):
+        n.SequenceTrainer(model, optimizer, rows, rows, batch_size=3)
+    trainer = n.SequenceTrainer(model, optimizer, rows, rows, batch_size=3, bucket_by_length=True)
+    assert set(trainer._indices()) == {0, 1, 2}
+    trainer.step()
+    assert trainer._indices() == [3]
+    assert trainer.step() > 0
 
 
 @pytest.mark.skipif(sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')),
