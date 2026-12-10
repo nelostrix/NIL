@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.23",
+  "matrix_version": "2026.12.10.24",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -774,7 +774,7 @@
       "tested_profiles": ["local-apple-m5-native"],
       "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
       "inputs": {
-        "description": "Native CausalLM, Adam or SGD, rectangular in-memory token and target rows and an optional explicit CPU kernel"
+        "description": "Native CausalLM, Adam or SGD, paired in-memory token and target rows of uniform or mixed lengths, and an optional explicit CPU kernel"
       },
       "outputs": {
         "description": "Minibatch loss and a checkpoint with model, optimizer, cursor and step-decay state"

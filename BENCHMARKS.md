@@ -628,6 +628,23 @@ model and optimizer state digests matched exactly. These timings
 cover the update loop on this fixture.
 [Fixture, samples and source hashes](docs/benchmarks/2026-12-10-native-sequence-trainer.json)
 
+## Mixed-length native sequence training
+
+On Apple M5, the mixed-length trainer and a manual unpadded loop
+used the same grouped-query decoder, nine sequences of lengths
+one through six, shuffled batches of three and SGD. The manual
+loop runs the decoder separately on each sequence and weights
+its loss by token count. Each implementation ran in five fresh
+Python 3.12.16 processes with alternating order on macOS 27.2.1.
+Each process timed 31 updates after five warmups.
+
+The median of process medians was 7.215 ms for the padded trainer
+and 6.493 ms for the unpadded loop. Padding increased time by
+11.1% on this fixture. Maximum absolute differences were about
+4.44e-16 for losses and 2.22e-16 for final parameters. The test
+covers the native Python path on this small mixed-length fixture.
+[Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-variable-sequence.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

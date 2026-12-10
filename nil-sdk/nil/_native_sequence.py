@@ -8,6 +8,7 @@ from random import Random
 from types import ModuleType
 
 from ._native_artifact import load_json, save_json
+from ._native_tensor import MAX_ELEMENTS
 
 _FORMAT = 'nil-native-sequence-training-v1'
 
@@ -18,6 +19,33 @@ def _kernel_digest(kernel):
     if not isinstance(kernel, ModuleType) or getattr(kernel, 'abi_version', None) != 1:
         raise TypeError('Pass a kernel returned by nil.native.load_cpu_kernel')
     return sha256(Path(kernel.__file__).read_bytes()).hexdigest()
+
+
+def _freeze_dataset(model, tokens, targets, batch_size):
+    if (not isinstance(tokens, (list, tuple)) or not tokens
+            or not isinstance(targets, (list, tuple)) or len(tokens) != len(targets)):
+        raise ValueError('Training tokens and targets must have the same shape and row count')
+    if len(tokens) > MAX_ELEMENTS:
+        raise ValueError('Training token array exceeds the 100,000-token limit')
+    inputs, labels = [], []
+    total, longest = 0, 0
+    for token_row, target_row in zip(tokens, targets):
+        if (not isinstance(token_row, (list, tuple)) or not isinstance(target_row, (list, tuple))
+                or len(token_row) != len(target_row)):
+            raise ValueError('Training tokens and targets must have the same shape within each row')
+        length = len(token_row)
+        if not 0 < length <= model._config['max_length']:
+            raise ValueError('Token row length must be within the configured maximum')
+        total += length
+        if total > MAX_ELEMENTS:
+            raise ValueError('Training token array exceeds the 100,000-token limit')
+        model._check_token_ids(token_row)
+        model._check_token_ids(target_row)
+        inputs.append(tuple(token_row))
+        labels.append(tuple(target_row))
+        longest = max(longest, length)
+    model._check_activation_budget(min(batch_size, len(inputs)), longest)
+    return tuple(inputs), tuple(labels)
 
 
 class SequenceTrainer:
@@ -42,19 +70,14 @@ class SequenceTrainer:
             raise ValueError('Invalid native sequence learning-rate configuration')
         if type(steps) is not int or steps < 0:
             raise ValueError('Invalid native sequence update count')
-        count, length, flat_tokens = model._prepare_tokens(tokens, batch_limit=batch_size)
-        target_count, target_length, flat_targets = model._prepare_tokens(targets, batch_limit=batch_size)
-        if (count, length) != (target_count, target_length):
-            raise ValueError('Training tokens and targets must have the same shape')
-        self._tokens = tuple(tuple(flat_tokens[i:i + length]) for i in range(0, len(flat_tokens), length))
-        self._targets = tuple(tuple(flat_targets[i:i + length]) for i in range(0, len(flat_targets), length))
+        self._tokens, self._targets = _freeze_dataset(model, tokens, targets, batch_size)
         self._dataset = sha256(json.dumps([self._tokens, self._targets], separators=(',', ':')).encode()).hexdigest()
         self._config = dict(batch_size=batch_size, seed=seed, decay_every=decay_every,
                             decay_factor=decay_factor, base_lr=base_lr)
         self._kernel = kernel
         self._kernel_digest = _kernel_digest(kernel)
         self.model, self.optimizer = model, optimizer
-        self._batches = (count + batch_size - 1) // batch_size
+        self._batches = (len(self._tokens) + batch_size - 1) // batch_size
         self._steps = steps
         self._epoch_order = None
         self._check_boundary()
@@ -90,17 +113,29 @@ class SequenceTrainer:
         size = self._config['batch_size']
         return self._epoch_order[1][batch * size:(batch + 1) * size]
 
-    def step(self) -> float:
-        """Run one update and advance the cursor only after optimizer success."""
+    def _batch_loss(self, indices):
         from .native import cross_entropy
 
+        tokens = [self._tokens[index] for index in indices]
+        targets = [self._targets[index] for index in indices]
+        length = max(map(len, tokens))
+        if all(len(row) == length for row in tokens):
+            return cross_entropy(self.model(tokens, kernel=self._kernel), targets)
+        # Right padding is in the future of every real token under the causal mask.
+        padded = [row + (0,) * (length - len(row)) for row in tokens]
+        positions = [index * length + position for index, row in enumerate(tokens) for position in range(len(row))]
+        flat_targets = [target for row in targets for target in row]
+        logits = self.model(padded, kernel=self._kernel)
+        selected = logits.reshape(-1, logits.shape[-1]).take(positions)
+        return cross_entropy(selected, flat_targets)
+
+    def step(self) -> float:
+        """Run one update and advance the cursor only after optimizer success."""
         self._check_boundary()
         rate = self._rate(self._steps)
         indices = self._indices()
-        tokens = [self._tokens[index] for index in indices]
-        targets = [self._targets[index] for index in indices]
         self.optimizer.zero_grad()
-        loss = cross_entropy(self.model(tokens, kernel=self._kernel), targets)
+        loss = self._batch_loss(indices)
         loss.backward(retain_graph=False)
         previous_rate = self.optimizer.lr
         self.optimizer.lr = rate

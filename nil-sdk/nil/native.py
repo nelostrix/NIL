@@ -499,25 +499,30 @@ class CausalLM(Module):
         else:
             self.register_module('output', Linear(width, vocab_size, seed=rng.getrandbits(64)))
 
-    def _prepare_tokens(self, tokens, *, batch_limit=None):
+    def _check_token_ids(self, row):
+        vocab = self._config['vocab_size']
+        if any(type(token) is not int or not 0 <= token < vocab for token in row):
+            raise ValueError('CausalLM token IDs must be integers within vocabulary')
+
+    def _check_activation_budget(self, batch, length):
+        config = self._config
+        if batch * length * max(config['vocab_size'], config['width'], config['hidden_width'],
+                                config['heads'] * length) > _MAX_ELEMENTS:
+            raise ValueError('Token batch exceeds the native activation budget')
+
+    def _prepare_tokens(self, tokens):
         if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
             raise ValueError('CausalLM expects a nonempty batch of token rows')
         batch, length = len(tokens), len(tokens[0])
         config = self._config
         if not 0 < length <= config['max_length']:
             raise ValueError('Token row length must be within the configured maximum')
-        width, heads, vocab = config['width'], config['heads'], config['vocab_size']
-        active_batch = batch if batch_limit is None else min(batch, batch_limit)
-        if active_batch * length * max(vocab, width, config['hidden_width'], heads * length) > _MAX_ELEMENTS:
-            raise ValueError('Token batch exceeds the native activation budget')
-        if batch_limit is not None and batch * length > _MAX_ELEMENTS:
-            raise ValueError('Training token array exceeds the 100,000-token limit')
+        self._check_activation_budget(batch, length)
         flat = []
         for row in tokens:
             if not isinstance(row, (tuple, list)) or len(row) != length:
                 raise ValueError('All CausalLM token rows must have the same length')
-            if any(type(token) is not int or not 0 <= token < vocab for token in row):
-                raise ValueError('CausalLM token IDs must be integers within vocabulary')
+            self._check_token_ids(row)
             flat.extend(row)
         return batch, length, flat
 

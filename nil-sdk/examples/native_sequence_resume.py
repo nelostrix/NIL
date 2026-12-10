@@ -11,10 +11,12 @@ def main():
     parser.add_argument('--steps', type=int, default=12)
     parser.add_argument('--checkpoint', required=True)
     parser.add_argument('--resume')
+    parser.add_argument('--variable-length', action='store_true')
     args = parser.parse_args()
     if not 1 <= args.steps <= 10000:
         parser.error('--steps must be between 1 and 10000')
-    tokens = [[(start + offset) % 6 for offset in range(3)] for start in range(5)]
+    lengths = (1, 4, 2, 3, 1) if args.variable_length else (3,) * 5
+    tokens = [[(start + offset) % 6 for offset in range(length)] for start, length in enumerate(lengths)]
     targets = [[(token + 1) % 6 for token in row] for row in tokens]
     if args.resume:
         trainer = n.SequenceTrainer.load(args.resume, tokens, targets)

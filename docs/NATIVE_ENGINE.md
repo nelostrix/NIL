@@ -430,11 +430,17 @@ built-in formats.
 ## Resumable native minibatch training
 
 `SequenceTrainer` runs shuffled minibatches for `CausalLM` with
-native Adam or SGD. It holds an immutable copy of rectangular
-token and next-token target rows and keeps the last short batch
+native Adam or SGD. It holds an immutable copy of token and next-token
+target rows whose lengths match within each pair. It keeps the last short batch
 of each epoch. Each epoch shuffles with a local RNG seeded from
 the configured seed and epoch. `step()` returns the minibatch
 loss and advances the cursor only after a successful update.
+
+Mixed-length minibatches pad on the right to the longest row in
+that batch. The decoder's causal mask keeps future padding outside
+real-token attention. The loss averages over real target tokens,
+giving padded positions zero gradient. Token ID zero remains valid
+in the data. The decoder itself accepts rectangular inputs.
 
 The learning rate for update index `i`, starting at zero, is
 `base_lr * decay_factor ** (i // decay_every)`. By default the rate
@@ -452,9 +458,12 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_sequence_resume.py \
   --steps 7 --resume /tmp/nil-sequence-5.json --checkpoint /tmp/nil-sequence-12.json
 ```
 
-The current trainer accepts in-memory token and target arrays with
-up to 100,000 tokens each. Streaming loaders, variable-length rows
-and other schedulers remain open.
+The trainer accepts in-memory token and target arrays with up to
+100,000 tokens each. Every row must be nonempty. The padded batch
+must fit the decoder's activation budget. Streaming loaders,
+length-based batch scheduling and other schedulers remain open.
+Pass `--variable-length` to both example commands to try mixed-length
+minibatches.
 
 ## Native artifact publication
 

@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.23; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.24; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -332,7 +332,7 @@ Areas: 3, 9, 13. Offline help: `nil help native`.
 
 APIs: `nil.native.SequenceTrainer`, `nil.native.CausalLM`
 
-Input: Native CausalLM, Adam or SGD, rectangular in-memory token and target rows and an optional explicit CPU kernel
+Input: Native CausalLM, Adam or SGD, paired in-memory token and target rows of uniform or mixed lengths, and an optional explicit CPU kernel
 
 Output: Minibatch loss and a checkpoint with model, optimizer, cursor and step-decay state
 

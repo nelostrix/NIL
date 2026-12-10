@@ -464,3 +464,20 @@ public aliasing and dtype promotion await approval.
   with 53 skips. The offline wheel passed 182 focused tests
   and reproduced isolated process restart.
   [Benchmark evidence](BENCHMARKS.md#native-sequence-trainer-update-latency)
+
+## December 10, 2026 — Mixed-length native decoder minibatches
+
+- Paired token and target rows may have different lengths across
+  examples. Training pads on the right, selects real-token logits
+  and averages over real targets. Verification covered each
+  parameter gradient against an unpadded reference. Twenty seeded
+  cases exercised both Python and explicit C matmul.
+- A fresh-process mixed-length 5+7 update run matched the
+  uninterrupted checkpoint byte for byte. A rectangular
+  checkpoint from `73c48c4` also resumed byte for byte.
+- The Apple M5 padded fixture took 7.215 ms per update versus
+  6.493 ms for separate unpadded sequences. Length-based batching
+  remains open. The full macOS suite passed 1,525 tests with 53
+  skips. The offline wheel passed 184 focused tests and reproduced
+  both rectangular and mixed-length resumes in isolated Python.
+  [Benchmark evidence](BENCHMARKS.md#mixed-length-native-sequence-training)

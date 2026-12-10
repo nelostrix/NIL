@@ -71,6 +71,8 @@ backends are faster for large arrays. Stale graphs reject mutation before backwa
 accepts batches of integer token rows. It supports tied embeddings,
 causal attention and JSON checkpoint continuation with Adam or SGD.
 Use `SequenceTrainer` for shuffled minibatches and step decay.
+Mixed-length rows are supported when each token row matches its
+target row. The loss averages over real target tokens.
 `SequenceTrainer.load(path, tokens, targets)` restores the
 model, optimizer, minibatch cursor and learning-rate schedule.
 Set `kv_heads` to a divisor of `heads` to share key/value projections.

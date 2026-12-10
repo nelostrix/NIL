@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from nil import native as n
+from nil._native_tensor import unpack
 
 
 def _batch_data():
@@ -15,8 +16,15 @@ def _batch_data():
     return tokens, [[(item + 1) % 6 for item in row] for row in tokens]
 
 
-def _trainer(optimizer_type, *, kernel=None):
+def _variable_data():
     tokens, targets = _batch_data()
+    lengths = (1, 3, 2, 3, 1)
+    return ([row[:length] for row, length in zip(tokens, lengths)],
+            [row[:length] for row, length in zip(targets, lengths)])
+
+
+def _trainer(optimizer_type, *, kernel=None, data=None):
+    tokens, targets = _batch_data() if data is None else data
     model = n.CausalLM(6, 8, 4, kv_heads=2, max_length=4, tie_weights=True, seed=7)
     optimizer = optimizer_type(model.parameters(), lr=.04)
     return n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=2, seed=13,
@@ -92,12 +100,56 @@ def test_failed_optimizer_step_does_not_consume_batch_or_rate(monkeypatch):
     assert trainer.model.state_dict() == expected.model.state_dict()
 
 
+def test_variable_length_minibatch_matches_unpadded_token_average():
+    data = _variable_data()
+    trainer = _trainer(n.SGD, data=data)
+    manual = _trainer(n.SGD, data=data)
+    tokens, targets = data
+    order = list(range(len(tokens)))
+    Random(13).shuffle(order)
+    selected = order[:2]
+    sizes = [len(tokens[i]) for i in selected]
+    assert len(set(sizes)) == 2
+    losses = [n.cross_entropy(manual.model([tokens[i]]), [targets[i]]) for i in selected]
+    expected = sum(loss * size for loss, size in zip(losses, sizes)) / sum(sizes)
+    expected.backward()
+    assert trainer.step() == pytest.approx(expected.item(), rel=1e-12, abs=1e-12)
+    for native_param, reference in zip(trainer.model.parameters(), manual.model.parameters()):
+        assert unpack(native_param.grad)[1] == pytest.approx(unpack(reference.grad)[1], rel=1e-11, abs=1e-12)
+    manual.optimizer.step()
+    for native_param, reference in zip(trainer.model.parameters(), manual.model.parameters()):
+        assert native_param._flat == pytest.approx(reference._flat, rel=1e-11, abs=1e-12)
+
+
+def test_variable_rows_restore_exactly_and_validation_checks_each_target_row(tmp_path):
+    data = _variable_data()
+    trainer = _trainer(n.Adam, data=data)
+    for _ in range(4):
+        trainer.step()
+    path = trainer.save(tmp_path / 'partial.json')
+    resumed = n.SequenceTrainer.load(path, *data)
+    assert [trainer.step() for _ in range(6)] == [resumed.step() for _ in range(6)]
+    assert resumed.save(tmp_path / 'resumed.json').read_bytes() == trainer.save(tmp_path / 'full.json').read_bytes()
+    tokens, targets = data
+    wrong_shape = [row[:] for row in targets]
+    wrong_shape[1].pop()
+    with pytest.raises(ValueError, match='within each row'):
+        n.SequenceTrainer.load(path, tokens, wrong_shape)
+    changed = [row[:] for row in targets]
+    changed[1][-1] = (changed[1][-1] + 1) % 6
+    with pytest.raises(ValueError, match='data differs'):
+        n.SequenceTrainer.load(path, tokens, changed)
+    changed[1][-1] = True
+    with pytest.raises(ValueError, match='token IDs'):
+        n.SequenceTrainer.load(path, tokens, changed)
+
+
 @pytest.mark.skipif(sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')),
                     reason='requires a supported native C compiler')
 def test_native_sequence_checkpoint_requires_explicit_saved_kernel(tmp_path):
     kernel = n.load_cpu_kernel(n.build_cpu_kernel(tmp_path / 'kernel'))
-    trainer = _trainer(n.SGD, kernel=kernel)
-    tokens, targets = _batch_data()
+    tokens, targets = _variable_data()
+    trainer = _trainer(n.SGD, kernel=kernel, data=(tokens, targets))
     trainer.step()
     checkpoint = trainer.save(tmp_path / 'compiled.json')
     with pytest.raises(ValueError, match='saved execution kernel'):

@@ -219,6 +219,9 @@ and sync the file before exclusively publishing it. macOS tests
 cover competing writers, abrupt process exit and sync failures.
 The in-memory native sequence trainer resumes its shuffled minibatch
 cursor and step decay with exact loss traces and checkpoint bytes.
+Mixed-length batches use causal right padding and a mean over real
+targets. An independent unpadded reference verifies parameter
+gradients. Padding still consumes activation and attention space.
 Streaming data cursors, further schedulers, filesystem-specific power-loss
 validation, long-context decoding caches, accelerator execution and
 held-out model quality remain open.
