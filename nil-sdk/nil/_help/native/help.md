@@ -70,6 +70,9 @@ permute(*axes), transpose(a,b), integer/slice/ellipsis indexing, sum/mean(axis=.
 keepdims=...), last-axis softmax/log_softmax and broadcast batched/vector matmul
 are available. Reshape/permutation/slices own their storage and retain gradients.
 Use `backward(gradient=seed)` for an explicit same-shape constant VJP seed.
+`einsum("...ij,...jk->...ik", left, right)` performs bounded FP64 contractions
+with first-order gradients, broadcasting, diagonal labels and ellipses.
+It accepts up to eight operands on the Python reference path.
 Use `take(indices, axis=...)` for repeated-index gather with accumulated
 gradients. `softmax(mask=...)` accepts a flat row-major boolean mask. False
 elements have probability zero. The dtype and device fields are read-only.

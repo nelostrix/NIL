@@ -75,6 +75,7 @@ def main():
         files['scripts/benchmark_native.py'] = root / 'scripts/benchmark_native.py'
         files['scripts/benchmark_native_kernels.py'] = root / 'scripts/benchmark_native_kernels.py'
         files['scripts/benchmark_native_reference.py'] = root / 'scripts/benchmark_native_reference.py'
+        files['scripts/benchmark_native_pullbacks.py'] = root / 'scripts/benchmark_native_pullbacks.py'
         for name in ("measure_fp64_storage.py", "fp64_buffer.c"):
             path = root / "benchmarks" / "prototypes" / name
             files[path.relative_to(root).as_posix()] = path

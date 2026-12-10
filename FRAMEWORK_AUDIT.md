@@ -89,3 +89,19 @@ and [benchmarks](BENCHMARKS.md) for measured latency, memory and accuracy.
 The isolated storage prototype measures retained allocation, byte copy
 cost and Python iteration. The runtime still uses tuples pending approval
 of storage ownership and validation of end-to-end kernel integration.
+
+## Follow-up numerical verification
+
+`Tensor.matmul` now skips unrequested derivatives on the explicit C and
+Python paths. `Tensor.log`, `exp`, `sigmoid` and `tanh` have seeded Decimal
+regressions for saturation and underflow. Bounded CPU FP64 contractions
+now exist in [`_native_einsum.py`](nil-sdk/nil/_native_einsum.py), with
+randomized Torch parity and finite-difference tests. Optimized contraction
+planning and empty dense dimensions remain open.
+
+Further numerical finding in [`native.py`](nil-sdk/nil/native.py):
+`binary_cross_entropy` and `cross_entropy` lose the finite loss and target
+gradient at a correct-class margin of 40. Status is **broken for the
+saturated case**. High impact for heavily weighted objectives. Use a
+stable tail formulation and seeded high-precision tests in the existing
+FP64 loss implementation. No storage changes are required. Medium complexity.

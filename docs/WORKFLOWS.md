@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.4; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.5; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -17,6 +17,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.sparse | native | validated | none |
 | native.compiled_cpu | native | validated | none |
 | native.attention | native | experimental | none |
+| native.einsum | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -182,6 +183,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
+
+## native.einsum
+
+CPU FP64 Einstein summation
+
+Areas: 2, 3. Offline help: `nil help native`.
+
+APIs: `nil.native.einsum`
+
+Input: FP64 CPU tensors and a string equation with ASCII labels and optional ellipses
+
+Output: Owned contraction result with first-order VJPs
+
+Limits: Python reference implementation. At most eight operands, 100,000 output elements and 20 million estimated work units. Empty axes are unsupported.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_einsum.py](../nil-sdk/tests/test_native_einsum.py)
 
 ## classical.supervised
 

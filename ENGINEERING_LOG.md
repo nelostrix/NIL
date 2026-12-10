@@ -55,3 +55,26 @@ constructor and serialization behavior through parity tests. Evaluate
 kernel and reference runtime performance, whole-process RSS, interop
 and failure handling before proposing a default change. Ownership,
 public aliasing and dtype promotion await approval.
+
+## December 10, 2026 — Contraction and pullback correctness
+
+- The C matmul path raised an overflow from the constant operand's unused
+  derivative at `1e308 @ 0` with an output seed of 2. Both Python and C now
+  skip the frozen operand's pullback. On the scoped benchmark, C time declined
+  from 0.510 to 0.437 ms and Python time from 5.669 to 3.875 ms.
+- Native log, exp, sigmoid and tanh pullbacks preserve tiny derivatives
+  when input or seed scaling made previous results vanish or overflow.
+  Decimal reference tests include subnormal inputs and saturated activations.
+- Added experimental `nil.native.einsum` with diagonals, ellipses, shared
+  label broadcasting, multiple operands and seeded VJPs. Randomized Torch
+  comparisons, finite differences, graph mutation and failure atomicity
+  are covered. The contraction remains a bounded Python implementation.
+  [Performance evidence](BENCHMARKS.md#frozen-operand-matmul-and-contraction)
+- The macOS suite passed 1,353 tests with 53 skips. The final targeted
+  native, workflow and help tests passed 122 tests, including two added
+  after the full run had collected its tests.
+- Reproduced the next cancellation defect at a correct-class margin of 40.
+  BCE rounds its loss and gradient to zero. Categorical cross-entropy also
+  rounds its loss and correct-class gradient to zero while retaining the
+  wrong-class gradient. Preserve the tail of the loss and its seeded VJP in
+  the next numerical cycle.

@@ -50,6 +50,9 @@ Existing native tensor constructors, optimizer JSON schemas and implicit
 one-element `backward()` calls keep their compatibility behavior.
 `Tensor.backward(gradient=...)` adds first-order VJPs without changing the
 persisted tensor format. The native dtype/device fields report actual storage.
+The experimental `nil.native.einsum` API uses the same FP64 CPU tensors and
+first-order gradient contract. Its equation and work limits are tracked in
+[the native engine guide](NATIVE_ENGINE.md#einstein-summation).
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

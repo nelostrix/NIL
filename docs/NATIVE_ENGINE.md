@@ -50,13 +50,16 @@ promotion remain open. Python integers used as data are converted to FP64.
 
 Mean reductions keep representable results when their intermediate sum
 exceeds float64. The denominator VJP scales exponents without squaring
-the denominator at its original magnitude. Tests cover underflow,
-overflow, subnormal inputs and scaled upstream gradients.
+the denominator at its original magnitude. The log, exp, tanh and sigmoid
+pullbacks preserve representable derivatives with subnormal inputs or scaled
+upstream seeds even when the forward result saturates.
 
 Matmul implements vector dot, matrix-vector/vector-matrix and broadcast matrix
 batches. Linear supports arbitrary leading batch axes. Tensor gradients preserve
 the original shape. Stale leaf mutation is rejected before backward changes any
 gradient; assigning into differentiable intermediates is rejected immediately.
+Explicit compiled matmul evaluates only the pullbacks needed by its
+differentiable operands.
 
 SGD/Adam accept unique differentiable leaves of any supported rank. All updates
 and moment buffers are validated before commit. State loaders reject mismatched
@@ -65,6 +68,32 @@ correction and coupled L2 decay; AdamW/AMSGrad are not implemented. JSON tensor
 archives preserve shape/dtype/device/requires_grad, not graphs or accumulated
 gradients: `save_tensor(tensor,path)` and `load_tensor(path)`.
 Existing model/optimizer archives and model save/load remain supported.
+
+## Einstein summation
+
+`nil.native.einsum(equation, *operands)` contracts bounded FP64 CPU tensors.
+Use ASCII letter labels, repeated labels for diagonals, an ellipsis for
+right-aligned batch dimensions, and optional `->` output labels. When the
+output is implicit, ellipsis dimensions come first, followed by labels
+that occur once in sorted order. Omitting the ellipsis from an explicit
+output reduces its dimensions. Shared labels broadcast across operands.
+
+```python
+from nil import native as n
+x = n.Tensor([[1., 2.], [3., 4.]], requires_grad=True)
+diagonal = n.einsum("ii->i", x)
+diagonal.backward([3., -1.])
+assert x.grad == ((3., 0.), (0., -1.))
+```
+
+The reference path accepts up to eight operands subject to the ordinary rank
+and output limits and its own bound of 20 million estimated work units. It
+enumerates contractions directly and differentiates through the original
+operands, including repeated and broadcast positions. It supports rank-zero
+scalars. Empty axes, optimized contraction planning and compiled execution
+remain open. Products and sums still require representable FP64 terms and
+accumulations. Use `Tensor.matmul(kernel=...)` for explicitly compiled matrix
+products.
 
 ## Native attention primitives
 

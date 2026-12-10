@@ -7,6 +7,34 @@ from nil import native as n
 from nil._native_tensor import unpack
 
 
+@pytest.mark.parametrize(("operation", "value", "seed"), [
+    ("log", 1e-320, 1e-320),
+    ("sigmoid", -40., 1.),
+    ("sigmoid", 40., 1.),
+    ("sigmoid", 750., -1e308),
+    ("tanh", 40., 1.),
+    ("tanh", 373., 1.),
+    ("tanh", -400., 1e308),
+    ("exp", -750., 1e308),
+])
+def test_activation_vjp_matches_high_precision_at_fp64_extremes(operation, value, seed):
+    with localcontext() as context:
+        context.prec = 100
+        x, g = map(Decimal.from_float, (value, seed))
+        if operation == "log":
+            expected = float(g / x)
+        elif operation == "exp":
+            expected = float(g * x.exp())
+        else:
+            scale = 4 if operation == "tanh" else 1
+            e = (-abs(x) * (2 if operation == "tanh" else 1)).exp()
+            expected = float(g * scale * e / (1 + e) ** 2)
+    assert expected
+    leaf = n.Tensor(value, requires_grad=True)
+    getattr(leaf, operation)().backward(seed)
+    assert leaf.grad[0][0] == pytest.approx(expected, rel=1e-12, abs=0)
+
+
 def test_division_with_constant_small_denominator_only_computes_requested_gradient():
     value = n.Tensor(1e-200, requires_grad=True)
     quotient = value / 1e-200

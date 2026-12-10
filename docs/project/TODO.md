@@ -30,11 +30,14 @@ acceptance gates pass on the stated targets.
 - [x] Measure FP64 storage and copy overhead in equivalent tuple, Python-buffer and extension-owned prototypes.
 - [ ] Approve and verify ownership, strided views and alias rules. Benchmark actual tensor creation, autograd, C dispatch and peak RSS before changing defaults.
 - [ ] Implement FP32, explicit promotion and device-storage contracts. Test FP16/BF16, integers, boolean and complex types as their backend implementations land.
-- [ ] Add generalized contractions/einsum and empty-dimension semantics with randomized parity.
+- [x] Add bounded FP64 Einstein summation with diagonals, ellipses, broadcasting and randomized forward/VJP parity.
+- [ ] Define empty-dimension semantics and benchmark optimized contraction planning.
 
 ### Phase 2 — Native autodiff
 
 - [x] Repair extreme-value division VJPs and add public output seeds to first-order backward.
+- [x] Repair extreme-value activation pullbacks and skip unnecessary compiled matmul pullbacks.
+- [ ] Preserve saturated BCE and categorical cross-entropy loss tails and seeded pullbacks. Verify loss and gradient cancellation against high-precision arithmetic.
 - [ ] Design public custom operators, derivative registration and graph lifetime controls.
 - [ ] Add JVPs, higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
 

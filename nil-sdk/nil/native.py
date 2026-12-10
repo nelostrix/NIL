@@ -24,6 +24,7 @@ def _sigmoid(value): return 1/(1+math.exp(-value)) if value>=0 else math.exp(val
 
 
 from ._native_tensor import Tensor, _mean_values, nest, same_shape_values, unpack
+from ._native_einsum import einsum
 
 
 def tensor(data,**options): return Tensor(data,**options)

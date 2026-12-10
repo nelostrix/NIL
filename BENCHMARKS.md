@@ -6,6 +6,7 @@ Apple M5 arm64, 16 GiB unified memory, macOS 27.2.1 (26B131), CPython 3.12.16
 and Apple clang 21.0.0 for the NIL C extension. The reference environments
 used NumPy 2.5.5. Raw samples, versions, compiler metadata, source hashes
 and numerical errors are in the [machine-readable report](docs/benchmarks/2026-12-10-fp64-cpu.json).
+The matching NIL source snapshot is commit `434074b`.
 
 Both programs use predetermined inputs from seed 2026. Matmul computes
 mean squared output from 96×64 and 64×48 matrices. The MLP computes mean
@@ -96,6 +97,35 @@ python benchmarks/prototypes/measure_fp64_storage.py --output /tmp/nil-storage.j
 ```
 
 [Raw measurements and source hashes](docs/benchmarks/2026-12-10-fp64-storage.json)
+
+## Frozen-operand matmul and contraction
+
+On the same host, each step computed a 48×32 by 32×24 product and the
+left-operand VJP with an all-ones seed. Each mode ran in three fresh
+processes with two warmups and 11 timed steps per process. Results are the
+median of the three process medians. The C runs shared an identical
+compiled extension. Each process checked the result and gradient against
+scalar sums.
+
+| Execution | Before pullback fix, ms | After pullback fix, ms |
+|---|---:|---:|
+| C matmul | 0.510 | 0.437 |
+| Python matmul | 5.669 | 3.875 |
+| Python einsum | — | 61.094 |
+
+Skipping the frozen operand's pullback reduced this step's median time by
+14% in C and 32% in Python. The generalized reference contraction incurs
+additional index and gradient work. Use matmul for this pattern when
+throughput matters.
+
+```sh
+PYTHONPATH=nil-sdk python scripts/benchmark_native_pullbacks.py \
+  --mode einsum --output /tmp/nil-einsum.json
+```
+
+Run `--mode python` for Python matmul and `--mode c --kernel <binary>` for
+compiled matmul. Set `PYTHONPATH` to an exported `434074b` source tree for
+the baseline. [Raw samples, host details and source hashes](docs/benchmarks/2026-12-10-fp64-pullbacks.json)
 
 ## Open benchmark gates
 

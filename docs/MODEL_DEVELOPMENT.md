@@ -83,6 +83,22 @@ standard library. The example covers one explicit weight mapping. Conversion
 of arbitrary graphs, TensorFlow/Keras and JAX models remains open.
 See the [native engine contract](NATIVE_ENGINE.md) for supported types and shapes.
 
+For bounded FP64 CPU operations, string-form contractions such as
+`torch.einsum("...ij,...jk->...ik", a, b)` have a native equivalent.
+
+```python
+from nil import native as n
+
+a = n.Tensor(a_values, shape=(2, 3, 4), requires_grad=True)
+b = n.Tensor(b_values, shape=(1, 4, 5))
+result = n.einsum("...ij,...jk->...ik", a, b)
+result.sum().backward()
+```
+
+Here `a_values` and `b_values` are flat Python lists of 24 and 20 values.
+The contraction accepts broadcast dimensions. See the equation and execution
+limits in the [native einsum guide](NATIVE_ENGINE.md#einstein-summation).
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

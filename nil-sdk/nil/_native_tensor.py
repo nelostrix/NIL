@@ -108,6 +108,22 @@ def _divisor_vjp(gradient, numerator, denominator):
         raise ValueError('Division gradient exceeds float64 range') from error
 
 
+def _weighted_exp(gradient, exponent, scale=1.):
+    if not gradient:
+        return gradient
+    if exponent >= -700:
+        return gradient * (math.exp(exponent) * scale)
+    # Apply the seed before narrowing a tiny derivative to FP64.
+    return math.copysign(math.exp(exponent + math.log(abs(gradient)) + math.log(scale)), gradient)
+
+
+def _activation_vjp(gradient, exponent, scale):
+    if exponent < -700:
+        return _weighted_exp(gradient, exponent, scale)
+    tail = math.exp(exponent)
+    return gradient * (scale * tail / (1 + tail) ** 2)
+
+
 class Tensor:
     def __init__(self, data, *, shape=None, requires_grad=False, dtype='float64', device='cpu'):
         if dtype != 'float64' or device != 'cpu':
@@ -222,20 +238,21 @@ class Tensor:
     def __pow__(self, power):
         if type(power) not in (int, float) or not math.isfinite(power):
             raise ValueError('Power must be a finite scalar')
-        return self._unary(lambda x: x**power, lambda x: 0 if power == 0 else power*x**(power-1))
+        return self._unary(lambda x: x**power,
+                           lambda g, x: g * (power * x**(power-1)) if g and power else 0.)
 
-    def _unary(self, function, derivative):
+    def _unary(self, function, pullback):
         data = self._flat
         return Tensor._op_flat([function(x) for x in data], self.shape, (self,),
-                               lambda g: [(self, [v*derivative(x) for v, x in zip(g, data)])])
+                               lambda g: [(self, [pullback(v, x) for v, x in zip(g, data)])])
 
-    def relu(self): return self._unary(lambda x: max(0, x), lambda x: float(x > 0))
-    def tanh(self): return self._unary(math.tanh, lambda x: 1-math.tanh(x)**2)
+    def relu(self): return self._unary(lambda x: max(0, x), lambda g, x: g if x > 0 else 0.)
+    def tanh(self): return self._unary(math.tanh, lambda g, x: _activation_vjp(g, -2*abs(x), 4))
     def sigmoid(self):
         def sigmoid(x): return 1/(1+math.exp(-x)) if x >= 0 else math.exp(x)/(1+math.exp(x))
-        return self._unary(sigmoid, lambda x: sigmoid(x)*(1-sigmoid(x)))
-    def exp(self): return self._unary(math.exp, math.exp)
-    def log(self): return self._unary(math.log, lambda x: 1/x)
+        return self._unary(sigmoid, lambda g, x: _activation_vjp(g, -abs(x), 1))
+    def exp(self): return self._unary(math.exp, _weighted_exp)
+    def log(self): return self._unary(math.log, lambda g, x: g / x)
 
     def _axes(self, axis):
         axes = tuple(range(self.ndim)) if axis is None else (axis,) if type(axis) is int else axis
@@ -433,16 +450,22 @@ class Tensor:
         for ai, bi in zip(a_batches, b_batches):
             values.extend(multiply(a[ai*m*k:(ai+1)*m*k], b[bi*k*n:(bi+1)*k*n], m, k, n))
         def backward(g):
-            ga, gb = [0.] * self.numel(), [0.] * other.numel()
+            ga = [0.] * self.numel() if self.requires_grad else None
+            gb = [0.] * other.numel() if other.requires_grad else None
             for batch_index, (ai, bi) in enumerate(zip(a_batches, b_batches)):
-                left, right = a[ai*m*k:(ai+1)*m*k], b[bi*k*n:(bi+1)*k*n]
                 gradient = g[batch_index*m*n:(batch_index+1)*m*n]
-                at = [left[i*k+p] for p in range(k) for i in range(m)]
-                bt = [right[p*n+j] for j in range(n) for p in range(k)]
-                da, db = multiply(gradient, bt, m, n, k), multiply(at, gradient, k, m, n)
-                for index, value in enumerate(da): ga[ai*m*k+index] += value
-                for index, value in enumerate(db): gb[bi*k*n+index] += value
-            return [(self, ga), (other, gb)]
+                if ga is not None:
+                    right = b[bi*k*n:(bi+1)*k*n]
+                    bt = [right[p*n+j] for j in range(n) for p in range(k)]
+                    for index, value in enumerate(multiply(gradient, bt, m, n, k)):
+                        ga[ai*m*k+index] += value
+                if gb is not None:
+                    left = a[ai*m*k:(ai+1)*m*k]
+                    at = [left[i*k+p] for p in range(k) for i in range(m)]
+                    for index, value in enumerate(multiply(at, gradient, k, m, n)):
+                        gb[bi*k*n+index] += value
+            return [(parent, result) for parent, result in ((self, ga), (other, gb))
+                    if result is not None]
         return Tensor._op_flat(values, shape, (self, other), backward)
 
     __matmul__ = matmul

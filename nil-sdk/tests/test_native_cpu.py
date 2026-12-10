@@ -39,6 +39,18 @@ def test_compiled_batched_matmul_and_concurrent_calls(kernel):
     assert outputs==[[11.]]*16
 
 
+@pytest.mark.parametrize("train_left", [True, False])
+def test_compiled_vjp_does_not_compute_overflowing_constant_gradient(kernel, train_left):
+    leaf = n.Tensor([[1e308]], requires_grad=True)
+    constant = n.Tensor([[0.]])
+    left, right = (leaf, constant) if train_left else (constant, leaf)
+    output = left.matmul(right, kernel=kernel)
+    assert output.item() == 0.
+    output.backward(2.)
+    assert leaf.grad == ((0.,),)
+    assert constant.grad is None
+
+
 @pytest.mark.parametrize('a,b,m,k,columns',[
     ([1.],[1.],0,1,1),([1.],[1.],1,100001,1),([1.],[1.],True,1,1),
     ([1.],[1.],2,2,2),([float('nan')],[1.],1,1,1),([1e308],[1e308],1,1,1),

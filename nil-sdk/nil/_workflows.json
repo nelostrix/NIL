@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.4",
+  "matrix_version": "2026.12.10.5",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -606,6 +606,29 @@
         "nil-sdk/examples/native_attention.py",
         "docs/benchmarks/2026-12-10-fp64-cpu.json"
       ],
+      "help": "native"
+    },
+    {
+      "id": "native.einsum",
+      "title": "CPU FP64 Einstein summation",
+      "area_ids": [2, 3],
+      "api": ["nil.native.einsum"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "FP64 CPU tensors and a string equation with ASCII labels and optional ellipses"
+      },
+      "outputs": {
+        "description": "Owned contraction result with first-order VJPs"
+      },
+      "limits": [
+        "Python reference implementation. At most eight operands, 100,000 output elements and 20 million estimated work units. Empty axes are unsupported."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_einsum.py"],
       "help": "native"
     },
     {
