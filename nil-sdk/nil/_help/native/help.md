@@ -63,6 +63,13 @@ No convolution, GPU, mixed precision or unbounded large tensor engine.
 Pure Python prioritizes inspectability and zero backend dependencies; numerical
 backends are faster for large arrays. Stale graphs reject mutation before backward.
 
+## Native decoder
+
+`CausalLM(vocab_size, width, heads, max_length=..., layers=...)`
+accepts batches of integer token rows. It supports tied embeddings,
+causal attention and JSON checkpoint continuation with Adam or SGD.
+`Module.named_parameters()` lists unique parameters with dotted names.
+
 ## Layer normalization
 
 `layer_norm(values, normalized_shape, weight=None, bias=None, eps=1e-5)`

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.13",
+  "matrix_version": "2026.12.10.14",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -730,6 +730,30 @@
         "CPU FP64, ordinary tensor and network parameter budgets, exact affine shape. First-order derivatives."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_layer_norm.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.causal_lm",
+      "title": "Native FP64 causal decoder with checkpoint continuation",
+      "area_ids": [3, 9, 13],
+      "api": ["nil.native.CausalLM", "nil.native.Module", "nil.native.save", "nil.native.load"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Rectangular token ID batches, bounded decoder configuration and optional explicit CPU C kernel"
+      },
+      "outputs": {
+        "description": "Causal logits, trainable native parameters and JSON checkpoint with optional optimizer state"
+      },
+      "limits": [
+        "CPU FP64, quadratic masked attention, at most 16 blocks and bounded parameters and activations. Checkpoints omit data-loader progress."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_causal_lm.py",
+                   "nil-sdk/examples/native_attention.py"],
       "help": "native"
     },
     {

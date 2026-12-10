@@ -43,7 +43,7 @@ atol 1e-12. Larger batches, compiled modes, accelerators and
 time-to-quality require separate comparisons.
 
 The independent five-process NIL benchmark measured **8.96×** for its
-matmul forward/backward workload. The native causal-attention example
+matmul forward/backward workload. The original causal-attention example at `434074b`
 trained for 40 steps with `python -S`. Loss went from 1.3860 to 6.36e-8
 on its deterministic synthetic training set.
 
@@ -346,6 +346,33 @@ PYTHONPATH=nil-sdk python scripts/benchmark_native_layer_norm.py \
 ```
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-layer-norm.json)
+
+## Native causal decoder training
+
+The Apple M5 workload ran a two-layer tied decoder with 10,384 FP64
+parameters, four heads, width 24 and two sequences of length eight.
+Each measured step includes decoder forward, categorical loss, backward
+and Adam. Both paths ran in five fresh `python -S` processes with
+three warmups and 11 timed steps per process. The table reports the
+median of process medians.
+
+| CPU path | Median step, ms | Initial loss | Loss after 14 steps |
+|---|---:|---:|---:|
+| Python | 50.121 | 2.91208 | 0.23223 |
+| Explicit C matmul | 27.329 | 2.91208 | 0.23223 |
+
+Explicit C matmul made this decoder training step **1.83× faster**.
+Loss traces agreed within the reported run tolerance. The benchmark
+uses fixed synthetic training sequences. It covers execution latency
+and learning on that batch.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py \
+  --output /tmp/nil-decoder.json
+```
+
+Pass `--kernel` with a locally built CPU extension for the C run.
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-causal-lm.json)
 
 ## Open benchmark gates
 

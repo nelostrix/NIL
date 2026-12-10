@@ -52,8 +52,10 @@ acceptance gates pass on the stated targets.
 
 - [x] Train a small dependency-free causal-attention example using native gather, masked softmax and scaled dot-product attention.
 - [x] Add FP64 native layer normalization, affine parameters, gradient parity and exact optimizer checkpoint continuation.
-- [ ] Add reproducible native sequence-model checkpoints and reusable module/parameter ownership.
-- [ ] Build native convolution, recurrent cells, self/cross-attention blocks and grouped-query attention.
+- [x] Add explicit native module/parameter ownership and deterministic CausalLM checkpoint continuation with Adam and SGD.
+- [ ] Extend sequence checkpoint acceptance to data-loader progress, scheduler state and crash-safe publication.
+- [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
+- [ ] Build native convolution, recurrent cells, cross-attention blocks and grouped-query attention.
 - [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
 
 ### Phase 4 — Hardware and kernels

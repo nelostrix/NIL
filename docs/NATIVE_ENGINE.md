@@ -283,8 +283,41 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py
 ```
 
 The synthetic example verifies learning and nonzero query gradients.
-Portable native sequence-model checkpoints, grouped-query
-attention and fused memory-efficient kernels remain separate milestones.
+Grouped-query attention and fused memory-efficient attention remain open.
+
+## Native causal decoder and checkpoints
+
+`nil.native.CausalLM(vocab_size, width, heads, max_length=..., layers=...)`
+takes a rectangular batch of integer token rows and returns
+`(batch, length, vocab_size)` logits. The decoder uses learned token
+and position embeddings, masked self-attention, pre-normalization and
+residual feed-forward blocks. Use `tie_weights=True` to share the token
+embedding with the output projection. Pass an explicitly loaded
+`kernel` to use native C matmul for projections and attention. Parameter
+and activation sizes are checked against the FP64 tensor budgets.
+
+```sh
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py \
+  --steps 20 --checkpoint /tmp/nil-decoder-20.json
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py \
+  --steps 20 --resume /tmp/nil-decoder-20.json --checkpoint /tmp/nil-decoder-40.json
+```
+
+The built-in model format `nil-native-causal-lm-v1` stores the decoder
+configuration and named parameters. `nil.native.save(..., optimizer=...)`
+also stores matching Adam or SGD state. The caller supplies the next
+batch in the same order for exact continuation. Data-loader and
+random-generator state are outside this checkpoint. The synthetic
+example's training accuracy measures its training batch.
+
+`nil.native.Module` provides explicit `register_parameter` and
+`register_module` calls. `named_parameters()` returns unique leaf
+tensors in registration order using stable dotted names. A tied
+parameter is owned once under its first name. A custom subclass
+supplies its own computation and can transfer weights with
+`parameter_state_dict()` and `load_parameter_state_dict()` on an
+already constructed instance. `nil.native.load()` reconstructs the
+built-in formats.
 
 ## Sparse matrices
 

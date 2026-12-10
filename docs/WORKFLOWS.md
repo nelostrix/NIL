@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.13; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.14; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -22,6 +22,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.jvp | native | experimental | none |
 | native.jacobian | native | experimental | none |
 | native.layer_norm | native | experimental | none |
+| native.causal_lm | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -297,6 +298,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_layer_norm.py](../nil-sdk/tests/test_native_layer_norm.py)
+
+## native.causal_lm
+
+Native FP64 causal decoder with checkpoint continuation
+
+Areas: 3, 9, 13. Offline help: `nil help native`.
+
+APIs: `nil.native.CausalLM`, `nil.native.Module`, `nil.native.save`, `nil.native.load`
+
+Input: Rectangular token ID batches, bounded decoder configuration and optional explicit CPU C kernel
+
+Output: Causal logits, trainable native parameters and JSON checkpoint with optional optimizer state
+
+Limits: CPU FP64, quadratic masked attention, at most 16 blocks and bounded parameters and activations. Checkpoints omit data-loader progress.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_causal_lm.py](../nil-sdk/tests/test_native_causal_lm.py), [native_attention.py](../nil-sdk/examples/native_attention.py)
 
 ## classical.supervised
 

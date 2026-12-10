@@ -272,3 +272,30 @@ public aliasing and dtype promotion await approval.
 - The macOS source suite passed 1,464 tests with 53 skips. A clean
   offline install passed 36 focused tests and exercised extreme
   normalization and checkpoint loading in isolated Python.
+
+## December 10, 2026 — Native causal decoder and parameter ownership
+
+- Added explicit named parameter and child registration through
+  `nil.native.Module`. Traversal preserves first registration order
+  and deduplicates shared leaves and modules. Linear and LayerNorm
+  retain their established parameter order and JSON schemas.
+  A Sequential checkpoint from `fc987b1` resumed with identical
+  model parameters and Adam state after another update.
+- Added a stacked decoder with masked attention, pre-normalized
+  residual blocks, tied output option, explicit C matmul, and guarded
+  parameter and axis budgets. Verified tied and untied logits and
+  gradients against a PyTorch FP64 composition.
+- Added exact Adam and SGD sequence checkpoint continuation.
+  A fresh-process 5+7 split produced the exact bytes of 12
+  uninterrupted deterministic steps. The 40-step CLI reached
+  0.001186 training loss and 100% training-batch accuracy.
+- C matmul reduced the scoped decoder training step from 50.121 to
+  27.329 ms with equivalent loss traces.
+  [Benchmark evidence](BENCHMARKS.md#native-causal-decoder-training)
+- Another 20 randomized configurations preserved exact causal
+  prefixes. A grouped-query reshape/broadcast preflight matched the
+  expanded-head PyTorch values and VJPs. The public grouped-query
+  operator remains open.
+- A clean offline install exercised training and checkpoint load
+  in isolated Python and passed 26 focused tests. The full macOS SDK
+  suite passed 1,473 tests with 53 skips.

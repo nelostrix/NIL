@@ -7,6 +7,7 @@ from sys import float_info
 
 from ._native_autodiff import jacobian, vjp
 from ._native_einsum import einsum
+from ._native_module import Module
 from ._native_normalization import _normalization_config, layer_norm
 from ._native_tensor import (
     Tensor, _has_tangent, _log_normalizer, _mean_values, _tracks_grad, _weighted_exp,
@@ -169,14 +170,17 @@ def cross_entropy(logits,targets):
     return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward, jvp=propagate)
 
 
-class Linear:
+class Linear(Module):
     def __init__(self,inputs,outputs,*,seed=0):
+        super().__init__()
         if type(inputs) is not int or type(outputs) is not int or min(inputs,outputs)<1 or inputs*outputs>_MAX_ELEMENTS: raise ValueError('Positive integer dimensions required')
         rng=random.Random(seed); scale=1/math.sqrt(inputs)
-        self.weight=Tensor([[rng.uniform(-scale,scale) for _ in range(outputs)] for _ in range(inputs)],requires_grad=True)
-        self.bias=Tensor([[0.0]*outputs],requires_grad=True)
-    def __call__(self,x): return x@self.weight+(self.bias.reshape(self.bias.shape[1]) if x.ndim==1 else self.bias)
-    def parameters(self): return [self.weight,self.bias]
+        self.register_parameter('weight', Tensor([[rng.uniform(-scale,scale) for _ in range(outputs)]
+                                                  for _ in range(inputs)], requires_grad=True))
+        self.register_parameter('bias', Tensor([[0.0]*outputs], requires_grad=True))
+    def __call__(self,x,*,kernel=None):
+        projected = x @ self.weight if kernel is None else x.matmul(self.weight, kernel=kernel)
+        return projected + (self.bias.reshape(self.bias.shape[1]) if x.ndim == 1 else self.bias)
     def state_dict(self): return {'format':'nil-native-linear-v1','dtype':'float64','device':'cpu','weight':self.weight.tolist(),'bias':self.bias.tolist()}
     def load_state_dict(self,state):
         if state.get('format')!='nil-native-linear-v1' or state.get('dtype')!='float64' or state.get('device')!='cpu': raise ValueError('Unsupported native model format/dtype/device')
@@ -318,25 +322,24 @@ class ReLU:
     def state_dict(self): return {'format':'nil-native-relu-v1'}
 
 
-class LayerNorm:
+class LayerNorm(Module):
     """Native trailing-axis normalization with optional trainable affine parameters."""
 
     def __init__(self, normalized_shape, *, eps=1e-5, elementwise_affine=True):
+        super().__init__()
         self.normalized_shape, self.eps = _normalization_config(normalized_shape, eps)
         if type(elementwise_affine) is not bool:
             raise TypeError('LayerNorm elementwise_affine must be boolean')
         self.elementwise_affine = elementwise_affine
-        self.weight = self.bias = None
         if elementwise_affine:
             size = math.prod(self.normalized_shape)
-            self.weight = Tensor([1.] * size, shape=self.normalized_shape, requires_grad=True)
-            self.bias = Tensor([0.] * size, shape=self.normalized_shape, requires_grad=True)
+            self.register_parameter('weight', Tensor([1.] * size, shape=self.normalized_shape, requires_grad=True))
+            self.register_parameter('bias', Tensor([0.] * size, shape=self.normalized_shape, requires_grad=True))
+        else:
+            self.weight = self.bias = None
 
     def __call__(self, values):
         return layer_norm(values, self.normalized_shape, self.weight, self.bias, eps=self.eps)
-
-    def parameters(self):
-        return [self.weight, self.bias] if self.elementwise_affine else []
 
     def _config(self):
         return self.normalized_shape, self.eps, self.elementwise_affine
@@ -386,11 +389,125 @@ class Sequential:
         for parameter,saved in zip(self.parameters(),restored.parameters()): parameter.assign(saved.data)
 
 
+class _CausalBlock(Module):
+    def __init__(self, width, heads, hidden_width, rng):
+        super().__init__()
+        self.heads = heads
+        self.register_module('attention_norm', LayerNorm(width))
+        for name in ('query', 'key', 'value', 'projection'):
+            self.register_module(name, Linear(width, width, seed=rng.getrandbits(64)))
+        self.register_module('feedforward_norm', LayerNorm(width))
+        self.register_module('expand', Linear(width, hidden_width, seed=rng.getrandbits(64)))
+        self.register_module('contract', Linear(hidden_width, width, seed=rng.getrandbits(64)))
+
+    def __call__(self, values, *, kernel):
+        batch, length, width = values.shape
+        head_width = width // self.heads
+        normalized = self.attention_norm(values)
+        q, k, v = [project(normalized, kernel=kernel).reshape(batch, length, self.heads, head_width)
+                   .permute(0, 2, 1, 3) for project in (self.query, self.key, self.value)]
+        attention = scaled_dot_product_attention(q, k, v, causal=True, kernel=kernel)
+        merged = attention.permute(0, 2, 1, 3).reshape(batch, length, width)
+        residual = values + self.projection(merged, kernel=kernel)
+        hidden = self.expand(self.feedforward_norm(residual), kernel=kernel).tanh()
+        return residual + self.contract(hidden, kernel=kernel)
+
+
+class CausalLM(Module):
+    """Bounded native decoder-only language model with resumable optimizer state."""
+
+    def __init__(self, vocab_size, width, heads, *, max_length=32, layers=1,
+                 hidden_width=None, tie_weights=False, seed=0):
+        super().__init__()
+        if any(type(value) is not int or value <= 0
+               for value in (vocab_size, width, heads, max_length, layers)):
+            raise ValueError('CausalLM dimensions must be positive integers')
+        if width % heads or layers > 16:
+            raise ValueError('CausalLM width must divide into heads and layers must be at most 16')
+        hidden_width = 2 * width if hidden_width is None else hidden_width
+        if type(hidden_width) is not int or hidden_width <= 0:
+            raise ValueError('CausalLM hidden_width must be a positive integer')
+        if type(tie_weights) is not bool or type(seed) is not int:
+            raise TypeError('CausalLM requires a boolean tie_weights and integer seed')
+        block_size = (4 * (width * width + width) + 4 * width
+                      + 2 * width * hidden_width + hidden_width + width)
+        head_size = vocab_size if tie_weights else width * vocab_size + vocab_size
+        total = (vocab_size + max_length) * width + layers * block_size + 2 * width + head_size
+        if total > _MAX_ELEMENTS:
+            raise ValueError('CausalLM exceeds the native parameter budget')
+        if max_length * max(vocab_size, width, hidden_width, heads * max_length) > _MAX_ELEMENTS:
+            raise ValueError('CausalLM max_length exceeds the native activation budget')
+        self._config = dict(vocab_size=vocab_size, width=width, heads=heads, max_length=max_length,
+                            layers=layers, hidden_width=hidden_width, tie_weights=tie_weights)
+        rng = random.Random(seed)
+        scale = 1 / math.sqrt(width)
+        for name, count in (('embedding', vocab_size), ('position', max_length)):
+            data = [rng.uniform(-scale, scale) for _ in range(count * width)]
+            self.register_parameter(name, Tensor(data, shape=(count, width), requires_grad=True))
+        self._blocks = tuple(f'block{index}' for index in range(layers))
+        for name in self._blocks:
+            self.register_module(name, _CausalBlock(width, heads, hidden_width, rng))
+        self.register_module('final_norm', LayerNorm(width))
+        if tie_weights:
+            self.register_parameter('output_bias', Tensor([0.] * vocab_size, shape=(vocab_size,),
+                                                          requires_grad=True))
+        else:
+            self.register_module('output', Linear(width, vocab_size, seed=rng.getrandbits(64)))
+
+    def __call__(self, tokens, *, kernel=None):
+        if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
+            raise ValueError('CausalLM expects a nonempty batch of token rows')
+        batch, length = len(tokens), len(tokens[0])
+        config = self._config
+        if not 0 < length <= config['max_length']:
+            raise ValueError('Token row length must be within the configured maximum')
+        width, heads, vocab = config['width'], config['heads'], config['vocab_size']
+        if batch * length * max(vocab, width, config['hidden_width'], heads * length) > _MAX_ELEMENTS:
+            raise ValueError('Token batch exceeds the native activation budget')
+        flat = []
+        for row in tokens:
+            if not isinstance(row, (tuple, list)) or len(row) != length:
+                raise ValueError('All CausalLM token rows must have the same length')
+            if any(type(token) is not int or not 0 <= token < vocab for token in row):
+                raise ValueError('CausalLM token IDs must be integers within vocabulary')
+            flat.extend(row)
+        values = self.embedding.take(flat).reshape(batch, length, width) + self.position[:length]
+        for name in self._blocks:
+            values = getattr(self, name)(values, kernel=kernel)
+        normalized = self.final_norm(values)
+        if config['tie_weights']:
+            return normalized.matmul(self.embedding.T, kernel=kernel) + self.output_bias
+        return self.output(normalized, kernel=kernel)
+
+    def state_dict(self):
+        return {'format': 'nil-native-causal-lm-v1', 'dtype': 'float64', 'device': 'cpu',
+                'config': dict(self._config), 'parameters': self.parameter_state_dict()}
+
+    def load_state_dict(self, state):
+        if (not isinstance(state, dict) or state.get('format') != 'nil-native-causal-lm-v1'
+                or state.get('dtype') != 'float64' or state.get('device') != 'cpu'):
+            raise ValueError('Unsupported native CausalLM format, dtype or device')
+        config = state.get('config')
+        if (not isinstance(config, dict) or config != self._config
+                or any(type(config[key]) is not type(value) for key, value in self._config.items())):
+            raise ValueError('Native CausalLM configuration differs')
+        self.load_parameter_state_dict(state.get('parameters'))
+
+
 def _from_state(state):
     if state.get('format')=='nil-native-linear-v1':
         weights=_matrix(state['weight']); model=Linear(len(weights),len(weights[0])); model.load_state_dict(state); return model
     if state.get('format')=='nil-native-tanh-v1': return Tanh()
     if state.get('format')=='nil-native-relu-v1': return ReLU()
+    if state.get('format') == 'nil-native-causal-lm-v1':
+        config = state.get('config')
+        if not isinstance(config, dict) or config.keys() != {
+            'vocab_size', 'width', 'heads', 'max_length', 'layers', 'hidden_width', 'tie_weights',
+        }:
+            raise ValueError('Invalid native CausalLM checkpoint configuration')
+        model = CausalLM(**config)
+        model.load_state_dict(state)
+        return model
     if state.get('format') == 'nil-native-layernorm-v1':
         model = LayerNorm(state.get('normalized_shape'), eps=state.get('eps'),
                           elementwise_affine=state.get('elementwise_affine'))

@@ -205,3 +205,16 @@ modes against high-precision and PyTorch references, and verify
 exact checkpoint continuation. Scope is CPU FP64 with nonempty
 trailing axes. Mixed precision and accelerator kernels remain open.
 [Layer normalization tests](nil-sdk/tests/test_native_layer_norm.py)
+
+### Native decoder training and sequence checkpoints
+
+The new bounded native CausalLM has owned token and position
+embeddings, layered causal attention, feed-forward residuals and
+optional weight tying. Named module traversal deduplicates shared
+parameters. PyTorch composition tests verify tied and untied logits
+and every parameter gradient. Adam and SGD resume exactly on the
+same batch stream, including a byte-identical fresh-process example.
+The JSON format publishes to a new path and stores model plus optimizer.
+Crash-safe publication, dataset cursors, long-context decoding caches,
+accelerator execution and held-out model quality remain open.
+[Native decoder tests](nil-sdk/tests/test_native_causal_lm.py)
