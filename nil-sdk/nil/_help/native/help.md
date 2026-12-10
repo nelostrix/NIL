@@ -47,6 +47,8 @@ for both SGD and Adam. Optimizer parameters must match the model in order.
 
 Tensor values/gradients, fit result dictionary, or immutable JSON model/optimizer
 archive. `load(path)` returns `(model, optimizer)`; the optimizer is None when not saved.
+Native model, tensor and sparse saves stage and sync JSON before
+publishing it to a new path. A save leaves any existing destination intact.
 
 ## Requirements
 

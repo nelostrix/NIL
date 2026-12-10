@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.21",
+  "matrix_version": "2026.12.10.22",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -757,6 +757,7 @@
         "CPU FP64, quadratic masked attention, at most 16 blocks and bounded parameters and activations. Checkpoints omit data-loader progress."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_causal_lm.py",
+                   "nil-sdk/tests/test_native_artifact.py",
                    "nil-sdk/tests/test_native_grouped_attention.py",
                    "nil-sdk/examples/native_attention.py"],
       "help": "native"

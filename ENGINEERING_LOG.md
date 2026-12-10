@@ -430,3 +430,20 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,511 tests with 53 skips.
   The offline wheel passed 156 focused tests and reproduced
   both recurrent classifiers' held-out results.
+
+## December 10, 2026 — Exclusive native checkpoint publication
+
+- Model, tensor and sparse JSON saves now stage and sync the complete
+  payload before publishing a new destination. Verified historical
+  byte compatibility for a trained decoder with Adam, an FP64 tensor
+  and a CSR matrix.
+- Tested abrupt process exit before publication, retry, file and
+  directory sync failures, and an existing dangling symlink.
+  Twelve independent writers produced one complete artifact with
+  no staging directories left behind.
+- Verified the POSIX path on macOS. The Windows rename path and
+  filesystem-specific power-loss behavior remain open.
+- The full macOS suite passed 1,518 tests with 53 skips, and
+  the offline wheel passed 177 focused tests. The matched decoder
+  save took 10.190 ms with staging and 9.867 ms before it.
+  [Benchmark evidence](BENCHMARKS.md#native-checkpoint-publication-latency)

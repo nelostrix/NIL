@@ -5,6 +5,7 @@ from pathlib import Path
 import random
 from sys import float_info
 
+from ._native_artifact import save_json as _save_json
 from ._native_autodiff import jacobian, vjp
 from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
@@ -316,10 +317,7 @@ def save(model,path,*,optimizer=None):
     if optimizer is not None and [id(p) for p in optimizer.parameters]!=[id(p) for p in model.parameters()]:
         raise ValueError('Optimizer parameters must match the saved model in order')
     payload={'format':'nil-native-v1','model':model.state_dict(),'optimizer':optimizer.state_dict() if optimizer else None}
-    text=json.dumps(payload,allow_nan=False)
-    if len(text.encode())>16000000: raise ValueError('Native artifact exceeds 16 MB')
-    with Path(path).open('x',encoding='utf8') as stream: stream.write(text)
-    return Path(path)
+    return _save_json(path, payload, label='Native')
 
 
 def load(path):
@@ -575,10 +573,7 @@ def save_tensor(tensor,path):
     if not isinstance(tensor,Tensor):raise TypeError('Expected a native Tensor')
     state={'format':'nil-native-tensor-v1','shape':list(tensor.shape),'dtype':tensor.dtype,'device':tensor.device,
            'requires_grad':tensor.requires_grad,'data':tensor.tolist()}
-    text=json.dumps(state,allow_nan=False)
-    if len(text.encode())>16000000:raise ValueError('Tensor artifact exceeds 16 MB')
-    with Path(path).open('x',encoding='utf8') as stream:stream.write(text)
-    return Path(path)
+    return _save_json(path, state, label='Tensor')
 
 
 def load_tensor(path):

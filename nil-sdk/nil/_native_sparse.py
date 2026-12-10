@@ -2,6 +2,7 @@
 import json
 import math
 from pathlib import Path
+from ._native_artifact import save_json as _save_json
 from ._native_tensor import MAX_ELEMENTS, Tensor, _tracks_grad
 
 
@@ -145,10 +146,7 @@ class SparseCSR:
 
 def save_sparse(matrix,path):
     if not isinstance(matrix,(SparseCOO,SparseCSR)):raise TypeError('Expected native COO/CSR')
-    text=json.dumps(matrix.state_dict(),allow_nan=False)
-    if len(text.encode())>16000000:raise ValueError('Sparse artifact exceeds 16 MB')
-    with Path(path).open('x',encoding='utf8') as stream:stream.write(text)
-    return Path(path)
+    return _save_json(path, matrix.state_dict(), label='Sparse')
 
 
 def load_sparse(path):

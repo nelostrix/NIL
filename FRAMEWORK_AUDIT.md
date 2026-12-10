@@ -214,9 +214,12 @@ optional weight tying. Named module traversal deduplicates shared
 parameters. PyTorch composition tests verify tied and untied logits
 and every parameter gradient. Adam and SGD resume exactly on the
 same batch stream, including a byte-identical fresh-process example.
-The JSON format publishes to a new path and stores model plus optimizer.
-Crash-safe publication, dataset cursors, long-context decoding caches,
-accelerator execution and held-out model quality remain open.
+The JSON format stores model plus optimizer. Native saves stage
+and sync the file before exclusively publishing it. macOS tests
+cover competing writers, abrupt process exit and sync failures.
+Dataset cursors, scheduler state, filesystem-specific power-loss
+validation, long-context decoding caches, accelerator execution and
+held-out model quality remain open.
 [Native decoder tests](nil-sdk/tests/test_native_causal_lm.py)
 
 ### Native grouped-query attention

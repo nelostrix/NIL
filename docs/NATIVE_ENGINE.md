@@ -427,6 +427,25 @@ supplies its own computation and can transfer weights with
 already constructed instance. `nil.native.load()` reconstructs the
 built-in formats.
 
+## Native artifact publication
+
+`save`, `save_tensor` and `save_sparse` serialize their JSON into
+a private staging directory beside the destination and sync the file
+before it becomes visible under the requested name. An existing
+destination is kept, including a symlink. A concurrent writer gets
+`FileExistsError` after another writer publishes.
+
+POSIX publication uses a hard link and syncs the parent directory.
+Use a local filesystem that supports hard links and directory sync.
+Windows uses exclusive rename and syncs the file. The interruption
+and concurrency tests ran on macOS. Filesystem-specific power-loss
+behavior and the Windows path remain unverified.
+
+An interruption before publication can leave a private
+`.nil-native-*` staging directory. If a directory sync fails
+after publication, the complete destination can already be visible
+when the save raises. Load or inspect it before retrying.
+
 ## Sparse matrices
 
 ```python

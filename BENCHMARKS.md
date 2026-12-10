@@ -601,6 +601,18 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py --kernel /pat
 
 [Raw samples, source hashes and exact result checks](docs/benchmarks/2026-12-10-fp64-flat-validation.json)
 
+## Native checkpoint publication latency
+
+On Apple M5, saving a 722,975-byte two-layer decoder checkpoint
+with Adam state took a median of 10.190 ms with staged publication,
+compared with 9.867 ms at `ad05ae5`. The measured increase was
+0.323 ms. Both measurements include JSON serialization.
+Five fresh Python 3.12.16 processes per revision alternated
+execution order on macOS 27.2.1. Each process discarded three
+warmups and timed 12 saves to new paths in its local temporary
+directory. The results are medians of per-process medians.
+[Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-artifact-sync.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

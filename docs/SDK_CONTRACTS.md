@@ -76,6 +76,11 @@ configuration for grouped attention. Both use the existing native
 JSON envelope. Stable dotted names and
 registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
+Native model, tensor, and sparse saves exclusively publish a
+complete, synced JSON file. An existing destination raises
+`FileExistsError`. A failure after publication can leave the
+complete destination visible.
+[Native artifact publication](NATIVE_ENGINE.md#native-artifact-publication)
 Experimental `Conv2d` uses `nil-native-conv2d-v1` for filter and bias
 state with explicit groups and spatial settings. It can appear in
 the existing native Sequential envelope. Tiling is internal to

@@ -35,7 +35,7 @@ PROFILES={
         'packages':('torch','numpy','Pillow','pytest'),
         'tests':('test_dl_correctness.py','test_loader_resume.py','test_isolated_serving.py','test_native_engine.py','test_native_multiclass.py',
                  'test_service_credentials.py','test_tls_gateway.py','test_tls_inference.py',
-                 'test_native_nd.py','test_native_sparse.py','test_native_cpu.py',
+                 'test_native_nd.py','test_native_sparse.py','test_native_cpu.py','test_native_artifact.py',
                  'test_native_numerics.py','test_native_attention.py','test_native_einsum.py',
                  'test_native_loss_tails.py','test_native_custom_vjp.py','test_native_jvp.py','test_native_softmax_tails.py',
                  'test_native_log_softmax_tails.py','test_native_jacobian.py','test_native_graph_release.py',
