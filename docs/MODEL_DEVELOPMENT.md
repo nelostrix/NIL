@@ -134,6 +134,24 @@ without transposing. When a bias exists, call
 `target.bias.assign(source.bias.detach().tolist())`.
 [Native convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
 
+For a PyTorch FP64 CPU `GRUCell` or `LSTMCell`, construct the matching
+NIL cell with the same input width, hidden width and bias setting.
+The parameter names, shapes and gate order match. Copy each native
+parameter directly and check the same input and initial state.
+
+```python
+from nil import native as n
+
+target = n.GRUCell(source.input_size, source.hidden_size, bias=source.bias)
+for name, parameter in target.named_parameters():
+    parameter.assign(getattr(source, name).detach().tolist())
+```
+
+Use `n.LSTMCell` for a PyTorch LSTM source. For a one-layer,
+unidirectional sequence module, map source names ending in `_l0`
+to the equivalent cell parameter names.
+[Native recurrent contract](NATIVE_ENGINE.md#native-gru-and-lstm)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

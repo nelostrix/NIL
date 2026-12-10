@@ -81,6 +81,14 @@ Patch tiles are rebuilt during backward. Inputs, filters and output
 each fit the native tensor cap. Forward work is capped at 64 million
 multiply-accumulates.
 
+## GRU and LSTM
+
+`GRUCell(input_size, hidden_size)` advances a hidden tensor.
+`LSTMCell(input_size, hidden_size)` advances a `(hidden, cell)` pair.
+Use `cell.scan(values, state=None)` for batch-first or unbatched
+sequences up to 256 steps. It returns the hidden sequence and the
+final state. Pass state explicitly to continue a sequence.
+
 ## Layer normalization
 
 `layer_norm(values, normalized_shape, weight=None, bias=None, eps=1e-5)`

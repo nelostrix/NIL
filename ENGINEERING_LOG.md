@@ -355,3 +355,22 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,491 tests with 53 skips.
   The clean offline wheel passed 44 focused tests and exercised
   isolated forward and backward beyond the old patch cap.
+
+## December 10, 2026 — Native GRU and LSTM
+
+- Added gated recurrent steps and batch-first scans using native
+  projections, stable activations and explicit state. The input
+  projection batches all timesteps into one matrix product.
+- Verified PyTorch parity for hidden sequences, final states and
+  first-order JVPs and VJPs. Chunk handoff preserves full-sequence
+  gradients. Independent complementary GRU gates preserve small
+  update tails. Versioned cell checkpoints resume native Adam and SGD
+  exactly.
+- Trained both cells without numerical dependencies on a synthetic
+  delayed-bit task. Each classified 32/32 held-out sequences.
+  Explicit C matmul reduced step time to 18.338 ms for GRU and
+  20.711 ms for LSTM. PyTorch measured 0.328 and 0.317 ms,
+  respectively. [Benchmark evidence](BENCHMARKS.md#native-recurrent-sequence-training)
+- The full macOS SDK suite passed 1,502 tests with 53 skips.
+  The clean offline wheel passed 55 focused tests and reproduced
+  both classifiers' held-out results in isolated Python.

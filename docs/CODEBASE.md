@@ -10,7 +10,9 @@
   `_native_normalization.py` implements trailing-axis layer normalization.
   `_native_convolution.py` lowers grouped 2D convolution to tiled
   native matrix products and recomputes patches in backward. It owns
-  the trainable layer and checkpoint contract.
+  the trainable layer and checkpoint contract. `_native_recurrent.py`
+  composes native tensor operations into GRU and LSTM cells, with
+  differentiable sequence execution and explicit state handoff.
   `_native_module.py` manages named parameter ownership, including
   shared leaves. `nil.native.CausalLM` composes the native decoder with
   optional shared key/value heads and persists model and optimizer state

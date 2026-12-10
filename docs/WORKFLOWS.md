@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.17; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.18; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -24,6 +24,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.layer_norm | native | experimental | none |
 | native.causal_lm | native | experimental | none |
 | native.conv2d | native | experimental | none |
+| native.recurrent | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -343,6 +344,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_conv2d.py](../nil-sdk/tests/test_native_conv2d.py), [native_cnn.py](../nil-sdk/examples/native_cnn.py)
+
+## native.recurrent
+
+Native CPU FP64 GRU and LSTM cells and scans
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.GRUCell`, `nil.native.LSTMCell`, `nil.native.save`, `nil.native.load`
+
+Input: CPU FP64 feature vectors or batch-first sequences and optional initial hidden or LSTM state
+
+Output: Native hidden values and final state, first-order derivatives, and optional model and optimizer checkpoint
+
+Limits: Single unidirectional cell. Up to 256 steps, 100,000 elements per tensor and 64 million forward multiply-accumulates per call.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_recurrent.py](../nil-sdk/tests/test_native_recurrent.py), [native_recurrent.py](../nil-sdk/examples/native_recurrent.py)
 
 ## classical.supervised
 

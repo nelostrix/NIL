@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.17",
+  "matrix_version": "2026.12.10.18",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -781,6 +781,30 @@
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_conv2d.py",
                    "nil-sdk/examples/native_cnn.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.recurrent",
+      "title": "Native CPU FP64 GRU and LSTM cells and scans",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.GRUCell", "nil.native.LSTMCell", "nil.native.save", "nil.native.load"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "CPU FP64 feature vectors or batch-first sequences and optional initial hidden or LSTM state"
+      },
+      "outputs": {
+        "description": "Native hidden values and final state, first-order derivatives, and optional model and optimizer checkpoint"
+      },
+      "limits": [
+        "Single unidirectional cell. Up to 256 steps, 100,000 elements per tensor and 64 million forward multiply-accumulates per call."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_recurrent.py",
+                   "nil-sdk/examples/native_recurrent.py"],
       "help": "native"
     },
     {

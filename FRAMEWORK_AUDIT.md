@@ -247,3 +247,20 @@ workloads. CPU packing and scatter overhead remain optimization
 targets. Accelerator and mixed-precision execution depend on the
 typed device-storage work.
 [Convolution tests](nil-sdk/tests/test_native_conv2d.py)
+
+### Native gated recurrent execution
+
+**Fully implemented and verified for single-cell CPU FP64 steps and
+bounded unidirectional scans.** `GRUCell` and `LSTMCell` in
+[`_native_recurrent.py`](nil-sdk/nil/_native_recurrent.py) own weights
+and biases, accept explicit state and use native tensor autodiff.
+PyTorch comparisons cover gate layouts, batched and unbatched hidden
+sequences, final states and first-order derivatives. Carrying state
+across chunks preserves gradients, and the built-in cell formats
+restore native Adam and SGD checkpoints. The eager implementation
+retains an unrolled graph and scatters dense per-step gradients into
+the input projection. This constrains longer sequences and step time.
+A fused recurrent operation would require a separate backward
+workspace design and performance evidence. Device support depends
+on the typed storage and accelerator work.
+[Recurrent tests](nil-sdk/tests/test_native_recurrent.py)

@@ -84,6 +84,7 @@ def main():
         files['scripts/benchmark_native_causal_lm.py'] = root / 'scripts/benchmark_native_causal_lm.py'
         files['scripts/benchmark_native_cnn.py'] = root / 'scripts/benchmark_native_cnn.py'
         files['scripts/benchmark_native_conv_workspace.py'] = root / 'scripts/benchmark_native_conv_workspace.py'
+        files['scripts/benchmark_native_recurrent.py'] = root / 'scripts/benchmark_native_recurrent.py'
         files['scripts/benchmark_native_softmax.py'] = root / 'scripts/benchmark_native_softmax.py'
         for name in ("measure_fp64_storage.py", "fp64_buffer.c"):
             path = root / "benchmarks" / "prototypes" / name

@@ -82,6 +82,11 @@ the existing native Sequential envelope. Tiling is internal to
 execution and adds no checkpoint field. Changing reduction order
 can change floating-point rounding for a tiled filter gradient.
 [Convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
+Experimental recurrent cell artifacts use `nil-native-grucell-v1`
+and `nil-native-lstmcell-v1` within the native JSON envelope.
+The envelope stores model weights and optional optimizer state.
+Live recurrent state is passed explicitly across scans.
+[Recurrent contract](NATIVE_ENGINE.md#native-gru-and-lstm)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

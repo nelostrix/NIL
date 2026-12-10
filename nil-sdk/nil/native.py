@@ -10,6 +10,7 @@ from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
 from ._native_module import Module
 from ._native_normalization import _normalization_config, layer_norm
+from ._native_recurrent import GRUCell, LSTMCell
 from ._native_tensor import (
     Tensor, _has_tangent, _log_normalizer, _mean_values, _tracks_grad, _weighted_exp,
     broadcast_map, broadcast_shape,
@@ -559,6 +560,10 @@ def _from_state(state):
         return model
     if state.get('format') == 'nil-native-conv2d-v1':
         return Conv2d._from_state(state)
+    if state.get('format') == 'nil-native-grucell-v1':
+        return GRUCell._from_state(state)
+    if state.get('format') == 'nil-native-lstmcell-v1':
+        return LSTMCell._from_state(state)
     if state.get('format')=='nil-native-sequential-v1':
         layers=state.get('layers',[])
         if not isinstance(layers,list) or not 0<len(layers)<=16 or any(layer.get('format')=='nil-native-sequential-v1' for layer in layers): raise ValueError('Invalid native layer list')

@@ -468,6 +468,36 @@ from `94b569f` while running the same benchmark script. Use
 `--fixture large` for the larger run.
 [Raw samples, checksums and source hashes](docs/benchmarks/2026-12-10-fp64-conv-workspace.json)
 
+## Native recurrent sequence training
+
+On Apple M5, an FP64 recurrent classifier recovered an early bit after
+five noisy steps. Each model ran 40 Adam updates on 16 sequences and
+evaluated on 32 separately generated sequences. Each NIL layout and
+its PyTorch counterpart used the same parameters, batches and
+optimizer settings. PyTorch 2.15.0 used a one-layer sequence module
+with one intra-op and one inter-op thread. The table reports the
+median of five process medians on macOS 27.2.1 and Python 3.12.16.
+Each process discarded five warmup updates. Timed work includes
+forward, categorical loss, backward and Adam.
+
+| Model | Parameters | NIL Python, ms | NIL with C matmul, ms | PyTorch, ms | Final training loss |
+|---|---:|---:|---:|---:|---:|
+| GRU | 306 | 21.756 | 18.338 | 0.328 | 0.00003496 |
+| LSTM | 402 | 25.074 | 20.711 | 0.317 | 0.00009496 |
+
+Loss traces agreed within 1e-9 absolute error. Every run predicted
+all 32 held-out labels. PyTorch was approximately 56× faster than NIL
+with C matmul on the GRU workload and 65× faster on the LSTM workload.
+NIL still performs the gating, state traversal and graph operations
+in Python. This benchmark covers one small constructed task.
+
+```sh
+python scripts/benchmark_native_recurrent.py --trials 5 \
+  --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-recurrent.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-native-recurrent.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

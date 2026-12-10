@@ -288,6 +288,52 @@ The example trains two convolutional layers and reports accuracy on
 a separate synthetic stripe batch. It uses no third-party numerical
 runtime.
 
+## Native GRU and LSTM
+
+`nil.native.GRUCell(input_size, hidden_size)` and
+`nil.native.LSTMCell(input_size, hidden_size)` provide a step call and
+a batch-first `scan(inputs, state=None, kernel=None)` method.
+A step accepts `(input_size,)` or `(batch, input_size)`. A scan accepts
+`(steps, input_size)` or `(batch, steps, input_size)` and returns the
+hidden sequence plus the final state. GRU state is a hidden tensor.
+LSTM state is a `(hidden, cell)` pair. Omitted state starts at zero.
+
+```python
+from nil import native as n
+
+cell = n.GRUCell(2, 4, seed=7)
+inputs = n.Tensor([[[1., 0.], [0., 1.], [-1., 0.]]])
+sequence, state = cell.scan(inputs[:, :2])
+tail, state = cell.scan(inputs[:, 2:], state)
+tail.sum().backward()
+```
+
+Carrying state connects gradients across chunks. To truncate that
+history, detach the GRU state or both LSTM state tensors before
+the next call. The cell stores weights and optional biases in the
+PyTorch layout, with GRU gate order reset, update, new and LSTM gate
+order input, forget, candidate, output. GRU applies the reset gate
+after the hidden candidate projection. It evaluates complementary
+update weights independently to retain small FP64 gate tails.
+
+Scan projects all input steps once and then advances the recurrent
+state with eager native operations. Explicit `kernel` dispatches the
+matrix products to the loaded CPU extension. Recurrent training
+supports first-order derivatives and is bounded by 256 steps per scan,
+100,000 elements per tensor, and 64 million forward multiply-accumulates
+per call. Eager backward retains the unrolled history and uses dense
+gradient scatters into the packed input projection. Stacked and
+bidirectional built-ins, variable-length batches and fused recurrent
+execution remain open.
+
+Save a cell with `nil.native.save` and optionally supply the matching
+Adam or SGD state. The serialized model owns parameters. To persist
+live recurrent state, save its tensors separately with `save_tensor`.
+
+```sh
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_recurrent.py --cell lstm
+```
+
 ## Native attention primitives
 
 `Tensor.take(indices, axis=0)` gathers along one axis. Indices are a
