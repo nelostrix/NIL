@@ -204,3 +204,25 @@ public aliasing and dtype promotion await approval.
 - A Jacobian preflight matched forward columns and reverse rows for a
   broadcast model with 2×4 and 2×2 input blocks, preserving both
   original leaf gradients. Public Jacobian assembly remains open.
+
+## December 10, 2026 — Functional VJPs and Jacobians
+
+- Added experimental `nil.native.vjp` and `nil.native.jacobian`.
+  The reverse path reuses the existing graph traversal and never
+  commits into caller gradients. Captured tensors participate as
+  fixed values, and a weak activity set tracks only the explicit
+  inputs and their descendants within each transform.
+- Added reverse row sweeps, forward basis columns, natural-rank or
+  flattened blocks, deterministic primal validation and a
+  100,000-element combined output budget.
+- Verified forward and reverse Jacobian blocks against PyTorch and
+  standalone VJPs. Additional tests cover capture pruning, actual C
+  kernels, sparse values, duplicate positional tensors, custom VJP
+  compatibility, failure boundaries and graph collection.
+- On the CPU benchmarks, forward mode reduced NIL's wide workload
+  from 2.940 to 0.984 ms. Reverse mode reduced the tall workload
+  from 4.612 to 0.448 ms. PyTorch had lower latency in both cases.
+  [Benchmark evidence](BENCHMARKS.md#functional-jacobians)
+- The macOS source suite passed 1,445 tests with 53 skips. The clean
+  offline wheel verified both transforms in isolated Python and
+  passed another 42 focused tests.

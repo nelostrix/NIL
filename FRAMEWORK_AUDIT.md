@@ -171,3 +171,15 @@ tails and raise for genuinely unrepresentable derivatives. Independent
 Decimal checks cover both adjoints, shaped axis groups and an
 unchanged gradient after failed accumulation.
 [Log-softmax regressions](nil-sdk/tests/test_native_log_softmax_tails.py)
+
+### Functional first-order transforms
+
+Experimental `nil.native.vjp` and `nil.native.jacobian` now return a
+detached primal and derivatives for explicit input positions. They
+reuse NIL's reverse and forward rules. Reverse Jacobian assembly
+records once, preserves caller gradients, and releases the recording
+after the result returns. The two modes agree with PyTorch on the
+tested CPU FP64 case. Shape, storage and nested differentiation
+limits remain explicit. Hessians, arbitrary nested value trees and
+graph-preserving higher derivatives remain open.
+[Functional derivative tests](nil-sdk/tests/test_native_jacobian.py)

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.10",
+  "matrix_version": "2026.12.10.11",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -683,6 +683,29 @@
         "nil-sdk/tests/test_native_softmax_tails.py",
         "nil-sdk/tests/test_native_log_softmax_tails.py"
       ],
+      "help": "native"
+    },
+    {
+      "id": "native.jacobian",
+      "title": "Functional CPU FP64 pullbacks and Jacobians",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.vjp", "nil.native.jacobian"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Pure function of explicit native FP64 inputs with one Tensor output; optional VJP seed and Jacobian assembly mode"
+      },
+      "outputs": {
+        "description": "Owned constant result with one gradient or Jacobian block per explicit input"
+      },
+      "limits": [
+        "Single Tensor output and first-order derivatives only. Jacobian output is bounded at 100,000 elements across blocks. Forward assembly requires deterministic repeated primals."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_jacobian.py"],
       "help": "native"
     },
     {

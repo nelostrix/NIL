@@ -272,6 +272,36 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_softmax.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-log-softmax.json)
 
+## Functional Jacobians
+
+The Apple M5 benchmark materializes a full FP64 Jacobian for
+`tanh(x @ W)`. The wide case has 8 inputs and 64 outputs. The tall
+case has 64 inputs and 8 outputs. Each backend and mode ran in
+five fresh processes with three warmups and 11 measured steps
+per process. The table reports medians of process medians. All
+paths include the primal and validate each Jacobian entry against
+the analytic derivative.
+
+| Backend and mode | Wide, ms | Tall, ms |
+|---|---:|---:|
+| NIL forward | 0.984 | 4.612 |
+| NIL reverse | 2.940 | 0.448 |
+| PyTorch eager forward | 0.091 | 0.091 |
+| PyTorch eager reverse | 0.079 | 0.078 |
+
+Using the shorter sweep dimension made NIL's wide case about three
+times faster and its tall case about ten times faster. PyTorch had
+lower latency on both cases. Existing NIL built-in backward on the
+512-operation chain measured 0.671 ms before and 0.686 ms after
+sharing its traversal with the functional reverse transform.
+
+```sh
+PYTHONPATH=nil-sdk python scripts/benchmark_native_jacobian.py \
+  --backend nil --mode reverse --shape tall --output /tmp/nil-jacobian.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-jacobian.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.10; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.11; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -20,6 +20,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.einsum | native | experimental | none |
 | native.custom_vjp | native | experimental | none |
 | native.jvp | native | experimental | none |
+| native.jacobian | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -251,6 +252,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jvp.py](../nil-sdk/tests/test_native_jvp.py), [test_native_softmax_tails.py](../nil-sdk/tests/test_native_softmax_tails.py), [test_native_log_softmax_tails.py](../nil-sdk/tests/test_native_log_softmax_tails.py)
+
+## native.jacobian
+
+Functional CPU FP64 pullbacks and Jacobians
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.vjp`, `nil.native.jacobian`
+
+Input: Pure function of explicit native FP64 inputs with one Tensor output; optional VJP seed and Jacobian assembly mode
+
+Output: Owned constant result with one gradient or Jacobian block per explicit input
+
+Limits: Single Tensor output and first-order derivatives only. Jacobian output is bounded at 100,000 elements across blocks. Forward assembly requires deterministic repeated primals.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jacobian.py](../nil-sdk/tests/test_native_jacobian.py)
 
 ## classical.supervised
 

@@ -6,7 +6,7 @@ import math
 import re
 from sys import float_info
 
-from ._native_tensor import Tensor, checked_shape
+from ._native_tensor import Tensor, _tracks_grad, checked_shape
 
 
 _MAX_OPERANDS = 8
@@ -121,7 +121,7 @@ def einsum(equation, *operands):
 
     def backward(seed):
         gradients = {index: [0.] * tensor.numel() for index, tensor in enumerate(operands)
-                     if tensor.requires_grad}
+                     if _tracks_grad(tensor)}
         for coordinate, gradient in zip(product(*output_ranges), seed):
             if not gradient:
                 continue

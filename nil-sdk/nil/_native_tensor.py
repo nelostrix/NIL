@@ -10,6 +10,7 @@ MAX_ELEMENTS = 100000
 MAX_RANK = 8
 _custom_callback_active = ContextVar('nil_native_custom_callback', default=False)
 _forward_tangents = ContextVar('nil_native_forward_tangents', default=None)
+_reverse_activity = ContextVar('nil_native_reverse_activity', default=None)
 _assignment_marker = object()
 
 
@@ -378,6 +379,61 @@ def _check_saved_versions(nodes):
             raise RuntimeError('A tensor changed after this graph was constructed')
 
 
+def _backward_seed(output, gradient):
+    if gradient is None:
+        if output.numel() != 1:
+            raise ValueError('backward requires an explicit gradient seed for multiple elements')
+        return (1.,)
+    if isinstance(gradient, Tensor):
+        if gradient.requires_grad:
+            raise ValueError('The gradient seed must be constant')
+        shape, seed = gradient.shape, gradient._flat
+    else:
+        shape, seed = unpack(gradient)
+    if shape != output.shape and not (shape == () and output.numel() == 1):
+        raise ValueError('The gradient seed shape must match the output')
+    return seed
+
+
+def _reverse_order(output, active=None):
+    order, seen, stack = [], set(), [(output, False)]
+    while stack:
+        node, visited = stack.pop()
+        if visited:
+            order.append(node)
+        elif node not in seen:
+            seen.add(node)
+            stack.append((node, True))
+            parents = reversed(node._parents)
+            if active is not None:
+                parents = (parent for parent in parents if parent in active)
+            stack.extend((parent, False) for parent in parents)
+    return order
+
+
+def _reverse_gradients(output, seed, order, active=None):
+    gradients = {output: list(seed)}
+    for node in reversed(order):
+        if node not in gradients or node._vjp is None:
+            continue
+        for parent, values in node._vjp(gradients[node]):
+            if parent not in node._parents:
+                raise ValueError('Backward contribution must target a declared parent')
+            if not (parent.requires_grad if active is None else parent in active):
+                continue
+            if len(values) != parent.numel():
+                raise ValueError('Invalid backward shape')
+            current = gradients.setdefault(parent, [0.] * parent.numel())
+            for i, value in enumerate(values):
+                current[i] += value
+    return gradients
+
+
+def _tracks_grad(tensor):
+    active = _reverse_activity.get()
+    return tensor.requires_grad if active is None else tensor in active
+
+
 @contextmanager
 def _custom_callback():
     token = _custom_callback_active.set(True)
@@ -394,7 +450,8 @@ def _has_tangent(tensor):
 
 def jvp(function, primals, tangents):
     """Evaluate a native Tensor function once and propagate a forward derivative."""
-    if _forward_tangents.get() is not None or _custom_callback_active.get():
+    if (_forward_tangents.get() is not None or _reverse_activity.get() is not None
+            or _custom_callback_active.get()):
         raise RuntimeError('Native JVP does not support nested differentiation')
     if not callable(function):
         raise TypeError('JVP function must be callable')
@@ -502,10 +559,16 @@ class Tensor:
         self.requires_grad, self.grad = requires_grad, None
         self._parents, self._versions, self._vjp, self._version = (), (), None, 0
 
-    @property
-    def data(self):
+    def _check_value_access(self):
         if _has_tangent(self):
             raise RuntimeError('Cannot read values from an active JVP tensor. Use detach() to stop its tangent')
+        active = _reverse_activity.get()
+        if active is not None and self in active:
+            raise RuntimeError('Cannot read values from an active reverse transform tensor. Use detach()')
+
+    @property
+    def data(self):
+        self._check_value_access()
         return self._data
     @property
     def dtype(self): return 'float64'
@@ -527,14 +590,13 @@ class Tensor:
     def item(self):
         if self.numel() != 1:
             raise ValueError('item requires one element')
-        if _has_tangent(self):
-            raise RuntimeError('Cannot read values from an active JVP tensor. Use detach() to stop its tangent')
+        self._check_value_access()
         return self._flat[0]
 
     def assign(self, data):
         global _assignment_marker
-        if _forward_tangents.get() is not None:
-            raise RuntimeError('Native JVP requires a function without tensor mutations')
+        if _forward_tangents.get() is not None or _reverse_activity.get() is not None:
+            raise RuntimeError('Native differentiation requires a function without tensor mutations')
         if self._parents:
             raise RuntimeError('Assign requires a leaf tensor; intermediate graph values are immutable')
         flat = same_shape_values(data, self.shape)
@@ -543,8 +605,8 @@ class Tensor:
         _assignment_marker = object()
 
     def zero_grad(self):
-        if _forward_tangents.get() is not None:
-            raise RuntimeError('Native JVP requires a function without tensor mutations')
+        if _forward_tangents.get() is not None or _reverse_activity.get() is not None:
+            raise RuntimeError('Native differentiation requires a function without tensor mutations')
         self.grad = None
 
     def detach(self):
@@ -565,11 +627,15 @@ class Tensor:
                     raise ValueError('Native forward derivative changed the output element count')
                 state[result] = derivative
             return result
-        result = cls(values, shape=shape, requires_grad=any(p.requires_grad for p in parents))
+        active = _reverse_activity.get()
+        needs_grad = any(p.requires_grad for p in parents) if active is None else any(p in active for p in parents)
+        result = cls(values, shape=shape, requires_grad=needs_grad)
         if result.requires_grad:
             result._parents = tuple(parents)
             result._versions = tuple(p._version for p in parents)
             result._vjp = vjp
+            if active is not None:
+                active.add(result)
         return result
 
     @classmethod
@@ -579,12 +645,16 @@ class Tensor:
             if any(_has_tangent(tensor) for tensor in parents):
                 raise NotImplementedError('This native operation has no forward derivative rule')
             return cls(data)
-        result = cls(data, requires_grad=any(p.requires_grad for p in parents))
+        active = _reverse_activity.get()
+        needs_grad = any(p.requires_grad for p in parents) if active is None else any(p in active for p in parents)
+        result = cls(data, requires_grad=needs_grad)
         if result.requires_grad:
             result._parents = tuple(parents)
             result._versions = tuple(p._version for p in parents)
             result._vjp = lambda gradient: [(p, same_shape_values(g, p.shape))
                                            for p, g in vjp(nest(gradient, result.shape))]
+            if active is not None:
+                active.add(result)
         return result
 
     def _binary(self, other, function, left_vjp, right_vjp, direction=None):
@@ -604,9 +674,9 @@ class Tensor:
 
         def backward(g):
             contributions = []
-            if self.requires_grad:
+            if _tracks_grad(self):
                 contributions.append((self, accumulate(g, left, self.numel(), left_vjp)))
-            if other.requires_grad:
+            if _tracks_grad(other):
                 contributions.append((other, accumulate(g, right, other.numel(), right_vjp)))
             return contributions
         def propagate(da, db):
@@ -718,7 +788,7 @@ class Tensor:
         groups = self._axis_groups(axis)
         logits = self._flat
         values = [0.] * len(logits)
-        needs_derivative = self.requires_grad or _has_tangent(self)
+        needs_derivative = _tracks_grad(self) or _has_tangent(self)
         rows = []
         for group in groups:
             scores = logits[group.start:group.stop] if isinstance(group, range) else [logits[i] for i in group]
@@ -901,8 +971,8 @@ class Tensor:
                 return batched_product(da, b)
             return [left + right for left, right in zip(batched_product(da, b), batched_product(a, db))]
         def backward(g):
-            ga = [0.] * self.numel() if self.requires_grad else None
-            gb = [0.] * other.numel() if other.requires_grad else None
+            ga = [0.] * self.numel() if _tracks_grad(self) else None
+            gb = [0.] * other.numel() if _tracks_grad(other) else None
             for batch_index, (ai, bi) in enumerate(zip(a_batches, b_batches)):
                 gradient = g[batch_index*m*n:(batch_index+1)*m*n]
                 if ga is not None:
@@ -927,39 +997,15 @@ class Tensor:
             raise RuntimeError('Custom operator callbacks cannot run backward')
         if _forward_tangents.get() is not None:
             raise RuntimeError('Native JVP does not support nested differentiation')
+        if _reverse_activity.get() is not None:
+            raise RuntimeError('Native differentiation does not support nested backward')
         if not self.requires_grad:
             raise ValueError('backward requires a differentiable tensor')
-        if gradient is None:
-            if self.numel() != 1:
-                raise ValueError('backward requires an explicit gradient seed for multiple elements')
-            seed = (1.,)
-        else:
-            if isinstance(gradient, Tensor):
-                if gradient.requires_grad:
-                    raise ValueError('The gradient seed must be constant')
-                seed_shape, seed = gradient.shape, gradient._flat
-            else:
-                seed_shape, seed = unpack(gradient)
-            if seed_shape != self.shape and not (seed_shape == () and self.numel() == 1):
-                raise ValueError('The gradient seed shape must match the output')
-        order, seen, stack = [], set(), [(self, False)]
-        while stack:
-            node, visited = stack.pop()
-            if visited: order.append(node);continue
-            if node in seen: continue
-            seen.add(node);stack.append((node, True));stack.extend((p, False) for p in reversed(node._parents))
+        seed = _backward_seed(self, gradient)
+        order = _reverse_order(self)
         assignment_marker = _assignment_marker
         _check_saved_versions(order)
-        gradients = {self: list(seed)}
-        for node in reversed(order):
-            if node not in gradients or node._vjp is None: continue
-            for parent, values in node._vjp(gradients[node]):
-                if parent not in node._parents:
-                    raise ValueError('Backward contribution must target a declared parent')
-                if not parent.requires_grad: continue
-                if len(values) != parent.numel(): raise ValueError('Invalid backward shape')
-                current = gradients.setdefault(parent, [0.] * parent.numel())
-                for i, value in enumerate(values): current[i] += value
+        gradients = _reverse_gradients(self, seed, order)
         updates = []
         for node, values in gradients.items():
             if node._parents or not node.requires_grad: continue

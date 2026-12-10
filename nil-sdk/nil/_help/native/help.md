@@ -79,6 +79,11 @@ callbacks over immutable values and seeded first-order gradients.
 forward directional derivative. Supply exact-shape directions and use
 `None` for constant inputs. Custom operators accept a
 `pushforward(directions, inputs, output)` callback for forward mode.
+`vjp(function, primals, cotangent)` returns the value and gradients for
+the explicit inputs without accumulating into leaf gradients.
+`jacobian(function, primals, mode="reverse")` returns one block per
+input. Use `mode="forward"` for column sweeps or `flatten=True` for
+row-major matrix blocks.
 `einsum("...ij,...jk->...ik", left, right)` performs bounded FP64 contractions
 with first-order gradients, broadcasting, diagonal labels and ellipses.
 It accepts up to eight operands on the Python reference path.

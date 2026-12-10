@@ -59,6 +59,10 @@ constant copy. [Custom operator contract](NATIVE_ENGINE.md#custom-operators-and-
 Experimental `nil.native.jvp` returns a constant primal and tangent pair
 for a single native Tensor output. Its execution leaves existing leaf
 gradients intact. [Forward-mode contract](NATIVE_ENGINE.md#forward-mode-differentiation)
+Experimental `nil.native.vjp` and `nil.native.jacobian` return detached
+first-order results in explicit input order. Reverse-mode transforms
+treat captured tensors as constants and preserve existing leaf gradients.
+[Functional derivative contract](NATIVE_ENGINE.md#functional-pullbacks-and-jacobians)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

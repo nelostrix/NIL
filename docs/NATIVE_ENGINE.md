@@ -139,8 +139,7 @@ through the same entry point.
 Keep the differentiated function free of tensor mutations. Use Tensor
 operations inside it. Reading active values with `data`, `item()` or
 `tolist()` raises an error. Use `detach()` explicitly to stop tracking a
-value. Nested differentiation, Jacobian materialization and higher-order
-gradients remain open.
+value. Nested differentiation and higher-order gradients remain open.
 
 Standalone softmax and log-softmax preserve representable seeded
 derivatives when a probability rounds to zero. Softmax also handles
@@ -155,6 +154,42 @@ To compose a custom operator with `jvp`, supply
 immutable input tangents in input order, with `None` for inactive inputs,
 plus the saved inputs and output. It returns a finite tangent with the
 output's exact shape. An active custom operator requires that rule.
+
+## Functional pullbacks and Jacobians
+
+`nil.native.vjp(function, primals, cotangent)` returns the output and a
+tuple of first-order gradients in input order. It tracks copies of the
+explicit inputs. Captured tensors participate as fixed values, and
+disconnected inputs receive zero gradients. Existing leaf gradients
+stay intact. Provide a constant output-shaped cotangent, or use a
+scalar or `None` for a one-element output.
+
+`nil.native.jacobian(function, primals, mode="reverse")` returns the
+output and one block per input. A block has shape
+`output.shape + input.shape`. Set `flatten=True` to return a matrix
+with row-major output elements as rows and input elements as columns.
+Use this layout when the combined rank would exceed eight. The full
+Jacobian is limited to 100,000 elements across all blocks.
+
+```python
+from nil import native as n
+
+x = n.Tensor([2., 3.], shape=(2,))
+y, (block,) = n.jacobian(lambda values: values ** 2, (x,))
+assert y.data == (4., 9.)
+assert block.data == ((4., 0.), (0., 6.))
+y, (gradient,) = n.vjp(lambda values: values ** 2, (x,), [1., 2.])
+assert gradient.data == (4., 12.)
+```
+
+Reverse mode records the function once and runs one pullback per
+output element. Use `mode="forward"` to propagate one basis direction
+per input element. Forward mode reevaluates the function and requires
+the same primal result on each pass. It uses the forward rules of the
+operators involved, including explicit pushforwards for custom operators.
+Both modes take a pure native function with one Tensor output. They
+return owned constant tensors and release the internal graph when the
+transform finishes. Higher-order transforms remain open.
 
 ## Einstein summation
 

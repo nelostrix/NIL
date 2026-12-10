@@ -43,8 +43,9 @@ acceptance gates pass on the stated targets.
 - [x] Add true forward-mode JVPs for native dense and sparse primitives, losses, attention and custom pushforwards. Verify them against finite differences, reverse duality and PyTorch forward mode.
 - [x] Preserve representable seeded softmax derivatives when the underlying probabilities underflow. Verify unmasked and masked cases against a high-precision reference.
 - [x] Preserve extreme-margin log-softmax values and seeded derivatives, including finite VJPs whose seed sum would overflow. Share normalization with categorical cross-entropy.
+- [x] Add non-mutating functional VJPs and full first-order Jacobians with explicit forward and reverse modes. Verify layout, graph release, captured constants and numerical parity.
 - [ ] Specify reusable saved state and explicit graph release with shared-branch acceptance tests.
-- [ ] Add higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
+- [ ] Add higher-order derivatives and Hessians. Test accumulation, mutation and graph release against references.
 
 ### Phase 3 — Native model engineering
 

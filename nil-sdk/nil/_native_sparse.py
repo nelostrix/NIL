@@ -2,7 +2,7 @@
 import json
 import math
 from pathlib import Path
-from ._native_tensor import Tensor, MAX_ELEMENTS
+from ._native_tensor import MAX_ELEMENTS, Tensor, _tracks_grad
 
 
 def _shape(shape):
@@ -93,11 +93,16 @@ class SparseCOO:
                 return multiply(a, db)
             return [left + right for left, right in zip(multiply(da, b), multiply(a, db))]
         def backward(g):
-            ga=[];gb=[0.]*dense.numel()
+            ga = [] if parent is not None and _tracks_grad(parent) else None
+            gb = [0.] * dense.numel() if _tracks_grad(dense) else None
             for (row,column),value in zip(self.indices,a):
-                ga.append(sum(g[row*columns+j]*b[column*columns+j] for j in range(columns)))
-                for j in range(columns):gb[column*columns+j]+=g[row*columns+j]*value
-            return [(dense,gb)]+([(parent,ga)] if parent else [])
+                if ga is not None:
+                    ga.append(sum(g[row*columns+j]*b[column*columns+j] for j in range(columns)))
+                if gb is not None:
+                    for j in range(columns):
+                        gb[column*columns+j] += g[row*columns+j]*value
+            return [(source, values) for source, values in ((dense, gb), (parent, ga))
+                    if values is not None]
         parents = (dense, parent) if parent is not None else (dense,)
         return Tensor._op_flat(multiply(a, b), (rows, columns), parents, backward, jvp=propagate)
     __matmul__=matmul
