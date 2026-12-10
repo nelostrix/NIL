@@ -63,6 +63,13 @@ No convolution, GPU, mixed precision or unbounded large tensor engine.
 Pure Python prioritizes inspectability and zero backend dependencies; numerical
 backends are faster for large arrays. Stale graphs reject mutation before backward.
 
+## Layer normalization
+
+`layer_norm(values, normalized_shape, weight=None, bias=None, eps=1e-5)`
+normalizes the matching trailing axes. `LayerNorm(normalized_shape)`
+provides trainable scale and bias, and supports Sequential and native
+JSON checkpoints. Use `elementwise_affine=False` to omit the parameters.
+
 ## Multidimensional and sparse CPU tensors
 
 The dense engine supports nonempty rank0–8 tensors. Preserve legacy scalar/vector

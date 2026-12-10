@@ -226,6 +226,36 @@ remain open. Products and sums still require representable FP64 terms and
 accumulations. Use `Tensor.matmul(kernel=...)` for explicitly compiled matrix
 products.
 
+## Native layer normalization
+
+`nil.native.layer_norm(values, normalized_shape, weight=None, bias=None, eps=1e-5)`
+normalizes the matching trailing axes independently for each leading
+position. The population variance and positive epsilon determine the
+denominator. An integer names the last dimension and a tuple can name
+multiple trailing dimensions. Optional affine tensors must match the
+normalized shape exactly.
+
+`nil.native.LayerNorm(normalized_shape, eps=1e-5, elementwise_affine=True)`
+initializes trainable scale to ones and bias to zeros. It works inside
+`nil.native.Sequential`, participates in SGD and Adam, and round-trips
+through the native JSON checkpoint. Loading checks the shape, epsilon
+and affine configuration. Use `elementwise_affine=False` for fixed
+normalization.
+
+```python
+from nil import native as n
+
+model = n.Sequential(n.Linear(3, 3), n.LayerNorm(3), n.Tanh(), n.Linear(3, 2))
+result = model(n.Tensor([[1., 2., -1.]]))
+assert result.shape == (1, 2)
+```
+
+The FP64 CPU operator scales the variance calculation and applies its
+first-order derivative directly. Close large values use exact offset
+subtraction. The implementation uses exact centering or local high
+precision in cancellation-sensitive rows. Optional affine operations
+use the ordinary native tensor rules.
+
 ## Native attention primitives
 
 `Tensor.take(indices, axis=0)` gathers along one axis. Indices are a
@@ -253,7 +283,7 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py
 ```
 
 The synthetic example verifies learning and nonzero query gradients.
-Portable native sequence-model checkpoints, normalization, grouped-query
+Portable native sequence-model checkpoints, grouped-query
 attention and fused memory-efficient kernels remain separate milestones.
 
 ## Sparse matrices

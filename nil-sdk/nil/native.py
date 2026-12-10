@@ -7,6 +7,7 @@ from sys import float_info
 
 from ._native_autodiff import jacobian, vjp
 from ._native_einsum import einsum
+from ._native_normalization import _normalization_config, layer_norm
 from ._native_tensor import (
     Tensor, _has_tangent, _log_normalizer, _mean_values, _tracks_grad, _weighted_exp,
     custom_vjp, jvp, nest, same_shape_values, unpack,
@@ -317,10 +318,59 @@ class ReLU:
     def state_dict(self): return {'format':'nil-native-relu-v1'}
 
 
+class LayerNorm:
+    """Native trailing-axis normalization with optional trainable affine parameters."""
+
+    def __init__(self, normalized_shape, *, eps=1e-5, elementwise_affine=True):
+        self.normalized_shape, self.eps = _normalization_config(normalized_shape, eps)
+        if type(elementwise_affine) is not bool:
+            raise TypeError('LayerNorm elementwise_affine must be boolean')
+        self.elementwise_affine = elementwise_affine
+        self.weight = self.bias = None
+        if elementwise_affine:
+            size = math.prod(self.normalized_shape)
+            self.weight = Tensor([1.] * size, shape=self.normalized_shape, requires_grad=True)
+            self.bias = Tensor([0.] * size, shape=self.normalized_shape, requires_grad=True)
+
+    def __call__(self, values):
+        return layer_norm(values, self.normalized_shape, self.weight, self.bias, eps=self.eps)
+
+    def parameters(self):
+        return [self.weight, self.bias] if self.elementwise_affine else []
+
+    def _config(self):
+        return self.normalized_shape, self.eps, self.elementwise_affine
+
+    def state_dict(self):
+        return {'format': 'nil-native-layernorm-v1', 'dtype': 'float64', 'device': 'cpu',
+                'normalized_shape': list(self.normalized_shape), 'eps': self.eps,
+                'elementwise_affine': self.elementwise_affine,
+                'weight': self.weight.tolist() if self.elementwise_affine else None,
+                'bias': self.bias.tolist() if self.elementwise_affine else None}
+
+    def load_state_dict(self, state):
+        if (not isinstance(state, dict) or state.get('format') != 'nil-native-layernorm-v1'
+                or state.get('dtype') != 'float64' or state.get('device') != 'cpu'):
+            raise ValueError('Unsupported native LayerNorm format, dtype or device')
+        shape, eps = _normalization_config(state.get('normalized_shape'), state.get('eps'))
+        if (shape, eps, state.get('elementwise_affine')) != self._config() or type(state.get('elementwise_affine')) is not bool:
+            raise ValueError('Native LayerNorm configuration differs')
+        saved = state.get('weight'), state.get('bias')
+        if not self.elementwise_affine:
+            if saved != (None, None):
+                raise ValueError('Non-affine LayerNorm cannot load affine parameters')
+            return
+        for value in saved:
+            if unpack(value)[0] != self.normalized_shape:
+                raise ValueError('Native LayerNorm parameter shape differs')
+        for parameter, value in zip(self.parameters(), saved):
+            parameter.assign(value)
+
+
 class Sequential:
     def __init__(self,*layers):
-        if not layers or len(layers)>16 or any(type(layer) not in (Linear,Tanh,ReLU) for layer in layers): raise ValueError('Use 1–16 native Linear/Tanh/ReLU layers')
-        if sum(p.shape[0]*p.shape[1] for layer in layers for p in layer.parameters())>_MAX_ELEMENTS: raise ValueError('Network exceeds native parameter budget')
+        if not layers or len(layers)>16 or any(type(layer) not in (Linear,Tanh,ReLU,LayerNorm) for layer in layers): raise ValueError('Use 1–16 native Linear/Tanh/ReLU/LayerNorm layers')
+        if sum(p.numel() for layer in layers for p in layer.parameters())>_MAX_ELEMENTS: raise ValueError('Network exceeds native parameter budget')
         self.layers=tuple(layers)
     def __call__(self,values):
         for layer in self.layers: values=layer(values)
@@ -330,6 +380,9 @@ class Sequential:
     def load_state_dict(self,state):
         restored=_from_state(state)
         if type(restored) is not Sequential or [type(layer) for layer in restored.layers]!=[type(layer) for layer in self.layers] or [p.shape for p in restored.parameters()]!=[p.shape for p in self.parameters()]: raise ValueError('Native network structure differs')
+        if any(isinstance(layer, LayerNorm) and layer._config() != saved._config()
+               for layer, saved in zip(self.layers, restored.layers)):
+            raise ValueError('Native network LayerNorm configuration differs')
         for parameter,saved in zip(self.parameters(),restored.parameters()): parameter.assign(saved.data)
 
 
@@ -338,6 +391,11 @@ def _from_state(state):
         weights=_matrix(state['weight']); model=Linear(len(weights),len(weights[0])); model.load_state_dict(state); return model
     if state.get('format')=='nil-native-tanh-v1': return Tanh()
     if state.get('format')=='nil-native-relu-v1': return ReLU()
+    if state.get('format') == 'nil-native-layernorm-v1':
+        model = LayerNorm(state.get('normalized_shape'), eps=state.get('eps'),
+                          elementwise_affine=state.get('elementwise_affine'))
+        model.load_state_dict(state)
+        return model
     if state.get('format')=='nil-native-sequential-v1':
         layers=state.get('layers',[])
         if not isinstance(layers,list) or not 0<len(layers)<=16 or any(layer.get('format')=='nil-native-sequential-v1' for layer in layers): raise ValueError('Invalid native layer list')

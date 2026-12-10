@@ -99,6 +99,14 @@ Here `a_values` and `b_values` are flat Python lists of 24 and 20 values.
 The contraction accepts broadcast dimensions. See the equation and execution
 limits in the [native einsum guide](NATIVE_ENGINE.md#einstein-summation).
 
+For a CPU FP64 PyTorch `LayerNorm`, pass the same normalized shape,
+epsilon and affine mode to `nil.native.LayerNorm`. Copy the scale
+and bias by calling `target.weight.assign(source.weight.detach().tolist())`
+and `target.bias.assign(source.bias.detach().tolist())` when both affine
+parameters are present. A bias-free affine source can use the
+functional `nil.native.layer_norm` with a copied scale and the default
+bias. [Native normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

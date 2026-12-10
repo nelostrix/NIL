@@ -194,3 +194,14 @@ different root, dependent backward rejecting a released intermediate,
 and retry after a failed accumulation. User-defined saved-state
 protocols and higher-order graph ownership remain open.
 [Graph release tests](nil-sdk/tests/test_native_graph_release.py)
+
+### Native layer normalization
+
+Native FP64 layer normalization now has a functional API and an affine
+layer integrated with Sequential, SGD, Adam and native JSON state.
+The scaled variance and centered derivative avoid overflow for the
+reproduced large inputs. Tests compare values and both derivative
+modes against high-precision and PyTorch references, and verify
+exact checkpoint continuation. Scope is CPU FP64 with nonempty
+trailing axes. Mixed precision and accelerator kernels remain open.
+[Layer normalization tests](nil-sdk/tests/test_native_layer_norm.py)

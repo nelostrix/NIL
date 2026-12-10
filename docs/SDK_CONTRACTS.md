@@ -66,6 +66,10 @@ Experimental `nil.native.vjp` and `nil.native.jacobian` return detached
 first-order results in explicit input order. Reverse-mode transforms
 treat captured tensors as constants and preserve existing leaf gradients.
 [Functional derivative contract](NATIVE_ENGINE.md#functional-pullbacks-and-jacobians)
+Experimental native `LayerNorm` uses the `nil-native-layernorm-v1`
+JSON state with an explicit normalized shape, epsilon and affine
+configuration. Existing native Sequential archives remain readable.
+[Normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

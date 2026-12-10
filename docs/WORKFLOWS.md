@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.12; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.13; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -21,6 +21,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.custom_vjp | native | experimental | none |
 | native.jvp | native | experimental | none |
 | native.jacobian | native | experimental | none |
+| native.layer_norm | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -274,6 +275,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jacobian.py](../nil-sdk/tests/test_native_jacobian.py)
+
+## native.layer_norm
+
+Native CPU FP64 layer normalization
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.layer_norm`, `nil.native.LayerNorm`
+
+Input: Native FP64 Tensor with nonempty trailing normalized axes, positive finite epsilon and optional affine parameters
+
+Output: Shape-preserving normalized Tensor, first-order derivatives and native LayerNorm checkpoint state
+
+Limits: CPU FP64, ordinary tensor and network parameter budgets, exact affine shape. First-order derivatives.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_layer_norm.py](../nil-sdk/tests/test_native_layer_norm.py)
 
 ## classical.supervised
 

@@ -320,6 +320,33 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_graph.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-native-graph-release.json)
 
+## Native layer normalization
+
+This Apple M5 fixture applies non-affine normalization and one
+backward pass to 64×128 FP64 inputs. All paths use the same
+inputs, directions, population variance and epsilon. Each ran in
+five fresh processes with three warmups and 11 timed steps per
+process. Values and gradients were checked against an analytic
+scalar reference.
+
+| Execution | Median latency, ms | Peak traced Python allocations, bytes |
+|---|---:|---:|
+| NIL fused LayerNorm | 4.370 | 1,205,412 |
+| NIL composed tensor operations | 20.732 | 3,313,524 |
+| PyTorch FP64 CPU | 0.143 | — |
+
+On this workload, the native primitive ran **4.74× faster** than the
+NIL composition and reduced peak traced Python allocations by **64%**.
+PyTorch had lower latency. Allocation tracing was performed outside
+timed steps and covers Python allocations for the two NIL paths.
+
+```sh
+PYTHONPATH=nil-sdk python scripts/benchmark_native_layer_norm.py \
+  --backend nil --output /tmp/nil-layer-norm.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-layer-norm.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

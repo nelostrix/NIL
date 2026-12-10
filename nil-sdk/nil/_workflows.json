@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.12",
+  "matrix_version": "2026.12.10.13",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -707,6 +707,29 @@
         "Single Tensor output and first-order derivatives only. Jacobian output is bounded at 100,000 elements across blocks. Forward assembly requires deterministic repeated primals."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_jacobian.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.layer_norm",
+      "title": "Native CPU FP64 layer normalization",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.layer_norm", "nil.native.LayerNorm"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native FP64 Tensor with nonempty trailing normalized axes, positive finite epsilon and optional affine parameters"
+      },
+      "outputs": {
+        "description": "Shape-preserving normalized Tensor, first-order derivatives and native LayerNorm checkpoint state"
+      },
+      "limits": [
+        "CPU FP64, ordinary tensor and network parameter budgets, exact affine shape. First-order derivatives."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_layer_norm.py"],
       "help": "native"
     },
     {

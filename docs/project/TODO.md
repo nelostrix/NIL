@@ -51,7 +51,8 @@ acceptance gates pass on the stated targets.
 ### Phase 3 — Native model engineering
 
 - [x] Train a small dependency-free causal-attention example using native gather, masked softmax and scaled dot-product attention.
-- [ ] Add reproducible native sequence-model checkpoints, normalization and reusable module/parameter ownership.
+- [x] Add FP64 native layer normalization, affine parameters, gradient parity and exact optimizer checkpoint continuation.
+- [ ] Add reproducible native sequence-model checkpoints and reusable module/parameter ownership.
 - [ ] Build native convolution, recurrent cells, self/cross-attention blocks and grouped-query attention.
 - [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
 

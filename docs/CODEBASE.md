@@ -7,6 +7,7 @@
   owns storage, shape/indexing rules, eager reverse-mode, forward tangent
   propagation and the experimental custom derivative boundary.
   `_native_autodiff.py` builds functional VJPs and Jacobians on that engine.
+  `_native_normalization.py` implements trailing-axis layer normalization.
   `_native_sparse.py`
   owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython C kernel.
   [Native backend contract](NATIVE_ENGINE.md)

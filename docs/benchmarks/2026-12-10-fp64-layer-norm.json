@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "files_sha256": {
+    "scripts/benchmark_native_layer_norm.py": "dba5006c04ad17afcebaf5431b50f8d71368778568b981aabd93b1d9a5c99402",
+    "nil-sdk/nil/native.py": "e700ecb7382ed24c0230168525aab7c92229cabcbb81cc8d6de56f3a7dd86407",
+    "nil-sdk/nil/_native_tensor.py": "1e1eec0381864540dfa650663af5e1407c50877aecfa39625ad4d6f64d8c3c9a",
+    "nil-sdk/nil/_native_normalization.py": "4cdcae7e2f97637a7e715fd8192e55babd82ee07f2efc08c6c53416b2f65a513"
+  },
+  "runs": {
+    "nil": [
+      {
+        "schema_version": 1,
+        "backend": "nil",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 8.881784197001252e-16,
+        "peak_traced_bytes": 1205412,
+        "median_ns": 4363917,
+        "samples_ns": [
+          4335917,
+          4391750,
+          4339208,
+          4322958,
+          4334959,
+          4363917,
+          4318875,
+          4397750,
+          4848708,
+          4890750,
+          4624500
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "nil",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 8.881784197001252e-16,
+        "peak_traced_bytes": 1205412,
+        "median_ns": 4375666,
+        "samples_ns": [
+          4340166,
+          4407417,
+          4401000,
+          4363583,
+          4379875,
+          4294375,
+          4375666,
+          4398666,
+          4406791,
+          4367084,
+          4365416
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "nil",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 8.881784197001252e-16,
+        "peak_traced_bytes": 1205412,
+        "median_ns": 4357916,
+        "samples_ns": [
+          4337166,
+          4393917,
+          4313500,
+          4320334,
+          4385458,
+          4357916,
+          4397209,
+          4373250,
+          4376542,
+          4339875,
+          4351917
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "nil",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 8.881784197001252e-16,
+        "peak_traced_bytes": 1205412,
+        "median_ns": 4386875,
+        "samples_ns": [
+          4386875,
+          4781625,
+          5068000,
+          4569458,
+          4529417,
+          4354000,
+          4303583,
+          4300250,
+          4337750,
+          4399375,
+          4351583
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "nil",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 8.881784197001252e-16,
+        "peak_traced_bytes": 1205412,
+        "median_ns": 4369625,
+        "samples_ns": [
+          4330417,
+          4418500,
+          4346833,
+          4353917,
+          4320625,
+          4334333,
+          4369625,
+          4401042,
+          4395291,
+          4387459,
+          4397292
+        ]
+      }
+    ],
+    "composed": [
+      {
+        "schema_version": 1,
+        "backend": "composed",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 2.220446049250313e-16,
+        "peak_traced_bytes": 3313524,
+        "median_ns": 20671959,
+        "samples_ns": [
+          21514958,
+          20626042,
+          20683834,
+          22125708,
+          20680625,
+          20884042,
+          20574291,
+          20434875,
+          20545500,
+          20596208,
+          20671959
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "composed",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 2.220446049250313e-16,
+        "peak_traced_bytes": 3313524,
+        "median_ns": 20690166,
+        "samples_ns": [
+          20468583,
+          20679917,
+          21660917,
+          21177083,
+          20690166,
+          20626500,
+          20789375,
+          20630625,
+          20658000,
+          20757292,
+          20766250
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "composed",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 2.220446049250313e-16,
+        "peak_traced_bytes": 3313524,
+        "median_ns": 20731875,
+        "samples_ns": [
+          20618458,
+          20792916,
+          20731875,
+          20734959,
+          20767459,
+          20583708,
+          20753708,
+          20685083,
+          20700250,
+          20705333,
+          21582042
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "composed",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 2.220446049250313e-16,
+        "peak_traced_bytes": 3313524,
+        "median_ns": 20914000,
+        "samples_ns": [
+          20914000,
+          21359167,
+          20788958,
+          20739542,
+          21062375,
+          20930625,
+          20810833,
+          20654125,
+          21039583,
+          20882625,
+          22082167
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "composed",
+        "backend_version": "0.2.1",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 2.220446049250313e-16,
+        "peak_traced_bytes": 3313524,
+        "median_ns": 20829209,
+        "samples_ns": [
+          20713167,
+          20852500,
+          20817375,
+          20943208,
+          20768292,
+          21837333,
+          21321583,
+          20929125,
+          20824708,
+          20802125,
+          20829209
+        ]
+      }
+    ],
+    "torch": [
+      {
+        "schema_version": 1,
+        "backend": "torch",
+        "backend_version": "2.15.0",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 4.440892098500626e-16,
+        "peak_traced_bytes": null,
+        "median_ns": 143125,
+        "samples_ns": [
+          93416,
+          182125,
+          140625,
+          142958,
+          142584,
+          141667,
+          144750,
+          144209,
+          143833,
+          143125,
+          144750
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "torch",
+        "backend_version": "2.15.0",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 4.440892098500626e-16,
+        "peak_traced_bytes": null,
+        "median_ns": 140542,
+        "samples_ns": [
+          95583,
+          217125,
+          143500,
+          140542,
+          140834,
+          140042,
+          139500,
+          142875,
+          143667,
+          137791,
+          137666
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "torch",
+        "backend_version": "2.15.0",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 4.440892098500626e-16,
+        "peak_traced_bytes": null,
+        "median_ns": 142875,
+        "samples_ns": [
+          94292,
+          184625,
+          141917,
+          145583,
+          143042,
+          141167,
+          142875,
+          142666,
+          144542,
+          142583,
+          143000
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "torch",
+        "backend_version": "2.15.0",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 4.440892098500626e-16,
+        "peak_traced_bytes": null,
+        "median_ns": 144417,
+        "samples_ns": [
+          96917,
+          190417,
+          145292,
+          143958,
+          145291,
+          144417,
+          144875,
+          144167,
+          146458,
+          143250,
+          144375
+        ]
+      },
+      {
+        "schema_version": 1,
+        "backend": "torch",
+        "backend_version": "2.15.0",
+        "shape": [
+          64,
+          128
+        ],
+        "dtype": "float64",
+        "device": "cpu",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "max_abs_error": 4.440892098500626e-16,
+        "peak_traced_bytes": null,
+        "median_ns": 142541,
+        "samples_ns": [
+          95542,
+          179667,
+          142167,
+          141916,
+          143667,
+          142500,
+          142500,
+          142833,
+          145209,
+          145958,
+          142541
+        ]
+      }
+    ]
+  }
+}

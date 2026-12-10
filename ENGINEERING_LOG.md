@@ -249,3 +249,26 @@ public aliasing and dtype promotion await approval.
   the expected [1, -1]. The scaled formulas also matched PyTorch
   values and JVPs to 1e-12 for two normalized trailing axes.
   Native normalization and its derivative rules remain open in Phase 3.
+
+## December 10, 2026 — Native layer normalization
+
+- Added functional `layer_norm` and trainable `LayerNorm` for CPU
+  FP64. The primitive uses scaled population variance over trailing
+  axes and a shared JVP/VJP. Exact centering and local high precision
+  handle cancellation, including a representable radial derivative
+  at a variance near 1e300.
+- Integrated affine and non-affine layers with Sequential and native
+  JSON model state. Verified exact resumed Adam updates and rejection
+  of an incompatible epsilon, shape or affine configuration.
+- The documented PyTorch affine weight migration matched native
+  inference. Adding LayerNorm after the toy attention residual reduced
+  synthetic training loss from 1.41258 to 0.000335 in 40 native steps.
+  A separate 100-row extreme-direction stress run matched Decimal
+  or rejected out-of-range derivatives.
+- On the 64×128 CPU fixture, fused normalization took 4.370 ms against
+  20.732 ms for the equivalent composition. Peak traced Python
+  allocations fell from 3,313,524 to 1,205,412 bytes. PyTorch ran in
+  0.143 ms. [Benchmark evidence](BENCHMARKS.md#native-layer-normalization)
+- The macOS source suite passed 1,464 tests with 53 skips. A clean
+  offline install passed 36 focused tests and exercised extreme
+  normalization and checkpoint loading in isolated Python.
