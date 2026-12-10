@@ -425,23 +425,45 @@ def _reverse_order(output, active=None):
     return order
 
 
+class _IndexedGradient:
+    """A built-in pullback with one contribution per unique flat index."""
+
+    __slots__ = ('indices', 'values')
+
+    def __init__(self, indices, values):
+        self.indices = indices
+        self.values = values
+
+
 def _reverse_gradients(output, seed, order, active=None):
+    """Propagate cotangents and keep only the accumulated leaf gradients."""
     gradients = {output: list(seed)}
     for node in reversed(order):
-        if node not in gradients or node._vjp is None:
+        if node._vjp is None:
+            continue
+        gradient = gradients.pop(node, None)
+        if gradient is None:
             continue
         if node._vjp is _released_vjp:
             raise RuntimeError('A tensor in this graph has released its backward history')
-        for parent, values in node._vjp(gradients[node]):
+        # All uses of this node precede it in reverse topological order.
+        for parent, values in node._vjp(gradient):
             if parent not in node._parents:
                 raise ValueError('Backward contribution must target a declared parent')
             if not (parent.requires_grad if active is None else parent in active):
                 continue
-            if len(values) != parent.numel():
-                raise ValueError('Invalid backward shape')
-            current = gradients.setdefault(parent, [0.] * parent.numel())
-            for i, value in enumerate(values):
-                current[i] += value
+            current = gradients.get(parent)
+            if current is None:
+                current = [0.] * parent.numel()
+                gradients[parent] = current
+            if isinstance(values, _IndexedGradient):
+                for index, value in zip(values.indices, values.values, strict=True):
+                    current[index] += value
+            else:
+                if len(values) != parent.numel():
+                    raise ValueError('Invalid backward shape')
+                for index, value in enumerate(values):
+                    current[index] += value
     return gradients
 
 
@@ -930,12 +952,20 @@ class Tensor:
         shape = tuple(self.shape[a] for a in axes)
         source_steps = self.strides
         mapping = [sum(index*source_steps[a] for a, index in zip(axes, coordinate)) for coordinate in coordinates(shape)]
-        def backward(g):
-            values = [0.] * self.numel()
-            for index, value in zip(mapping, g): values[index] += value
-            return [(self, values)]
-        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward,
-                               jvp=lambda direction: [direction[i] for i in mapping])
+        return self._select_unique(mapping, shape)
+
+    def _select_unique(self, mapping, shape):
+        if isinstance(mapping, range) and mapping.step == 1:
+            def select(values):
+                return values[mapping.start:mapping.stop]
+        else:
+            def select(values):
+                return [values[index] for index in mapping]
+
+        def backward(gradient):
+            return [(self, _IndexedGradient(mapping, gradient))]
+
+        return Tensor._op_flat(select(self._flat), shape, (self,), backward, jvp=select)
 
     def transpose(self, first, second):
         if any(type(a) is not int or not -self.ndim <= a < self.ndim for a in (first, second)):
@@ -966,13 +996,16 @@ class Tensor:
                 if not selected: raise ValueError('Empty tensors are unsupported')
                 selections.append(selected);shape.append(len(selected))
             else: raise TypeError('Use integer/slice indices; advanced indexing is unsupported')
-        mapping = [sum(a*b for a, b in zip(coordinate, self.strides)) for coordinate in itertools.product(*selections)]
-        def backward(g):
-            values = [0.] * self.numel()
-            for index, value in zip(mapping, g): values[index] += value
-            return [(self, values)]
-        return Tensor._op_flat([self._flat[i] for i in mapping], tuple(shape), (self,), backward,
-                               jvp=lambda direction: [direction[i] for i in mapping])
+        steps = self.strides
+        # A prefix of integer indices followed by full axes selects a contiguous block.
+        prefix = self.ndim - len(shape)
+        if all(isinstance(item, tuple) for item in selections[:prefix]) and all(
+                item == range(size) for item, size in zip(selections[prefix:], self.shape[prefix:])):
+            start = sum(item[0] * stride for item, stride in zip(selections[:prefix], steps))
+            mapping = range(start, start + math.prod(shape))
+        else:
+            mapping = [sum(a*b for a, b in zip(coordinate, steps)) for coordinate in itertools.product(*selections)]
+        return self._select_unique(mapping, tuple(shape))
 
     def matmul(self, other, *, kernel=None):
         if not isinstance(other, Tensor) or not self.ndim or not other.ndim:

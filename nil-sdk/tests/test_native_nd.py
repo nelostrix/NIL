@@ -7,6 +7,27 @@ from nil import native as n
 from nil._native_tensor import unpack
 
 
+def test_overlapping_slice_pullbacks_accumulate_with_dense_branches():
+    values = n.Tensor([[1., 2., 3.], [4., 5., 6.]], requires_grad=True)
+
+    def sliced(x):
+        return x.sum() + 2. * x[1].sum() + 3. * x.T[::-1, 1].sum() - x[1, 1]
+
+    expected = ((1., 1., 1.), (6., 5., 6.))
+    output = sliced(values)
+    output.backward()
+    assert values.grad == expected
+    output.backward(retain_graph=False)
+    assert values.grad == tuple(tuple(2. * value for value in row) for row in expected)
+    result, (gradient,) = n.vjp(sliced, (values,), 1.)
+    assert result.item() == output.item()
+    assert gradient.data == expected
+    _, (jacobian,) = n.jacobian(sliced, (values,))
+    assert jacobian.shape == output.shape + values.shape
+    assert jacobian.reshape(values.shape).data == expected
+    assert values.grad == tuple(tuple(2. * value for value in row) for row in expected)
+
+
 def values(shape):
     rng=random.Random(7)
     return [rng.uniform(-.8,.8) for _ in range(math.prod(shape))]

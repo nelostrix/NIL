@@ -374,3 +374,22 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,502 tests with 53 skips.
   The clean offline wheel passed 55 focused tests and reproduced
   both classifiers' held-out results in isolated Python.
+
+## December 10, 2026 — Indexed reverse-mode accumulation
+
+- Added built-in indexed pullbacks for slices and permutations.
+  Overlapping branches merge into one destination buffer, and
+  the reverse sweep releases consumed intermediate cotangents.
+  Contiguous indexing uses a range instead of materializing an
+  index list. Public gradients retain their dense shapes.
+- Verified overlapping slices, repeated backward, functional VJP
+  and Jacobian. GRU and LSTM checkpoints from `e0f492c` produced
+  byte-identical model and Adam state after five further updates.
+- On the 144-step GRU, backward measured 19.452 ms against
+  77.155 ms at the prior revision. Peak traced allocations during
+  backward fell from 6,902,576 to 1,533,632 bytes. The 12-step and
+  144-step fixtures had identical output and gradient digests.
+  [Benchmark evidence](BENCHMARKS.md#native-indexed-scan-backward)
+- The full macOS SDK suite passed 1,503 tests with 53 skips.
+  The offline wheel passed 99 focused tests and reproduced both
+  recurrent classifiers' held-out results.

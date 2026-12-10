@@ -258,9 +258,25 @@ PyTorch comparisons cover gate layouts, batched and unbatched hidden
 sequences, final states and first-order derivatives. Carrying state
 across chunks preserves gradients, and the built-in cell formats
 restore native Adam and SGD checkpoints. The eager implementation
-retains an unrolled graph and scatters dense per-step gradients into
-the input projection. This constrains longer sequences and step time.
+retains an unrolled forward graph. Indexed pullbacks now accumulate
+timestep gradients without filling a projection-sized buffer for
+each view, and consumed intermediate cotangents are reclaimed.
 A fused recurrent operation would require a separate backward
 workspace design and performance evidence. Device support depends
 on the typed storage and accelerator work.
 [Recurrent tests](nil-sdk/tests/test_native_recurrent.py)
+
+### Native reverse-mode workspace
+
+Ordinary slicing and permutation in
+[`_native_tensor.py`](nil-sdk/nil/_native_tensor.py) return private
+indexed gradient contributions because their index mappings are
+unique. The reverse pass merges them into the same dense gradient
+buffer used by neighbouring branches. Repeated gathers still reduce
+their duplicate indices with the existing rule. Only accumulated
+leaf gradients survive the reverse sweep, and graph retention remains
+controlled by the public backward API. Tests cover overlapping
+slices, dense branches, repeated backward, functional VJP and
+Jacobian. Forward graph storage, higher-order differentiation and
+accelerator memory allocation remain open.
+[Native shape and gradient tests](nil-sdk/tests/test_native_nd.py)

@@ -122,6 +122,13 @@ remains usable. Releasing that intermediate itself
 invalidates any later backward through it. Release is idempotent
 and has no effect on leaves. The default is `retain_graph=True`.
 
+During backward and functional reverse mode, the engine releases an
+intermediate cotangent after its pullback runs. Ordinary slices and
+permutations add their gradients directly to the selected input
+indices, including when several branches select overlapping regions.
+These changes preserve the saved forward graph and public dense
+gradient shapes.
+
 ## Forward-mode differentiation
 
 `nil.native.jvp(function, primals, tangents)` runs a function of native
@@ -321,8 +328,10 @@ state with eager native operations. Explicit `kernel` dispatches the
 matrix products to the loaded CPU extension. Recurrent training
 supports first-order derivatives and is bounded by 256 steps per scan,
 100,000 elements per tensor, and 64 million forward multiply-accumulates
-per call. Eager backward retains the unrolled history and uses dense
-gradient scatters into the packed input projection. Stacked and
+per call. Eager backward retains the unrolled forward history. It
+adds timestep slice gradients directly into their regions of the
+packed input projection and reclaims intermediate cotangents after
+their pullbacks run. Stacked and
 bidirectional built-ins, variable-length batches and fused recurrent
 execution remain open.
 

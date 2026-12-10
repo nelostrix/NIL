@@ -45,6 +45,7 @@ acceptance gates pass on the stated targets.
 - [x] Preserve extreme-margin log-softmax values and seeded derivatives, including finite VJPs whose seed sum would overflow. Share normalization with categorical cross-entropy.
 - [x] Add non-mutating functional VJPs and full first-order Jacobians with explicit forward and reverse modes. Verify layout, graph release, captured constants and numerical parity.
 - [x] Add explicit graph release and opt-in post-backward release. Verify shared branches, retry and allocation lifetime.
+- [x] Accumulate unique-index slice and permutation pullbacks directly and reclaim consumed intermediate cotangents.
 - [ ] Specify user-defined reusable saved state and higher-order graph ownership.
 - [ ] Add higher-order derivatives and Hessians. Test accumulation, mutation and graph release against references.
 

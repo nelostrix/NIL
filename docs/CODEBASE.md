@@ -6,6 +6,8 @@
 - `nil.native` is the independent bounded FP64 CPU engine. `_native_tensor.py`
   owns storage, shape/indexing rules, eager reverse-mode, forward tangent
   propagation and the experimental custom derivative boundary.
+  Its reverse sweep merges indexed view gradients in place and
+  frees intermediate cotangents as their pullbacks finish.
   `_native_autodiff.py` builds functional VJPs and Jacobians on that engine.
   `_native_normalization.py` implements trailing-axis layer normalization.
   `_native_convolution.py` lowers grouped 2D convolution to tiled

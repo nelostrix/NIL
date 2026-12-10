@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.18",
+  "matrix_version": "2026.12.10.19",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -804,7 +804,7 @@
         "Single unidirectional cell. Up to 256 steps, 100,000 elements per tensor and 64 million forward multiply-accumulates per call."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_recurrent.py",
-                   "nil-sdk/examples/native_recurrent.py"],
+                   "nil-sdk/examples/native_recurrent.py", "docs/benchmarks/2026-12-10-fp64-scan-backward.json"],
       "help": "native"
     },
     {

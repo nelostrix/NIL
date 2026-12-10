@@ -498,6 +498,38 @@ python scripts/benchmark_native_recurrent.py --trials 5 \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-native-recurrent.json)
 
+## Native indexed scan backward
+
+The Apple M5 comparison used a four-sequence FP64 GRU batch with four
+input features, eight hidden units and explicit C matmul. Each case
+ran in four fresh Python 3.12.16 processes on macOS 27.2.1. Each
+process discarded two warmups and timed seven forward and seeded
+backward passes. Allocation samples used `tracemalloc` started
+after constructing the forward graph.
+
+| Steps | Implementation | Forward, ms | Backward, ms | Peak traced bytes in backward |
+|---:|---|---:|---:|---:|
+| 12 | `e0f492c` | 7.147 | 2.277 | 598,000 |
+| 12 | Indexed pullbacks | 5.931 | 1.658 | 139,536 |
+| 144 | `e0f492c` | 85.506 | 77.155 | 6,902,576 |
+| 144 | Indexed pullbacks | 71.053 | 19.452 | 1,533,632 |
+
+The table reports medians of per-process medians. At 144 steps,
+backward was 3.97× as fast and peak traced allocation during
+backward fell by 77.8%. The allocation metric excludes the forward
+graph and measures traced Python allocations. Both implementations
+produced byte-identical outputs and input and parameter gradients
+on the measured fixtures.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_scan_backward.py \
+  --steps 144 --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-scan.json
+```
+
+Use `--steps 12` for the shorter fixture. Point `PYTHONPATH` at the
+SDK from `e0f492c` to reproduce the baseline with the same script.
+[Raw samples, checksums and source hashes](docs/benchmarks/2026-12-10-fp64-scan-backward.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,
