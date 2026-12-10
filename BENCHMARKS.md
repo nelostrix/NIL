@@ -433,6 +433,41 @@ python scripts/benchmark_native_cnn.py --trials 6 \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-native-cnn.json)
 
+## Native convolution workspace tiling
+
+The matched test used FP64 input `(2, 6, 30, 28)`, eight 3×3 filters,
+two groups, symmetric padding of one and seeded backward. Both
+implementations used the same explicit C matmul extension on Apple M5
+with macOS 27.2.1 and Python 3.12.16. Each of five fresh processes per
+case discarded three warmups and measured seven iterations. Allocation
+passes ran separately, with fixture tensors already allocated.
+
+| Matched fixture | Forward + backward, ms | Traced bytes after forward | Peak traced bytes |
+|---|---:|---:|---:|
+| Full patch materialization at `94b569f` | 49.371 | 8,386,656 | 16,036,344 |
+| Tiled patches | 21.829 | 565,856 | 3,028,512 |
+
+The table reports the median of process medians. Peak traced allocation
+fell by 81.1%, and the step was 2.26× as fast. These allocation figures
+cover `tracemalloc` and do not represent process RSS. Outputs and all
+three seeded gradients had identical digests on the integer-valued
+FP64 fixture.
+
+A second test used input `(4, 16, 32, 32)` with sixteen 3×3 filters.
+Its 589,824-entry equivalent patch matrix exceeded the old cap. With
+tiling, it ran in 117.268 ms at a peak of 9,375,308 traced bytes.
+Its output and gradients also matched a PyTorch FP64 run exactly.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_conv_workspace.py \
+  --fixture matched --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-conv-tiles.json
+```
+
+To reproduce the older matched run, point `PYTHONPATH` at the SDK
+from `94b569f` while running the same benchmark script. Use
+`--fixture large` for the larger run.
+[Raw samples, checksums and source hashes](docs/benchmarks/2026-12-10-fp64-conv-workspace.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

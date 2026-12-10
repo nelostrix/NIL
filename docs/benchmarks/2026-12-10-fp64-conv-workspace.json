@@ -1,0 +1,1266 @@
+{
+  "schema_version": 1,
+  "cpu": "Apple M5",
+  "baseline_revision": "94b569f",
+  "baseline_large_error": "ValueError: conv2d patch workspace exceeds the 100,000-element native limit",
+  "compiled_extension_sha256": "09839e2535d8b32091741ffc660b02176ad7b921259003b660b84663ce5c34eb",
+  "files_sha256": {
+    "scripts/benchmark_native_conv_workspace.py": "8339a6a4a936a95e06a7280efbce76096cee051051ac427759ccb4d8e22e64b0",
+    "nil-sdk/nil/_native_tensor.py": "3aea146010d5c8323d2db8543f201f7d269db9978848613c116900d21eacc7a3",
+    "nil-sdk/nil/_native_convolution.py": "5ce3f649b3b868ea17b206f621749c996cc41050aaba60a8152a43ea796047e2",
+    "nil-sdk/nil/_kernels/cpu.c": "35f3b58a4fa2d457a3aedb14d90aea574bb485a2acca600bbdda196f7e49971c"
+  },
+  "runs": {
+    "baseline-matched": [
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 31756875,
+            "backward_ns": 18240417
+          },
+          {
+            "forward_ns": 31417917,
+            "backward_ns": 17024666
+          },
+          {
+            "forward_ns": 32591792,
+            "backward_ns": 17000500
+          },
+          {
+            "forward_ns": 31687541,
+            "backward_ns": 17385834
+          },
+          {
+            "forward_ns": 31843375,
+            "backward_ns": 16881458
+          },
+          {
+            "forward_ns": 31687042,
+            "backward_ns": 18496500
+          },
+          {
+            "forward_ns": 31800375,
+            "backward_ns": 17124250
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 32715083,
+            "backward_ns": 17671959
+          },
+          {
+            "forward_ns": 31837209,
+            "backward_ns": 17441208
+          },
+          {
+            "forward_ns": 32720125,
+            "backward_ns": 17190084
+          },
+          {
+            "forward_ns": 32005625,
+            "backward_ns": 17365292
+          },
+          {
+            "forward_ns": 31760709,
+            "backward_ns": 17363791
+          },
+          {
+            "forward_ns": 32304792,
+            "backward_ns": 18160917
+          },
+          {
+            "forward_ns": 31832625,
+            "backward_ns": 16869167
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 32210750,
+            "backward_ns": 17143834
+          },
+          {
+            "forward_ns": 32439583,
+            "backward_ns": 16499625
+          },
+          {
+            "forward_ns": 33113042,
+            "backward_ns": 19435500
+          },
+          {
+            "forward_ns": 31754833,
+            "backward_ns": 18229292
+          },
+          {
+            "forward_ns": 32529708,
+            "backward_ns": 17163167
+          },
+          {
+            "forward_ns": 32146625,
+            "backward_ns": 17259875
+          },
+          {
+            "forward_ns": 31737542,
+            "backward_ns": 18220458
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 31484333,
+            "backward_ns": 16773917
+          },
+          {
+            "forward_ns": 31504958,
+            "backward_ns": 17077500
+          },
+          {
+            "forward_ns": 32747625,
+            "backward_ns": 17990750
+          },
+          {
+            "forward_ns": 32233083,
+            "backward_ns": 16655209
+          },
+          {
+            "forward_ns": 31861333,
+            "backward_ns": 16875042
+          },
+          {
+            "forward_ns": 31546041,
+            "backward_ns": 17139167
+          },
+          {
+            "forward_ns": 31540042,
+            "backward_ns": 16820875
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 32049334,
+            "backward_ns": 17385375
+          },
+          {
+            "forward_ns": 31963625,
+            "backward_ns": 16805625
+          },
+          {
+            "forward_ns": 32662875,
+            "backward_ns": 17455042
+          },
+          {
+            "forward_ns": 31825250,
+            "backward_ns": 17255042
+          },
+          {
+            "forward_ns": 32054958,
+            "backward_ns": 18431792
+          },
+          {
+            "forward_ns": 32460375,
+            "backward_ns": 17478292
+          },
+          {
+            "forward_ns": 31913875,
+            "backward_ns": 16894583
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          },
+          {
+            "after_forward_bytes": 8386656,
+            "forward_peak_bytes": 8450052,
+            "peak_bytes": 16036344
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      }
+    ],
+    "tiled-matched": [
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 9203042,
+            "backward_ns": 12415000
+          },
+          {
+            "forward_ns": 9334333,
+            "backward_ns": 12486667
+          },
+          {
+            "forward_ns": 9354042,
+            "backward_ns": 13589333
+          },
+          {
+            "forward_ns": 9852041,
+            "backward_ns": 12578292
+          },
+          {
+            "forward_ns": 9362375,
+            "backward_ns": 12466584
+          },
+          {
+            "forward_ns": 9470083,
+            "backward_ns": 12541875
+          },
+          {
+            "forward_ns": 9349750,
+            "backward_ns": 12335625
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 565872,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028528
+          },
+          {
+            "after_forward_bytes": 565856,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028512
+          },
+          {
+            "after_forward_bytes": 565848,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028504
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 9258083,
+            "backward_ns": 12818458
+          },
+          {
+            "forward_ns": 10253584,
+            "backward_ns": 12641208
+          },
+          {
+            "forward_ns": 9269750,
+            "backward_ns": 12501625
+          },
+          {
+            "forward_ns": 9486791,
+            "backward_ns": 12498292
+          },
+          {
+            "forward_ns": 9322417,
+            "backward_ns": 12585500
+          },
+          {
+            "forward_ns": 9333417,
+            "backward_ns": 12332875
+          },
+          {
+            "forward_ns": 9275667,
+            "backward_ns": 12436500
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 565872,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028528
+          },
+          {
+            "after_forward_bytes": 565856,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028512
+          },
+          {
+            "after_forward_bytes": 565848,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028504
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 9207208,
+            "backward_ns": 12260458
+          },
+          {
+            "forward_ns": 9294917,
+            "backward_ns": 12266083
+          },
+          {
+            "forward_ns": 9292167,
+            "backward_ns": 12241792
+          },
+          {
+            "forward_ns": 9426791,
+            "backward_ns": 12264209
+          },
+          {
+            "forward_ns": 9274625,
+            "backward_ns": 12328750
+          },
+          {
+            "forward_ns": 9315042,
+            "backward_ns": 12304291
+          },
+          {
+            "forward_ns": 9305458,
+            "backward_ns": 12185250
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 565872,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028528
+          },
+          {
+            "after_forward_bytes": 565856,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028512
+          },
+          {
+            "after_forward_bytes": 565848,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028504
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 9230542,
+            "backward_ns": 12272083
+          },
+          {
+            "forward_ns": 9241667,
+            "backward_ns": 12405791
+          },
+          {
+            "forward_ns": 9482667,
+            "backward_ns": 12412875
+          },
+          {
+            "forward_ns": 9429666,
+            "backward_ns": 12545292
+          },
+          {
+            "forward_ns": 9321583,
+            "backward_ns": 12416250
+          },
+          {
+            "forward_ns": 9301167,
+            "backward_ns": 12836083
+          },
+          {
+            "forward_ns": 10363000,
+            "backward_ns": 12633708
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 565872,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028528
+          },
+          {
+            "after_forward_bytes": 565856,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028512
+          },
+          {
+            "after_forward_bytes": 565848,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028504
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      },
+      {
+        "fixture": "matched",
+        "kernel": "c-matmul",
+        "input_shape": [
+          2,
+          6,
+          30,
+          28
+        ],
+        "weight_shape": [
+          8,
+          3,
+          3,
+          3
+        ],
+        "output_shape": [
+          2,
+          8,
+          30,
+          28
+        ],
+        "groups": 2,
+        "full_patch_elements": 90720,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 9290750,
+            "backward_ns": 12329209
+          },
+          {
+            "forward_ns": 9323750,
+            "backward_ns": 12226000
+          },
+          {
+            "forward_ns": 9306625,
+            "backward_ns": 12266833
+          },
+          {
+            "forward_ns": 9393875,
+            "backward_ns": 12197333
+          },
+          {
+            "forward_ns": 9318375,
+            "backward_ns": 12258125
+          },
+          {
+            "forward_ns": 9312625,
+            "backward_ns": 12282167
+          },
+          {
+            "forward_ns": 9366833,
+            "backward_ns": 12266000
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 565872,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028528
+          },
+          {
+            "after_forward_bytes": 565856,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028512
+          },
+          {
+            "after_forward_bytes": 565848,
+            "forward_peak_bytes": 1357272,
+            "peak_bytes": 3028504
+          }
+        ],
+        "checksums": {
+          "output": "2af1e74f25f802102b95140b0d550507992eccb330b0c4adaab064e414c881da",
+          "gradients": [
+            "29ba180227e13c4622b2e8efccd9dafb654e2ff4a8d6ae964204563bd7551d41",
+            "e2550482ac7a1e16e2cb571eb3096f3b32c9b26c6a6538edd12b1800fc8fcfd3",
+            "4693bb8ba8b5273809ff882b7f5dc5025a58a845cf1be389a5b47eba05a62464"
+          ]
+        }
+      }
+    ],
+    "tiled-large": [
+      {
+        "fixture": "large",
+        "kernel": "c-matmul",
+        "input_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "weight_shape": [
+          16,
+          16,
+          3,
+          3
+        ],
+        "output_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "groups": 1,
+        "full_patch_elements": 589824,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 46035709,
+            "backward_ns": 71481291
+          },
+          {
+            "forward_ns": 44504416,
+            "backward_ns": 71292000
+          },
+          {
+            "forward_ns": 45884041,
+            "backward_ns": 71395875
+          },
+          {
+            "forward_ns": 44597083,
+            "backward_ns": 71145000
+          },
+          {
+            "forward_ns": 44887916,
+            "backward_ns": 72312417
+          },
+          {
+            "forward_ns": 44464166,
+            "backward_ns": 71025834
+          },
+          {
+            "forward_ns": 44739000,
+            "backward_ns": 73243291
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 2727376,
+            "forward_peak_bytes": 3394148,
+            "peak_bytes": 9375324
+          },
+          {
+            "after_forward_bytes": 2727360,
+            "forward_peak_bytes": 3394132,
+            "peak_bytes": 9375308
+          },
+          {
+            "after_forward_bytes": 2727352,
+            "forward_peak_bytes": 3394124,
+            "peak_bytes": 9375300
+          }
+        ],
+        "checksums": {
+          "output": "7a3246e2b02da275e890ccfd9c37a734249b8f109e2e335932e0562a52379be7",
+          "gradients": [
+            "213474d64ee7780c76ab9e423cc1cdefd7f669ce8f5b20e1bd29957a356a64b3",
+            "ae4afe0c0047a53a83ceb213c75eecd58c765b037799c708d68154906cfdd814",
+            "394e846278dd9233e2beb00c4cd6ae011eb2ddc50f7f315508afab3659e61805"
+          ]
+        }
+      },
+      {
+        "fixture": "large",
+        "kernel": "c-matmul",
+        "input_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "weight_shape": [
+          16,
+          16,
+          3,
+          3
+        ],
+        "output_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "groups": 1,
+        "full_patch_elements": 589824,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 44583500,
+            "backward_ns": 72684042
+          },
+          {
+            "forward_ns": 44439375,
+            "backward_ns": 72430417
+          },
+          {
+            "forward_ns": 45364250,
+            "backward_ns": 71916250
+          },
+          {
+            "forward_ns": 44427417,
+            "backward_ns": 71763000
+          },
+          {
+            "forward_ns": 46104792,
+            "backward_ns": 72401416
+          },
+          {
+            "forward_ns": 44323583,
+            "backward_ns": 72157125
+          },
+          {
+            "forward_ns": 46027875,
+            "backward_ns": 71961666
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 2727376,
+            "forward_peak_bytes": 3394148,
+            "peak_bytes": 9375324
+          },
+          {
+            "after_forward_bytes": 2727360,
+            "forward_peak_bytes": 3394132,
+            "peak_bytes": 9375308
+          },
+          {
+            "after_forward_bytes": 2727352,
+            "forward_peak_bytes": 3394124,
+            "peak_bytes": 9375300
+          }
+        ],
+        "checksums": {
+          "output": "7a3246e2b02da275e890ccfd9c37a734249b8f109e2e335932e0562a52379be7",
+          "gradients": [
+            "213474d64ee7780c76ab9e423cc1cdefd7f669ce8f5b20e1bd29957a356a64b3",
+            "ae4afe0c0047a53a83ceb213c75eecd58c765b037799c708d68154906cfdd814",
+            "394e846278dd9233e2beb00c4cd6ae011eb2ddc50f7f315508afab3659e61805"
+          ]
+        }
+      },
+      {
+        "fixture": "large",
+        "kernel": "c-matmul",
+        "input_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "weight_shape": [
+          16,
+          16,
+          3,
+          3
+        ],
+        "output_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "groups": 1,
+        "full_patch_elements": 589824,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 45920584,
+            "backward_ns": 71883875
+          },
+          {
+            "forward_ns": 44494375,
+            "backward_ns": 72617250
+          },
+          {
+            "forward_ns": 44505084,
+            "backward_ns": 71417041
+          },
+          {
+            "forward_ns": 44582708,
+            "backward_ns": 74153875
+          },
+          {
+            "forward_ns": 46341750,
+            "backward_ns": 72436500
+          },
+          {
+            "forward_ns": 45028917,
+            "backward_ns": 72131375
+          },
+          {
+            "forward_ns": 45769875,
+            "backward_ns": 72005542
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 2727376,
+            "forward_peak_bytes": 3394148,
+            "peak_bytes": 9375324
+          },
+          {
+            "after_forward_bytes": 2727360,
+            "forward_peak_bytes": 3394132,
+            "peak_bytes": 9375308
+          },
+          {
+            "after_forward_bytes": 2727352,
+            "forward_peak_bytes": 3394124,
+            "peak_bytes": 9375300
+          }
+        ],
+        "checksums": {
+          "output": "7a3246e2b02da275e890ccfd9c37a734249b8f109e2e335932e0562a52379be7",
+          "gradients": [
+            "213474d64ee7780c76ab9e423cc1cdefd7f669ce8f5b20e1bd29957a356a64b3",
+            "ae4afe0c0047a53a83ceb213c75eecd58c765b037799c708d68154906cfdd814",
+            "394e846278dd9233e2beb00c4cd6ae011eb2ddc50f7f315508afab3659e61805"
+          ]
+        }
+      },
+      {
+        "fixture": "large",
+        "kernel": "c-matmul",
+        "input_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "weight_shape": [
+          16,
+          16,
+          3,
+          3
+        ],
+        "output_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "groups": 1,
+        "full_patch_elements": 589824,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 44963958,
+            "backward_ns": 73983125
+          },
+          {
+            "forward_ns": 44807250,
+            "backward_ns": 71971125
+          },
+          {
+            "forward_ns": 44680667,
+            "backward_ns": 74001125
+          },
+          {
+            "forward_ns": 44708917,
+            "backward_ns": 72329875
+          },
+          {
+            "forward_ns": 44779583,
+            "backward_ns": 73402084
+          },
+          {
+            "forward_ns": 44994917,
+            "backward_ns": 72592875
+          },
+          {
+            "forward_ns": 44794208,
+            "backward_ns": 72610584
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 2727376,
+            "forward_peak_bytes": 3394148,
+            "peak_bytes": 9375324
+          },
+          {
+            "after_forward_bytes": 2727360,
+            "forward_peak_bytes": 3394132,
+            "peak_bytes": 9375308
+          },
+          {
+            "after_forward_bytes": 2727352,
+            "forward_peak_bytes": 3394124,
+            "peak_bytes": 9375300
+          }
+        ],
+        "checksums": {
+          "output": "7a3246e2b02da275e890ccfd9c37a734249b8f109e2e335932e0562a52379be7",
+          "gradients": [
+            "213474d64ee7780c76ab9e423cc1cdefd7f669ce8f5b20e1bd29957a356a64b3",
+            "ae4afe0c0047a53a83ceb213c75eecd58c765b037799c708d68154906cfdd814",
+            "394e846278dd9233e2beb00c4cd6ae011eb2ddc50f7f315508afab3659e61805"
+          ]
+        }
+      },
+      {
+        "fixture": "large",
+        "kernel": "c-matmul",
+        "input_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "weight_shape": [
+          16,
+          16,
+          3,
+          3
+        ],
+        "output_shape": [
+          4,
+          16,
+          32,
+          32
+        ],
+        "groups": 1,
+        "full_patch_elements": 589824,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "dtype": "float64",
+        "warmups": 3,
+        "timings": [
+          {
+            "forward_ns": 44171958,
+            "backward_ns": 71320667
+          },
+          {
+            "forward_ns": 45866417,
+            "backward_ns": 70962166
+          },
+          {
+            "forward_ns": 44302042,
+            "backward_ns": 70871125
+          },
+          {
+            "forward_ns": 44095916,
+            "backward_ns": 72991584
+          },
+          {
+            "forward_ns": 44387583,
+            "backward_ns": 71018667
+          },
+          {
+            "forward_ns": 44262125,
+            "backward_ns": 72812750
+          },
+          {
+            "forward_ns": 44353209,
+            "backward_ns": 71272000
+          }
+        ],
+        "allocations": [
+          {
+            "after_forward_bytes": 2727376,
+            "forward_peak_bytes": 3394148,
+            "peak_bytes": 9375324
+          },
+          {
+            "after_forward_bytes": 2727360,
+            "forward_peak_bytes": 3394132,
+            "peak_bytes": 9375308
+          },
+          {
+            "after_forward_bytes": 2727352,
+            "forward_peak_bytes": 3394124,
+            "peak_bytes": 9375300
+          }
+        ],
+        "checksums": {
+          "output": "7a3246e2b02da275e890ccfd9c37a734249b8f109e2e335932e0562a52379be7",
+          "gradients": [
+            "213474d64ee7780c76ab9e423cc1cdefd7f669ce8f5b20e1bd29957a356a64b3",
+            "ae4afe0c0047a53a83ceb213c75eecd58c765b037799c708d68154906cfdd814",
+            "394e846278dd9233e2beb00c4cd6ae011eb2ddc50f7f315508afab3659e61805"
+          ]
+        }
+      }
+    ]
+  }
+}

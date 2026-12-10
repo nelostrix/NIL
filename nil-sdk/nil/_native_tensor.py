@@ -64,6 +64,17 @@ def coordinates(shape):
     return itertools.product(*(range(size) for size in shape))
 
 
+def _matrix_product(left, right, rows, inner, columns, kernel):
+    if kernel is not None:
+        return kernel.matmul(left, right, rows, inner, columns)
+    return [sum(left[i*inner+p]*right[p*columns+j] for p in range(inner))
+            for i in range(rows) for j in range(columns)]
+
+
+def _transpose_matrix(values, rows, columns):
+    return [values[row * columns + column] for column in range(columns) for row in range(rows)]
+
+
 def broadcast_shape(left, right):
     width = max(len(left), len(right))
     a = (1,) * (width - len(left)) + left
@@ -976,14 +987,11 @@ class Tensor:
         shape = batch + (() if self.ndim == 1 else (m,)) + (() if other.ndim == 1 else (n,))
         a_batches, b_batches = broadcast_map(a_shape[:-2], batch), broadcast_map(b_shape[:-2], batch)
         a, b = self._flat, other._flat
-        def multiply(left, right, rows, inner, columns):
-            if kernel is not None: return kernel.matmul(left, right, rows, inner, columns)
-            return [sum(left[i*inner+p]*right[p*columns+j] for p in range(inner))
-                    for i in range(rows) for j in range(columns)]
         def batched_product(left, right):
             values = []
             for ai, bi in zip(a_batches, b_batches):
-                values.extend(multiply(left[ai*m*k:(ai+1)*m*k], right[bi*k*n:(bi+1)*k*n], m, k, n))
+                values.extend(_matrix_product(left[ai*m*k:(ai+1)*m*k], right[bi*k*n:(bi+1)*k*n],
+                                              m, k, n, kernel))
             return values
 
         def propagate(da, db):
@@ -999,13 +1007,13 @@ class Tensor:
                 gradient = g[batch_index*m*n:(batch_index+1)*m*n]
                 if ga is not None:
                     right = b[bi*k*n:(bi+1)*k*n]
-                    bt = [right[p*n+j] for j in range(n) for p in range(k)]
-                    for index, value in enumerate(multiply(gradient, bt, m, n, k)):
+                    bt = _transpose_matrix(right, k, n)
+                    for index, value in enumerate(_matrix_product(gradient, bt, m, n, k, kernel)):
                         ga[ai*m*k+index] += value
                 if gb is not None:
                     left = a[ai*m*k:(ai+1)*m*k]
-                    at = [left[i*k+p] for p in range(k) for i in range(m)]
-                    for index, value in enumerate(multiply(at, gradient, k, m, n)):
+                    at = _transpose_matrix(left, m, k)
+                    for index, value in enumerate(_matrix_product(at, gradient, k, m, n, kernel)):
                         gb[bi*k*n+index] += value
             return [(parent, result) for parent, result in ((self, ga), (other, gb))
                     if result is not None]

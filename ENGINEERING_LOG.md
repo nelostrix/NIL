@@ -333,3 +333,25 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,487 tests with 53 skips. The
   clean offline wheel passed 40 focused tests and reproduced the
   CNN's held-out result in isolated Python.
+
+## December 10, 2026 — Bounded native convolution workspace
+
+- Replaced full convolution patch allocation with tiles. Backward
+  recomputes patch indices and values, so the saved graph does not
+  retain the full patch matrix. Both tensor matmul and convolution
+  continue to use the same Python and explicit C matrix multiplication.
+- Verified group, stride and dilation parity across tile boundaries,
+  first-order JVPs and VJPs, compensation across cancelling tile
+  partials, and atomic gradient accumulation when a later tile fails.
+  An additional seeded run matched PyTorch in 50 randomized
+  forward and backward configurations using both CPU paths.
+  An Adam checkpoint from `94b569f` resumed to a byte-identical result
+  across five further updates on the small compatibility fixture.
+- On Apple M5 the matched peak traced allocation fell from 16,036,344
+  to 3,028,512 bytes. Forward plus backward fell from 49.371 to
+  21.829 ms. The formerly rejected large fixture matched PyTorch
+  values and seeded gradients exactly.
+  [Benchmark evidence](BENCHMARKS.md#native-convolution-workspace-tiling)
+- The full macOS SDK suite passed 1,491 tests with 53 skips.
+  The clean offline wheel passed 44 focused tests and exercised
+  isolated forward and backward beyond the old patch cap.

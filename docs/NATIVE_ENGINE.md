@@ -270,9 +270,15 @@ dilation each accept an integer or a height/width pair.
 `nil.native.Conv2d` owns its parameters and works in native `Sequential`
 models with Adam or SGD. Its checkpoints preserve the convolution
 configuration. Pass a loaded `kernel` to the functional API or layer
-call for explicit C matmul in forward and backward. The lowered
-patch workspace and output each remain within the 100,000-element
-native tensor cap. Larger workspaces require tiled lowering.
+call for explicit C matmul in forward and backward. Convolution
+packs one group and a tile of output positions at a time. It rebuilds
+patches during backward and accumulates their contributions into
+the input and filter gradients. Patch tiles contain at most
+16,384 entries, except when a single patch is wider. The input,
+filter and output each remain within the 100,000-element tensor cap.
+Forward work is limited to 64 million multiply-accumulates per call.
+Filter gradients combine the tile reductions with compensation.
+Rounding may differ across tile boundaries and CPU paths.
 
 ```sh
 PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_cnn.py

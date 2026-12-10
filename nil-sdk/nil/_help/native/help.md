@@ -77,7 +77,9 @@ Set `kv_heads` to a divisor of `heads` to share key/value projections.
 accepts CHW or NCHW native tensors and OIHW filters.
 `Conv2d(in_channels, out_channels, kernel_size, ...)` owns trainable
 parameters and supports native Sequential checkpoints.
-The materialized patch workspace must fit the native tensor cap.
+Patch tiles are rebuilt during backward. Inputs, filters and output
+each fit the native tensor cap. Forward work is capped at 64 million
+multiply-accumulates.
 
 ## Layer normalization
 

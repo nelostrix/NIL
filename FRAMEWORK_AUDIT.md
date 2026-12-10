@@ -240,10 +240,10 @@ work.
 [`_native_convolution.py`](nil-sdk/nil/_native_convolution.py) lower
 ordinary, grouped and depthwise cross-correlation to native batched
 matmul. Forward, JVP and VJP tests match PyTorch, and exact optimizer
-continuation works in native Sequential models. The main remaining
-constraint is the explicitly bounded patch workspace. A layer with
-valid inputs and output can still exceed this budget. Reducing that
-limit's impact requires tiled lowering with bounded backward workspace
-or a direct convolution kernel. Accelerator and mixed-precision
-execution depend on the typed device-storage work.
+continuation works in native Sequential models. Tiled lowering
+removes the full patch allocation and recomputes tile data in backward.
+The output and operation-count limits still restrict larger vision
+workloads. CPU packing and scatter overhead remain optimization
+targets. Accelerator and mixed-precision execution depend on the
+typed device-storage work.
 [Convolution tests](nil-sdk/tests/test_native_conv2d.py)

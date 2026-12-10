@@ -8,8 +8,9 @@
   propagation and the experimental custom derivative boundary.
   `_native_autodiff.py` builds functional VJPs and Jacobians on that engine.
   `_native_normalization.py` implements trailing-axis layer normalization.
-  `_native_convolution.py` lowers grouped 2D convolution to native
-  matrix products and owns its trainable layer and checkpoint contract.
+  `_native_convolution.py` lowers grouped 2D convolution to tiled
+  native matrix products and recomputes patches in backward. It owns
+  the trainable layer and checkpoint contract.
   `_native_module.py` manages named parameter ownership, including
   shared leaves. `nil.native.CausalLM` composes the native decoder with
   optional shared key/value heads and persists model and optimizer state

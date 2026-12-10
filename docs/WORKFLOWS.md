@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.16; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.17; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -334,7 +334,7 @@ Input: CHW or NCHW FP64 input, OIHW filter, optional bias, symmetric padding and
 
 Output: Native output with first-order derivatives and resumable layer and optimizer state
 
-Limits: CPU FP64 and nonempty dimensions. Materialized patches and output each fit the 100,000-element tensor cap.
+Limits: CPU FP64 and nonempty dimensions. Input, filter and output each fit the 100,000-element tensor cap. Patch tiles are rebuilt during backward. Forward work is capped at 64 million multiply-accumulates.
 
 Prerequisites: No additional declared prerequisites.
 

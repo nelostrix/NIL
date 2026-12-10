@@ -5,9 +5,14 @@ from random import Random
 from types import ModuleType
 
 from ._native_module import Module
-from ._native_tensor import MAX_ELEMENTS, Tensor, _tracks_grad, checked_shape
+from ._native_tensor import (
+    MAX_ELEMENTS, Tensor, _matrix_product, _tracks_grad, _transpose_matrix, checked_shape,
+)
 
 _SpatialPair = int | tuple[int, int] | list[int]
+# A filter wider than this budget still needs one complete row.
+_PATCH_TILE_ELEMENTS = 16_384
+_MAX_FORWARD_MACS = 64_000_000
 
 
 def _spatial_pair(value: _SpatialPair, name: str, minimum: int = 1) -> tuple[int, int]:
@@ -19,49 +24,34 @@ def _spatial_pair(value: _SpatialPair, name: str, minimum: int = 1) -> tuple[int
     return tuple(value)
 
 
-def _patches(inputs, shape, kernel_size, stride, padding, dilation):
-    batch, channels, height, width = inputs.shape
-    groups, out_height, out_width, patch_width = shape
+def _patch_indices(start, stop, input_shape, output_hw, kernel_size, stride, padding, dilation,
+                   channel_offset, channel_count):
+    channels, height, width = input_shape
+    out_height, out_width = output_hw
     kh, kw = kernel_size
     sh, sw = stride
     ph, pw = padding
     dh, dw = dilation
-    channels_per_group = channels // groups
     plane = height * width
-    spatial = []
-    for row in range(out_height):
-        for column in range(out_width):
-            window = []
-            for y in range(kh):
-                iy = row * sh - ph + y * dh
-                for x in range(kw):
-                    ix = column * sw - pw + x * dw
-                    window.append(iy * width + ix if 0 <= iy < height and 0 <= ix < width else -1)
-            spatial.append(window)
-    mapping = []
-    for group in range(groups):
-        first_channel = group * channels_per_group
-        for image in range(batch):
-            first = (image * channels + first_channel) * plane
-            for window in spatial:
-                for channel in range(channels_per_group):
-                    start = first + channel * plane
-                    mapping.extend(start + offset if offset >= 0 else -1 for offset in window)
+    indices = []
+    for position in range(start, stop):
+        row, column = divmod(position, out_width)
+        image, row = divmod(row, out_height)
+        window = []
+        for y in range(kh):
+            iy = row * sh - ph + y * dh
+            for x in range(kw):
+                ix = column * sw - pw + x * dw
+                window.append(iy * width + ix if 0 <= iy < height and 0 <= ix < width else -1)
+        first = (image * channels + channel_offset) * plane
+        for channel in range(channel_count):
+            base = first + channel * plane
+            indices.extend(base + offset if offset >= 0 else -1 for offset in window)
+    return indices
 
-    def gather(values):
-        return [values[index] if index >= 0 else 0. for index in mapping]
 
-    def backward(gradient):
-        if not _tracks_grad(inputs):
-            return []
-        values = [0.] * inputs.numel()
-        for index, contribution in zip(mapping, gradient):
-            if index >= 0:
-                values[index] += contribution
-        return [(inputs, values)]
-
-    return Tensor._op_flat(gather(inputs._flat), (groups, batch * out_height * out_width, patch_width),
-                           (inputs,), backward, jvp=gather)
+def _gather_patches(values, indices):
+    return [values[index] if index >= 0 else 0. for index in indices]
 
 
 def conv2d(
@@ -91,22 +81,108 @@ def conv2d(
     )
     if min(output_hw) <= 0:
         raise ValueError('conv2d effective kernel exceeds the padded input')
-    checked_shape((batch, out_channels, *output_hw))
+    output_shape = checked_shape((batch, out_channels, *output_hw)
+                                 if inputs.ndim == 4 else (out_channels, *output_hw))
     patch_width = channels_per_group * kh * kw
-    if groups * batch * math.prod(output_hw) * patch_width > MAX_ELEMENTS:
-        raise ValueError('conv2d patch workspace exceeds the 100,000-element native limit')
+    if math.prod(output_shape) * patch_width > _MAX_FORWARD_MACS:
+        raise ValueError('conv2d exceeds the 64-million multiply-accumulate reference limit')
+    filters_per_group = out_channels // groups
+    output_area = math.prod(output_hw)
+    positions = batch * output_area
+    tile_rows = max(1, _PATCH_TILE_ELEMENTS // patch_width)
+    weights_per_group = filters_per_group * patch_width
+    parents = (inputs, weight) if bias is None else (inputs, weight, bias)
+    data, filters = inputs._flat, weight._flat
 
-    unbatched = inputs.ndim == 3
-    if unbatched:
-        inputs = inputs.reshape(1, *inputs.shape)
-    patches = _patches(inputs, (groups, *output_hw, patch_width), (kh, kw), stride, padding, dilation)
-    filters = weight.reshape(groups, out_channels // groups, patch_width).transpose(-2, -1)
-    product = patches.matmul(filters, kernel=kernel)
-    if bias is not None:
-        product = product + bias.reshape(groups, 1, out_channels // groups)
-    result = product.reshape(groups, batch, *output_hw, out_channels // groups)
-    result = result.permute(1, 0, 4, 2, 3).reshape(batch, out_channels, *output_hw)
-    return result.reshape(out_channels, *output_hw) if unbatched else result
+    def tiles(group):
+        first_channel = group * filters_per_group
+        for start in range(0, positions, tile_rows):
+            stop = min(start + tile_rows, positions)
+            # Packed products use position-major rows. The public result is NCHW.
+            destinations = []
+            for position in range(start, stop):
+                image, spatial = divmod(position, output_area)
+                base = (image * out_channels + first_channel) * output_area + spatial
+                destinations.extend(base + channel * output_area for channel in range(filters_per_group))
+            yield start, stop, destinations
+
+    def patches(start, stop, group):
+        return _patch_indices(start, stop, (channels, height, width), output_hw, (kh, kw),
+                              stride, padding, dilation, group * channels_per_group, channels_per_group)
+
+    def add_bias(result, offsets):
+        if offsets is not None:
+            for index, value in enumerate(result):
+                result[index] = value + offsets[index // output_area % out_channels]
+        return result
+
+    def forward(values, weights):
+        result = [0.] * (positions * out_channels)
+        for group in range(groups):
+            base = group * weights_per_group
+            matrix = _transpose_matrix(weights[base:base + weights_per_group], filters_per_group, patch_width)
+            for start, stop, destinations in tiles(group):
+                packed = _gather_patches(values, patches(start, stop, group))
+                product = _matrix_product(packed, matrix, stop - start, patch_width, filters_per_group, kernel)
+                for index, value in zip(destinations, product):
+                    result[index] = value
+        return result
+
+    def pushforward(dinputs, dweights, dbias=None):
+        if dinputs is None:
+            tangent = forward(data, dweights) if dweights is not None else [0.] * (positions * out_channels)
+        else:
+            tangent = forward(dinputs, filters)
+            if dweights is not None:
+                other = forward(data, dweights)
+                tangent = [left + right for left, right in zip(tangent, other)]
+        return add_bias(tangent, dbias)
+
+    def backward(gradient):
+        dinputs = [0.] * inputs.numel() if _tracks_grad(inputs) else None
+        dweights = [0.] * weight.numel() if _tracks_grad(weight) else None
+        corrections = [0.] * weight.numel() if dweights is not None and positions > tile_rows else None
+        dbias = [0.] * out_channels if bias is not None and _tracks_grad(bias) else None
+        if dbias is not None:
+            for index, value in enumerate(gradient):
+                dbias[index // output_area % out_channels] += value
+        if dinputs is None and dweights is None:
+            return [] if dbias is None else [(bias, dbias)]
+        for group in range(groups):
+            base = group * weights_per_group
+            matrix = filters[base:base + weights_per_group] if dinputs is not None else None
+            for start, stop, destinations in tiles(group):
+                seed = [gradient[index] for index in destinations]
+                rows = stop - start
+                indices = patches(start, stop, group)
+                if dinputs is not None:
+                    patch_grad = _matrix_product(seed, matrix, rows, filters_per_group, patch_width, kernel)
+                    for index, contribution in zip(indices, patch_grad):
+                        if index >= 0:
+                            dinputs[index] += contribution
+                if dweights is not None:
+                    packed = _gather_patches(data, indices)
+                    seed_t = _transpose_matrix(seed, rows, filters_per_group)
+                    filter_grad = _matrix_product(seed_t, packed, filters_per_group, rows, patch_width, kernel)
+                    if corrections is None:
+                        dweights[base:base + weights_per_group] = filter_grad
+                    else:
+                        for index, contribution in enumerate(filter_grad, start=base):
+                            previous = dweights[index]
+                            total = previous + contribution
+                            # Preserve small partials when different tiles cancel.
+                            if abs(previous) >= abs(contribution):
+                                corrections[index] += (previous - total) + contribution
+                            else:
+                                corrections[index] += (contribution - total) + previous
+                            dweights[index] = total
+        if corrections is not None:
+            for index, correction in enumerate(corrections):
+                dweights[index] += correction
+        return [(parent, values) for parent, values in zip(parents, (dinputs, dweights, dbias)) if values is not None]
+
+    output = add_bias(forward(data, filters), bias._flat if bias is not None else None)
+    return Tensor._op_flat(output, output_shape, parents, backward, jvp=pushforward)
 
 
 class Conv2d(Module):

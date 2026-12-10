@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.16",
+  "matrix_version": "2026.12.10.17",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -777,7 +777,7 @@
         "description": "Native output with first-order derivatives and resumable layer and optimizer state"
       },
       "limits": [
-        "CPU FP64 and nonempty dimensions. Materialized patches and output each fit the 100,000-element tensor cap."
+        "CPU FP64 and nonempty dimensions. Input, filter and output each fit the 100,000-element tensor cap. Patch tiles are rebuilt during backward. Forward work is capped at 64 million multiply-accumulates."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_conv2d.py",
                    "nil-sdk/examples/native_cnn.py"],

@@ -78,7 +78,9 @@ registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
 Experimental `Conv2d` uses `nil-native-conv2d-v1` for filter and bias
 state with explicit groups and spatial settings. It can appear in
-the existing native Sequential envelope.
+the existing native Sequential envelope. Tiling is internal to
+execution and adds no checkpoint field. Changing reduction order
+can change floating-point rounding for a tiled filter gradient.
 [Convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.

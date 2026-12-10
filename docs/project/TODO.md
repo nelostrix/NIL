@@ -57,7 +57,8 @@ acceptance gates pass on the stated targets.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
 - [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
 - [x] Build native grouped and depthwise 2D convolution, verify gradients and checkpoints, and train a dependency-free synthetic CNN.
-- [ ] Add recurrent cells, cross-attention blocks, convolution workspace tiling and other convolution dimensions.
+- [x] Stream convolution patches through bounded tiles, recompute tiles in backward and verify execution beyond the old patch cap.
+- [ ] Add recurrent cells, cross-attention blocks and other convolution dimensions.
 - [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
 
 ### Phase 4 — Hardware and kernels
@@ -75,6 +76,7 @@ acceptance gates pass on the stated targets.
 
 ### Phase 6 — Memory
 
+- [x] Bound native convolution's patch workspace and recompute patches in backward. Measure retained and peak allocations against the previous native implementation.
 - [ ] Expose native storage and transfer statistics. Prioritize lifetime/reuse, pooling and fragmentation measurements.
 - [ ] Validate activation checkpointing, accumulation, precision, quantization, efficient attention and optimizer-state compression as distinct numerical contracts.
 - [ ] Verify CPU/GPU/disk offload and memory-aware batching on chosen hardware. Keep scratch, host RAM and device memory budgets distinct.
