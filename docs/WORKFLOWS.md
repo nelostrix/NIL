@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.6; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.7; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -18,6 +18,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.compiled_cpu | native | validated | none |
 | native.attention | native | experimental | none |
 | native.einsum | native | experimental | none |
+| native.custom_vjp | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -205,6 +206,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_einsum.py](../nil-sdk/tests/test_native_einsum.py)
+
+## native.custom_vjp
+
+Custom CPU FP64 operators and detached copies
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.custom_vjp`, `nil.native.Tensor.detach`
+
+Input: Native FP64 CPU tensors and pure forward and first-order pullback callbacks
+
+Output: Owned tensor connected to declared inputs or an independent constant copy
+
+Limits: Python reference implementation with finite, exact-shape contributions; higher-order gradients, nested backward and explicit graph release are unsupported.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_custom_vjp.py](../nil-sdk/tests/test_native_custom_vjp.py)
 
 ## classical.supervised
 

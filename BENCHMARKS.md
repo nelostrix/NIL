@@ -153,6 +153,34 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_losses.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-losses.json)
 
+## Custom VJP and graph validation
+
+The Apple M5 test constructs a chain of 512 additions on an eight-element
+FP64 vector and times forward construction and seeded backward separately.
+Each mode ran in five fresh `python -S` processes, with three warmups and
+11 timed runs per process. The table uses the median of the process
+medians. Each step checks the final tensor and the initial leaf gradient.
+The custom callback adds two same-shape tuples directly; the built-in
+path supports general broadcasting.
+
+| Execution | Forward ms | Backward ms |
+|---|---:|---:|
+| Built-in before, `34e8d2f` | 3.758 | 0.665 |
+| Built-in with commit validation | 3.834 | 0.672 |
+| Custom exact-shape callback | 2.315 | 1.480 |
+
+A preliminary implementation with an unconditional post-backward scan
+raised built-in backward time from 0.667 to 0.743 ms on this chain.
+The current path repeats the scan only after an assignment. The
+custom backward time includes callback dispatch and exact-shape validation.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_graph.py \
+  --mode custom --output /tmp/nil-custom-graph.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-graph.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

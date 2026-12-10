@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.6",
+  "matrix_version": "2026.12.10.7",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -632,6 +632,29 @@
         "Python reference implementation. At most eight operands, 100,000 output elements and 20 million estimated work units. Empty axes are unsupported."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_einsum.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.custom_vjp",
+      "title": "Custom CPU FP64 operators and detached copies",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.custom_vjp", "nil.native.Tensor.detach"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native FP64 CPU tensors and pure forward and first-order pullback callbacks"
+      },
+      "outputs": {
+        "description": "Owned tensor connected to declared inputs or an independent constant copy"
+      },
+      "limits": [
+        "Python reference implementation with finite, exact-shape contributions; higher-order gradients, nested backward and explicit graph release are unsupported."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_custom_vjp.py"],
       "help": "native"
     },
     {

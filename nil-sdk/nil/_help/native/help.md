@@ -72,6 +72,9 @@ permute(*axes), transpose(a,b), integer/slice/ellipsis indexing, sum/mean(axis=.
 keepdims=...), last-axis softmax/log_softmax and broadcast batched/vector matmul
 are available. Reshape/permutation/slices own their storage and retain gradients.
 Use `backward(gradient=seed)` for an explicit same-shape constant VJP seed.
+`custom_vjp(*inputs, forward=..., pullback=...)` accepts pure Python
+callbacks over immutable values and seeded first-order gradients.
+`Tensor.detach()` returns a constant copy without gradient history.
 `einsum("...ij,...jk->...ik", left, right)` performs bounded FP64 contractions
 with first-order gradients, broadcasting, diagonal labels and ellipses.
 It accepts up to eight operands on the Python reference path.

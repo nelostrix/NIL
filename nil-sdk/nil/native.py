@@ -6,7 +6,7 @@ import random
 from sys import float_info
 
 from ._native_einsum import einsum
-from ._native_tensor import Tensor, _mean_values, _weighted_exp, nest, same_shape_values, unpack
+from ._native_tensor import Tensor, _mean_values, _weighted_exp, custom_vjp, nest, same_shape_values, unpack
 
 _MAX_ELEMENTS=100000
 

@@ -116,3 +116,15 @@ with an individually oversized logit gap. The Decimal regressions
 exercise soft labels, subnormal seeded gradients, tied peaks and
 multiple losing classes whose combined contribution is representable.
 [Loss regressions](nil-sdk/tests/test_native_loss_tails.py)
+
+### Custom operators
+
+The previous private graph path allowed a pullback to mutate a saved
+tensor or target an undeclared leaf before gradient commit. Both
+reproductions now raise, and the experimental `nil.native.custom_vjp`
+validates exact operand shapes, finite contributions and callback
+reentrancy. `Tensor.detach()` is verified with weak references to the
+source graph. Status is **implemented and verified for first-order FP64
+CPU callbacks on Apple Silicon**. Shared graph release, JVPs, higher-order
+derivatives and other hardware targets remain open.
+[Custom VJP tests](nil-sdk/tests/test_native_custom_vjp.py)

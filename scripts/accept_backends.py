@@ -37,7 +37,7 @@ PROFILES={
                  'test_service_credentials.py','test_tls_gateway.py','test_tls_inference.py',
                  'test_native_nd.py','test_native_sparse.py','test_native_cpu.py',
                  'test_native_numerics.py','test_native_attention.py','test_native_einsum.py',
-                 'test_native_loss_tails.py',
+                 'test_native_loss_tails.py','test_native_custom_vjp.py',
                  'test_quantization_ownership.py','test_pretrained_loading_contract.py','test_pretrained_runner.py',
                  'test_framework_contracts.py','test_neural_result_contract.py','test_vision.py','test_compact_research.py'),
         'exclude':'not cuda',

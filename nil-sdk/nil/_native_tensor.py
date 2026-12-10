@@ -1,9 +1,13 @@
 """Owned contiguous float64 CPU tensors. No optional imports or implicit views."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 import itertools
 import math
 
 MAX_ELEMENTS = 100000
 MAX_RANK = 8
+_custom_callback_active = ContextVar('nil_native_custom_callback', default=False)
+_assignment_marker = object()
 
 
 def checked_shape(shape):
@@ -126,6 +130,63 @@ def _activation_vjp(gradient, exponent, scale):
     return gradient * (scale * tail / (1 + tail) ** 2)
 
 
+def _check_saved_versions(nodes):
+    for node in nodes:
+        if tuple(parent._version for parent in node._parents) != node._versions:
+            raise RuntimeError('A tensor changed after this graph was constructed')
+
+
+@contextmanager
+def _custom_callback():
+    token = _custom_callback_active.set(True)
+    try:
+        yield
+    finally:
+        _custom_callback_active.reset(token)
+
+
+def custom_vjp(*inputs, forward, pullback):
+    """Apply a first-order operator to immutable snapshots of native tensors.
+
+    forward(*values) returns a numeric scalar or rectangular array.
+    pullback(seed, values, output) returns one exact-shape gradient or None
+    for each input. All callback values and seeds have the original ranks.
+    """
+    if not inputs or any(not isinstance(tensor, Tensor) for tensor in inputs):
+        raise TypeError('Custom VJP requires one or more native Tensor inputs')
+    if not callable(forward) or not callable(pullback):
+        raise TypeError('Custom VJP forward and pullback must be callable')
+    versions = tuple((tensor._version, tensor.requires_grad) for tensor in inputs)
+    snapshots = tuple(tensor._data for tensor in inputs)
+    with _custom_callback():
+        shape, flat = unpack(forward(*snapshots))
+    if versions != tuple((tensor._version, tensor.requires_grad) for tensor in inputs):
+        raise RuntimeError('A custom forward callback changed an input tensor')
+    output = nest(flat, shape)
+
+    def backward(gradient):
+        if not all(math.isfinite(value) for value in gradient):
+            raise ValueError('Custom pullback requires a finite output seed')
+        flags = tuple(tensor.requires_grad for tensor in inputs)
+        with _custom_callback():
+            contributions = pullback(nest(gradient, shape), snapshots, output)
+            if type(contributions) not in (tuple, list) or len(contributions) != len(inputs):
+                raise ValueError('Custom pullback must return one contribution per input')
+            result = []
+            for tensor, contribution in zip(inputs, contributions):
+                if contribution is None:
+                    continue
+                contribution_shape, values = unpack(contribution)
+                if contribution_shape != tensor.shape:
+                    raise ValueError('Custom pullback contribution shape must match its input')
+                result.append((tensor, values))
+        if tuple(tensor.requires_grad for tensor in inputs) != flags:
+            raise RuntimeError('A custom pullback changed an input gradient flag')
+        return result
+
+    return Tensor._op_flat(flat, shape, inputs, backward)
+
+
 class Tensor:
     def __init__(self, data, *, shape=None, requires_grad=False, dtype='float64', device='cpu'):
         if dtype != 'float64' or device != 'cpu':
@@ -169,13 +230,19 @@ class Tensor:
         return self._flat[0]
 
     def assign(self, data):
+        global _assignment_marker
         if self._parents:
             raise RuntimeError('Assign requires a leaf tensor; intermediate graph values are immutable')
         flat = same_shape_values(data, self.shape)
         self._flat, self._data = flat, nest(flat, self.shape)
         self._version += 1
+        _assignment_marker = object()
 
     def zero_grad(self): self.grad = None
+
+    def detach(self):
+        """Return an independent constant copy without gradient history."""
+        return Tensor(self._flat, shape=self.shape)
 
     @classmethod
     def _op_flat(cls, values, shape, parents, vjp):
@@ -474,6 +541,8 @@ class Tensor:
 
     def backward(self, gradient=None):
         """Accumulate a first-order VJP in leaves, with an optional output seed."""
+        if _custom_callback_active.get():
+            raise RuntimeError('Custom operator callbacks cannot run backward')
         if not self.requires_grad:
             raise ValueError('backward requires a differentiable tensor')
         if gradient is None:
@@ -495,13 +564,14 @@ class Tensor:
             if visited: order.append(node);continue
             if node in seen: continue
             seen.add(node);stack.append((node, True));stack.extend((p, False) for p in reversed(node._parents))
-        for node in order:
-            if tuple(p._version for p in node._parents) != node._versions:
-                raise RuntimeError('A tensor changed after this graph was constructed')
+        assignment_marker = _assignment_marker
+        _check_saved_versions(order)
         gradients = {self: list(seed)}
         for node in reversed(order):
             if node not in gradients or node._vjp is None: continue
             for parent, values in node._vjp(gradients[node]):
+                if parent not in node._parents:
+                    raise ValueError('Backward contribution must target a declared parent')
                 if not parent.requires_grad: continue
                 if len(values) != parent.numel(): raise ValueError('Invalid backward shape')
                 current = gradients.setdefault(parent, [0.] * parent.numel())
@@ -514,4 +584,7 @@ class Tensor:
             # Validate every accumulated leaf before committing any gradients.
             _, checked = unpack(combined)
             updates.append((node, nest(checked, node.shape)))
+        # Recheck edges if a pullback performed an assignment after preflight.
+        if _assignment_marker is not assignment_marker:
+            _check_saved_versions(order)
         for node, values in updates: node.grad = values

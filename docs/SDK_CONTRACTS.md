@@ -53,6 +53,9 @@ persisted tensor format. The native dtype/device fields report actual storage.
 The experimental `nil.native.einsum` API uses the same FP64 CPU tensors and
 first-order gradient contract. Its equation and work limits are tracked in
 [the native engine guide](NATIVE_ENGINE.md#einstein-summation).
+Experimental `nil.native.custom_vjp` callbacks receive immutable values and
+return gradients in input order. `Tensor.detach()` creates an independent
+constant copy. [Custom operator contract](NATIVE_ENGINE.md#custom-operators-and-gradient-history)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

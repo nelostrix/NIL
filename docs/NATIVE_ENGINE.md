@@ -76,6 +76,43 @@ archives preserve shape/dtype/device/requires_grad, not graphs or accumulated
 gradients: `save_tensor(tensor,path)` and `load_tensor(path)`.
 Existing model/optimizer archives and model save/load remain supported.
 
+## Custom operators and gradient history
+
+`nil.native.custom_vjp(*inputs, forward=..., pullback=...)` adds an
+experimental first-order operator to the native graph. The forward
+callback receives immutable nested tuples or scalar floats. It returns
+a finite scalar or rectangular list or tuple. Its exact output rank is
+inferred from the return value. The pullback receives the output seed,
+the tuple of saved input values and the saved output. It returns one
+finite, exact-shape contribution per input. Use `None` to omit a
+contribution. Repeated inputs accumulate contributions normally.
+
+```python
+from nil import native as n
+
+x = n.Tensor(3., shape=(), requires_grad=True)
+score = n.custom_vjp(
+    x,
+    forward=lambda value: value ** 3,
+    pullback=lambda seed, saved, output: (seed * 3 * saved[0] ** 2,),
+)
+score.backward(.5)
+assert x.grad == 13.5
+```
+
+Callbacks must be side-effect-free. The engine checks saved versions
+before backward and checks again before committing gradients if an
+assignment occurred during the pass. Callback validation and VJP
+exceptions leave previously accumulated engine gradients intact.
+Callbacks run on CPU and nested backward calls raise an error.
+
+`Tensor.detach()` returns an independent constant tensor with the
+original shape and values. Retaining only the detached copy allows the
+source graph to be collected. Ordinary backward retains its existing
+graph reuse behavior. Synchronize writes externally when sharing
+tensors across threads. Higher-order differentiation and explicit
+release of saved graphs remain open.
+
 ## Einstein summation
 
 `nil.native.einsum(equation, *operands)` contracts bounded FP64 CPU tensors.

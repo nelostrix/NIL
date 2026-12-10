@@ -102,3 +102,29 @@ public aliasing and dtype promotion await approval.
   and still commit stale gradients. The public design needs immutable
   saved values, declared parents and a final version check after
   user callbacks.
+
+## December 10, 2026 — Custom operators and gradient commits
+
+- Added experimental `nil.native.custom_vjp` for first-order CPU FP64
+  graphs. It passes immutable inputs, seeds and results to callbacks and
+  validates contributions against declared input shapes. Added
+  `Tensor.detach()` as an independent constant copy.
+- Both private hook regressions now fail before gradient commit. A
+  callback cannot route a contribution to an undeclared parent or use a
+  stale saved leaf after assignment. The new API rejects nested backward
+  and nonfinite incoming seeds and outputs. Gradient failure tests
+  verify that valid accumulated gradients are preserved.
+- An unconditional second graph scan added about 11% to the measured
+  built-in backward time. Checking whether any assignment occurred
+  reduced the final comparison to 0.665 versus 0.672 ms. A custom chain
+  took 1.480 ms for backward, including callback validation.
+  [Graph benchmark](BENCHMARKS.md#custom-vjp-and-graph-validation)
+- Randomized finite differences validated a custom radial gate's
+  input and center gradients. NIL's native Adam learned the center
+  from an independent target, with no external numerical packages.
+  In 90 steps, mean squared error fell from 0.20447 to 2.05e-5 and the
+  learned center reached 0.6413 against the target 0.65.
+- The SDK installed offline and the analytical callback example worked
+  in isolated Python. All 35 custom VJP and loss-tail tests passed
+  against the clean installed wheel. The full macOS SDK suite passed
+  1,390 tests with 53 skips.
