@@ -466,6 +466,14 @@ without the architecture field remain readable on the same platform and ABI.
 Rebuild per Python ABI and target platform. The builder supplies no -march=native;
 operator-supplied CC flags remain explicit build configuration.
 
+The kernel keeps a tile of four rows and eight columns in local
+accumulators when the shared dimension is at least 16. Remainder
+rows and columns use the ordinary row loop. Every output element
+accumulates products in the original order, with contraction
+disabled by the default build. The Python boundary snapshots
+sequence operands before converting entries and has a fast path
+for ordinary Python floats.
+
 Python remains the default. Pass kernel= explicitly for matmul; forward and both
 matrix VJPs use it. Arithmetic, activations, sparse operations and reductions
 remain Python. C/Python reductions may differ at float64 rounding level; acceptance
@@ -478,12 +486,15 @@ See the [matched Apple M5 benchmark](../BENCHMARKS.md) for native Python,
 the compiled CPU kernel and FP64 CPU references from PyTorch, TensorFlow,
 JAX and MLX.
 
-The [C-kernel report](benchmarks/2026-11-23-native-cpu-kernels.json) records five
-fresh no-site-package processes per backend,96x64 @64x48 forward plus backward,
-independent parity checks, RSS and compiler metadata. The measured speedup was
-about7.29x on the current host for that workload only. No NumPy/Torch/sklearn was
-imported. This does not claim universal large-array performance or old-PC/GPU
-acceptance. Smaller matrices may not benefit after conversion/graph overhead.
+The tiled CPU comparison measures the C boundary and tensor forward
+plus backward separately on Apple Silicon. Timing depends on matrix
+shape, conversion and graph overhead.
+[Tiled CPU comparison](../BENCHMARKS.md#native-fp64-cpu-matmul-tiling)
+
+The earlier C-kernel report records five fresh processes per backend
+with the pre-tiling kernel, a 96×64 by 64×48 forward-plus-backward
+workload, RSS, and compiler metadata.
+[Earlier C-kernel report](benchmarks/2026-11-23-native-cpu-kernels.json)
 
 The earlier [multiclass report](benchmarks/2026-11-23-native-multiclass.json)
 records the preceding rank2 engine; its timings are historical. The new ND engine

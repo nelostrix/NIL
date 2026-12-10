@@ -280,3 +280,17 @@ slices, dense branches, repeated backward, functional VJP and
 Jacobian. Forward graph storage, higher-order differentiation and
 accelerator memory allocation remain open.
 [Native shape and gradient tests](nil-sdk/tests/test_native_nd.py)
+
+### Native CPU matrix product kernel
+
+The ABI 1 CPython extension in
+[`cpu.c`](nil-sdk/nil/_kernels/cpu.c) packs numeric operands into
+private FP64 buffers and releases the GIL during multiplication.
+It now snapshots the operand sequences before converting generic
+Python numerics and uses row and column tiles for eligible shapes.
+Tiled and remainder loops preserve per-output reduction order under
+the default compiler flags. This improves the explicit CPU path
+without depending on NumPy or a vendor library. Python graph
+overhead, typed tensor buffers and real-device acceptance on
+additional architectures remain open.
+[Native kernel tests](nil-sdk/tests/test_native_cpu.py)

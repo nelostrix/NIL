@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.19",
+  "matrix_version": "2026.12.10.20",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -559,6 +559,7 @@
         "docs/NATIVE_ENGINE.md",
         "docs/benchmarks/2026-11-23-native-cpu-kernels.json",
         "docs/benchmarks/2026-12-10-fp64-cpu.json",
+        "docs/benchmarks/2026-12-10-fp64-matmul-tiles.json",
         "nil-sdk/tests/test_native_cpu.py"
       ],
       "help": "native"

@@ -20,7 +20,9 @@
   optional shared key/value heads and persists model and optimizer state
   through versioned native JSON.
   `_native_sparse.py`
-  owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython C kernel.
+  owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython
+  C kernel. `_kernels/cpu.c` packs FP64 operands and computes matmul
+  in row and column tiles while preserving per-output accumulation order.
   [Native backend contract](NATIVE_ENGINE.md)
 - `nil.nn`, `nil.train`, optional classical estimators and model adapters
   integrate external compute engines. `runtime.py` handles explicit backend

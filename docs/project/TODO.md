@@ -66,6 +66,7 @@ acceptance gates pass on the stated targets.
 ### Phase 4 — Hardware and kernels
 
 - [x] Compile and verify the existing CPU C matmul/VJP on Apple Silicon; preserve Linux build compatibility.
+- [x] Tile native C FP64 matmul and verify byte-identical reductions, boundary handling and measured Apple Silicon speed.
 - [x] Build and install the clean macOS SDK wheel offline. Verify installed C execution and dependency-free attention training.
 - [ ] Verify declared x86 and ARM targets with fresh wheels, then benchmark typed-buffer dispatch and host kernels.
 - [ ] Approve and implement device discovery, allocation, transfers, synchronization and explicit dispatch. Accept Metal and CUDA on real hardware, then ROCm and extensions.

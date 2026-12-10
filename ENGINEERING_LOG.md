@@ -393,3 +393,21 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,503 tests with 53 skips.
   The offline wheel passed 99 focused tests and reproduced both
   recurrent classifiers' held-out results.
+
+## December 10, 2026 — Tiled native FP64 CPU matmul
+
+- Added 4×8 accumulator tiles to the ABI 1 C matrix product and
+  kept the original reduction order for tiled and remainder outputs.
+  Operand packing now snapshots sequence references before numeric
+  conversion, with direct extraction for ordinary Python floats.
+- Verified exact serial FP64 agreement at tile boundaries and
+  under mixed magnitudes. Both compiled revisions produced
+  byte-identical outputs and tensor VJPs on the measured fixtures.
+- On Apple M5, a direct 256×256 matrix product fell from 2.584 ms
+  to 1.491 ms. The tensor forward and backward fixture fell from
+  2.421 ms to 2.365 ms. Profiling placed recursive `unpack` ahead of
+  the compiled operation in cumulative time.
+  [Benchmark evidence](BENCHMARKS.md#native-fp64-cpu-matmul-tiling)
+- The full macOS SDK suite passed 1,509 tests with 53 skips.
+  The clean offline wheel passed 118 focused tests, including
+  local compilation and byte-exact FP64 kernel checks.

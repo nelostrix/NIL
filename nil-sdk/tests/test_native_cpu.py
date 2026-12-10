@@ -1,7 +1,9 @@
 """Actual local compilation and independent matmul/VJP parity, no numerical runtime."""
 import concurrent.futures
+import math
 import random
 import shutil
+import struct
 import sys
 import pytest
 from nil import native as n
@@ -37,6 +39,35 @@ def test_compiled_batched_matmul_and_concurrent_calls(kernel):
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         outputs=list(pool.map(lambda _:kernel.matmul([1.,2.],[3.,4.],1,2,1),range(16)))
     assert outputs==[[11.]]*16
+
+
+@pytest.mark.parametrize('shape', [(3, 16, 8), (4, 15, 8), (4, 16, 7), (4, 16, 8), (9, 37, 17)])
+def test_compiled_tiles_and_tails_keep_serial_float64_order(kernel, shape):
+    rows, inner, columns = shape
+    rng = random.Random(237)
+    left = [math.ldexp(rng.uniform(-1., 1.), rng.randrange(-500, 501)) for _ in range(rows * inner)]
+    right = [math.ldexp(rng.uniform(-1., 1.), rng.randrange(-500, 501)) for _ in range(inner * columns)]
+    reference = []
+    for row in range(rows):
+        for column in range(columns):
+            total = 0.
+            for index in range(inner):
+                total += left[row * inner + index] * right[index * columns + column]
+            reference.append(total)
+    result = kernel.matmul(tuple(left), iter(right), rows, inner, columns)
+    encoding = f'<{rows * columns}d'
+    assert struct.pack(encoding, *result) == struct.pack(encoding, *reference)
+
+
+def test_compiled_operand_is_stable_during_python_number_conversion(kernel):
+    class Number:
+        def __float__(self):
+            values[1] = 50.
+            return 1.
+
+    values = [Number(), 2.]
+    assert kernel.matmul(values, [3., 4.], 1, 2, 1) == [11.]
+    assert values[1] == 50.
 
 
 @pytest.mark.parametrize("train_left", [True, False])

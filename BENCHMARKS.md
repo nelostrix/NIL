@@ -530,6 +530,45 @@ Use `--steps 12` for the shorter fixture. Point `PYTHONPATH` at the
 SDK from `e0f492c` to reproduce the baseline with the same script.
 [Raw samples, checksums and source hashes](docs/benchmarks/2026-12-10-fp64-scan-backward.json)
 
+## Native FP64 CPU matmul tiling
+
+Both ABI 1 kernels were explicitly built on Apple M5 with Apple
+Clang 21.0.0 and the same default flags, including
+`-ffp-contract=off`. The baseline source was `58ff280`. Both
+binaries ran through the same SDK on Python 3.12.16 and macOS 27.2.1.
+Each kernel ran in six fresh processes with alternating order.
+Direct calls used seven warmups and 31 timed calls per shape. The
+tensor fixture used three warmups and nine timed forward and seeded
+backward passes. Results are medians of per-process medians.
+
+| Fixture (rows × inner × columns) | Baseline, µs | Updated, µs |
+|---|---:|---:|
+| 1 × 32 × 24 | 2.167 | 0.709 |
+| 16 × 8 × 24 | 3.479 | 2.875 |
+| 17 × 37 × 31 | 10.979 | 7.167 |
+| 96 × 64 × 48 | 87.041 | 51.874 |
+| 128 × 128 × 128 | 368.416 | 246.958 |
+| 256 × 256 × 256 | 2,583.584 | 1,491.416 |
+| 256 × 256 × 23 | 536.145 | 363.667 |
+| 3 × 2,048 × 1 | 22.980 | 8.333 |
+| Tensor forward and seeded backward, 96 × 64 × 48 | 2,421.396 | 2,364.750 |
+
+The updated path includes both tiled arithmetic and faster packing
+of Python float operands. Output digests and the tensor gradient
+digests were byte-identical. Direct 256×256 matmul was 1.73× as fast.
+The full tensor fixture saw a 2.3% lower median. In a separate
+profile of that fixture, recursive numeric validation in
+`unpack` accounted for the greatest cumulative time.
+
+```sh
+python scripts/benchmark_native_matmul_tiles.py \
+  --baseline /path/to/old/_nil_cpu_kernels.so \
+  --kernel /path/to/new/_nil_cpu_kernels.so \
+  --trials 6 --output /tmp/nil-cpu-matmul.json
+```
+
+[Raw samples, checksums and compiler metadata](docs/benchmarks/2026-12-10-fp64-matmul-tiles.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

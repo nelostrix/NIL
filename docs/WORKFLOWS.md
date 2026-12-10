@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.19; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.20; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -167,7 +167,7 @@ Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}, {"device": "c
 
 Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum, local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [2026-11-23-native-cpu-kernels.json](../docs/benchmarks/2026-11-23-native-cpu-kernels.json), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json), [test_native_cpu.py](../nil-sdk/tests/test_native_cpu.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [2026-11-23-native-cpu-kernels.json](../docs/benchmarks/2026-11-23-native-cpu-kernels.json), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json), [2026-12-10-fp64-matmul-tiles.json](../docs/benchmarks/2026-12-10-fp64-matmul-tiles.json), [test_native_cpu.py](../nil-sdk/tests/test_native_cpu.py)
 
 ## native.attention
 
