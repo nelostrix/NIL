@@ -35,3 +35,10 @@ def save_json(path, state, *, label: str) -> Path:
             os.link(staged, path)
     _sync_parent(path.parent)
     return path
+
+
+def load_json(path, *, label: str):
+    path = Path(path)
+    if path.is_symlink() or path.stat().st_size > 16_000_000:
+        raise ValueError(f'Invalid {label} artifact')
+    return json.loads(path.read_text(encoding='utf-8'))

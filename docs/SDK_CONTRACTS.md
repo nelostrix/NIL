@@ -81,6 +81,11 @@ complete, synced JSON file. An existing destination raises
 `FileExistsError`. A failure after publication can leave the
 complete destination visible.
 [Native artifact publication](NATIVE_ENGINE.md#native-artifact-publication)
+Experimental `SequenceTrainer.save` and `SequenceTrainer.load`
+use `nil-native-sequence-training-v1`. This archive records the
+minibatch cursor, step-decay configuration, data fingerprint and
+execution kernel identity with the model and optimizer.
+[Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)
 Experimental `Conv2d` uses `nil-native-conv2d-v1` for filter and bias
 state with explicit groups and spatial settings. It can appear in
 the existing native Sequential envelope. Tiling is internal to

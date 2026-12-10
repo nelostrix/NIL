@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.22",
+  "matrix_version": "2026.12.10.23",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -760,6 +760,30 @@
                    "nil-sdk/tests/test_native_artifact.py",
                    "nil-sdk/tests/test_native_grouped_attention.py",
                    "nil-sdk/examples/native_attention.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.sequence_trainer",
+      "title": "Native decoder minibatch and step-decay continuation",
+      "area_ids": [3, 9, 13],
+      "api": ["nil.native.SequenceTrainer", "nil.native.CausalLM"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native CausalLM, Adam or SGD, rectangular in-memory token and target rows and an optional explicit CPU kernel"
+      },
+      "outputs": {
+        "description": "Minibatch loss and a checkpoint with model, optimizer, cursor and step-decay state"
+      },
+      "limits": [
+        "At most 100,000 tokens per input array. Exact continuation requires the original token order and targets and the same execution configuration."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_sequence.py",
+                   "nil-sdk/examples/native_sequence_resume.py"],
       "help": "native"
     },
     {

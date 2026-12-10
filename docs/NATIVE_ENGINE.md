@@ -427,6 +427,35 @@ supplies its own computation and can transfer weights with
 already constructed instance. `nil.native.load()` reconstructs the
 built-in formats.
 
+## Resumable native minibatch training
+
+`SequenceTrainer` runs shuffled minibatches for `CausalLM` with
+native Adam or SGD. It holds an immutable copy of rectangular
+token and next-token target rows and keeps the last short batch
+of each epoch. Each epoch shuffles with a local RNG seeded from
+the configured seed and epoch. `step()` returns the minibatch
+loss and advances the cursor only after a successful update.
+
+The learning rate for update index `i`, starting at zero, is
+`base_lr * decay_factor ** (i // decay_every)`. By default the rate
+is constant. The checkpoint stores the model, optimizer, completed
+updates, batching and schedule configuration, and a fingerprint of
+the original token and target rows. Supply those rows in their
+original order when loading. If training uses an explicitly loaded
+C kernel, supply the same kernel binary at resume. Exact numerical
+continuation was tested on the same Python runtime and CPU.
+
+```sh
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_sequence_resume.py \
+  --steps 5 --checkpoint /tmp/nil-sequence-5.json
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_sequence_resume.py \
+  --steps 7 --resume /tmp/nil-sequence-5.json --checkpoint /tmp/nil-sequence-12.json
+```
+
+The current trainer accepts in-memory token and target arrays with
+up to 100,000 tokens each. Streaming loaders, variable-length rows
+and other schedulers remain open.
+
 ## Native artifact publication
 
 `save`, `save_tensor` and `save_sparse` serialize their JSON into

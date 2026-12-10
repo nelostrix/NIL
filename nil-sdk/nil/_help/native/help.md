@@ -70,6 +70,9 @@ backends are faster for large arrays. Stale graphs reject mutation before backwa
 `CausalLM(vocab_size, width, heads, max_length=..., layers=...)`
 accepts batches of integer token rows. It supports tied embeddings,
 causal attention and JSON checkpoint continuation with Adam or SGD.
+Use `SequenceTrainer` for shuffled minibatches and step decay.
+`SequenceTrainer.load(path, tokens, targets)` restores the
+model, optimizer, minibatch cursor and learning-rate schedule.
 Set `kv_heads` to a divisor of `heads` to share key/value projections.
 `Module.named_parameters()` lists unique parameters with dotted names.
 

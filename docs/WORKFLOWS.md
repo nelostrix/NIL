@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.22; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.23; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -23,6 +23,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.jacobian | native | experimental | none |
 | native.layer_norm | native | experimental | none |
 | native.causal_lm | native | experimental | none |
+| native.sequence_trainer | native | experimental | none |
 | native.conv2d | native | experimental | none |
 | native.recurrent | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
@@ -322,6 +323,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_causal_lm.py](../nil-sdk/tests/test_native_causal_lm.py), [test_native_artifact.py](../nil-sdk/tests/test_native_artifact.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py)
+
+## native.sequence_trainer
+
+Native decoder minibatch and step-decay continuation
+
+Areas: 3, 9, 13. Offline help: `nil help native`.
+
+APIs: `nil.native.SequenceTrainer`, `nil.native.CausalLM`
+
+Input: Native CausalLM, Adam or SGD, rectangular in-memory token and target rows and an optional explicit CPU kernel
+
+Output: Minibatch loss and a checkpoint with model, optimizer, cursor and step-decay state
+
+Limits: At most 100,000 tokens per input array. Exact continuation requires the original token order and targets and the same execution configuration.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_sequence.py](../nil-sdk/tests/test_native_sequence.py), [native_sequence_resume.py](../nil-sdk/examples/native_sequence_resume.py)
 
 ## native.conv2d
 

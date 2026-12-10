@@ -56,7 +56,8 @@ acceptance gates pass on the stated targets.
 - [x] Add FP64 native layer normalization, affine parameters, gradient parity and exact optimizer checkpoint continuation.
 - [x] Add explicit native module/parameter ownership and deterministic CausalLM checkpoint continuation with Adam and SGD.
 - [x] Publish native checkpoint JSON exclusively after staging and file sync. Verify interrupted and competing writes on macOS.
-- [ ] Extend sequence checkpoints to data-loader progress and scheduler state. Validate power-loss behavior and publication on additional filesystems and Windows.
+- [x] Resume a native decoder's deterministic shuffled minibatch cursor and step-decay state across processes, with dataset and execution checks.
+- [ ] Extend checkpoint resume to streaming and variable-length datasets and additional schedulers. Validate power-loss behavior and publication on additional filesystems and Windows.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
 - [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
 - [x] Build native grouped and depthwise 2D convolution, verify gradients and checkpoints, and train a dependency-free synthetic CNN.

@@ -19,7 +19,8 @@
   `_native_module.py` manages named parameter ownership, including
   shared leaves. `nil.native.CausalLM` composes the native decoder with
   optional shared key/value heads and persists model and optimizer state
-  through versioned native JSON.
+  through versioned native JSON. `_native_sequence.py` adds resumable
+  minibatch and rate state for the native decoder.
   `_native_sparse.py`
   owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython
   C kernel. `_kernels/cpu.c` packs FP64 operands and computes matmul

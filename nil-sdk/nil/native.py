@@ -5,7 +5,8 @@ from pathlib import Path
 import random
 from sys import float_info
 
-from ._native_artifact import save_json as _save_json
+from ._native_artifact import load_json as _load_json, save_json as _save_json
+from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
 from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
@@ -313,18 +314,22 @@ def fit(model,features,targets,*,epochs=100,lr=.01,loss='mse',optimizer='sgd'):
     return {'model':model,'history':history,'steps':epochs}
 
 
-def save(model,path,*,optimizer=None):
+def _model_payload(model, optimizer):
     if optimizer is not None and [id(p) for p in optimizer.parameters]!=[id(p) for p in model.parameters()]:
         raise ValueError('Optimizer parameters must match the saved model in order')
-    payload={'format':'nil-native-v1','model':model.state_dict(),'optimizer':optimizer.state_dict() if optimizer else None}
-    return _save_json(path, payload, label='Native')
+    return {'format':'nil-native-v1','model':model.state_dict(),'optimizer':optimizer.state_dict() if optimizer else None}
+
+
+def save(model,path,*,optimizer=None):
+    return _save_json(path, _model_payload(model, optimizer), label='Native')
 
 
 def load(path):
-    path=Path(path)
-    if path.is_symlink() or path.stat().st_size>16000000: raise ValueError('Invalid native artifact')
-    state=json.loads(path.read_text())
-    if state.get('format')!='nil-native-v1': raise ValueError('Unsupported native artifact')
+    return _restore_model(_load_json(path, label='native'))
+
+
+def _restore_model(state):
+    if not isinstance(state, dict) or state.get('format')!='nil-native-v1': raise ValueError('Unsupported native artifact')
     model=_from_state(state['model'])
     optimizer=None
     if state.get('optimizer') is not None:
@@ -494,7 +499,7 @@ class CausalLM(Module):
         else:
             self.register_module('output', Linear(width, vocab_size, seed=rng.getrandbits(64)))
 
-    def __call__(self, tokens, *, kernel=None):
+    def _prepare_tokens(self, tokens, *, batch_limit=None):
         if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
             raise ValueError('CausalLM expects a nonempty batch of token rows')
         batch, length = len(tokens), len(tokens[0])
@@ -502,8 +507,11 @@ class CausalLM(Module):
         if not 0 < length <= config['max_length']:
             raise ValueError('Token row length must be within the configured maximum')
         width, heads, vocab = config['width'], config['heads'], config['vocab_size']
-        if batch * length * max(vocab, width, config['hidden_width'], heads * length) > _MAX_ELEMENTS:
+        active_batch = batch if batch_limit is None else min(batch, batch_limit)
+        if active_batch * length * max(vocab, width, config['hidden_width'], heads * length) > _MAX_ELEMENTS:
             raise ValueError('Token batch exceeds the native activation budget')
+        if batch_limit is not None and batch * length > _MAX_ELEMENTS:
+            raise ValueError('Training token array exceeds the 100,000-token limit')
         flat = []
         for row in tokens:
             if not isinstance(row, (tuple, list)) or len(row) != length:
@@ -511,11 +519,15 @@ class CausalLM(Module):
             if any(type(token) is not int or not 0 <= token < vocab for token in row):
                 raise ValueError('CausalLM token IDs must be integers within vocabulary')
             flat.extend(row)
-        values = self.embedding.take(flat).reshape(batch, length, width) + self.position[:length]
+        return batch, length, flat
+
+    def __call__(self, tokens, *, kernel=None):
+        batch, length, flat = self._prepare_tokens(tokens)
+        values = self.embedding.take(flat).reshape(batch, length, self._config['width']) + self.position[:length]
         for name in self._blocks:
             values = getattr(self, name)(values, kernel=kernel)
         normalized = self.final_norm(values)
-        if config['tie_weights']:
+        if self._config['tie_weights']:
             return normalized.matmul(self.embedding.T, kernel=kernel) + self.output_bias
         return self.output(normalized, kernel=kernel)
 

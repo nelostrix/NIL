@@ -613,6 +613,21 @@ warmups and timed 12 saves to new paths in its local temporary
 directory. The results are medians of per-process medians.
 [Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-artifact-sync.json)
 
+## Native sequence trainer update latency
+
+On Apple M5, the native sequence trainer and an equivalent manual
+loop trained the same small grouped-query decoder over shuffled
+minibatches with Adam and step decay. Both used Python 3.12.16
+on macOS 27.2.1 and the native Python path. Five fresh processes
+per implementation alternated order. Each process ran 45 updates
+and discarded the first five for timing.
+
+The median of process medians was 2.485 ms with the trainer and
+2.479 ms with the manual loop. Loss traces and final serialized
+model and optimizer state digests matched exactly. These timings
+cover the update loop on this fixture.
+[Fixture, samples and source hashes](docs/benchmarks/2026-12-10-native-sequence-trainer.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

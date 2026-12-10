@@ -217,7 +217,9 @@ same batch stream, including a byte-identical fresh-process example.
 The JSON format stores model plus optimizer. Native saves stage
 and sync the file before exclusively publishing it. macOS tests
 cover competing writers, abrupt process exit and sync failures.
-Dataset cursors, scheduler state, filesystem-specific power-loss
+The in-memory native sequence trainer resumes its shuffled minibatch
+cursor and step decay with exact loss traces and checkpoint bytes.
+Streaming data cursors, further schedulers, filesystem-specific power-loss
 validation, long-context decoding caches, accelerator execution and
 held-out model quality remain open.
 [Native decoder tests](nil-sdk/tests/test_native_causal_lm.py)

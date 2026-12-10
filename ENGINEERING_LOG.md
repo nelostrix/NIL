@@ -447,3 +447,20 @@ public aliasing and dtype promotion await approval.
   the offline wheel passed 177 focused tests. The matched decoder
   save took 10.190 ms with staging and 9.867 ms before it.
   [Benchmark evidence](BENCHMARKS.md#native-checkpoint-publication-latency)
+
+## December 10, 2026 — Native minibatch and scheduler continuation
+
+- Added `nil.native.SequenceTrainer` for deterministic shuffled
+  CausalLM minibatches with Adam or SGD and step decay. Its
+  checkpoint verifies the supplied rows and explicit kernel and
+  reconstructs the next minibatch from completed updates. A failed
+  optimizer update can retry the same batch at the same rate.
+- Verified exact losses, model state and optimizer state against a
+  manual loop. A fresh-process 5+7 resume produced the exact
+  checkpoint bytes of 12 uninterrupted updates. The legacy model
+  checkpoint from `b30268f` also resumed byte for byte.
+- On Apple M5, the trainer and manual loop measured 2.485 and
+  2.479 ms per update. The full macOS suite passed 1,523 tests
+  with 53 skips. The offline wheel passed 182 focused tests
+  and reproduced isolated process restart.
+  [Benchmark evidence](BENCHMARKS.md#native-sequence-trainer-update-latency)
