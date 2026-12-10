@@ -33,6 +33,21 @@ def unpack(data, depth=0):
         return (), (float(data),)
     if not isinstance(data, (list, tuple)) or not data or depth >= MAX_RANK:
         raise ValueError('Use nonempty rectangular built-in arrays, rank <=8')
+    if type(data) in (list, tuple) and type(data[0]) in (float, int) and len(data) <= MAX_ELEMENTS:
+        # Native operations usually produce flat FP64 arrays. Validate and copy
+        # these without recursively inferring the shape of every scalar.
+        flat = []
+        for value in data:
+            kind = type(value)
+            if kind is int:
+                value = float(value)
+            elif kind is not float:
+                break
+            if not math.isfinite(value):
+                raise ValueError('Tensor values must be finite numbers')
+            flat.append(value)
+        else:
+            return (len(flat),), tuple(flat)
     shape = None
     flat = []
     for child in data:

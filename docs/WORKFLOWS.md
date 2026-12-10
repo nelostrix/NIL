@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.20; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.21; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -123,7 +123,7 @@ Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}, {"device": "c
 
 Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum, local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_nd.py](../nil-sdk/tests/test_native_nd.py), [test_native_multiclass.py](../nil-sdk/tests/test_native_multiclass.py), [test_native_numerics.py](../nil-sdk/tests/test_native_numerics.py), [test_native_loss_tails.py](../nil-sdk/tests/test_native_loss_tails.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_nd.py](../nil-sdk/tests/test_native_nd.py), [test_native_multiclass.py](../nil-sdk/tests/test_native_multiclass.py), [test_native_numerics.py](../nil-sdk/tests/test_native_numerics.py), [test_native_loss_tails.py](../nil-sdk/tests/test_native_loss_tails.py), [2026-12-10-fp64-flat-validation.json](../docs/benchmarks/2026-12-10-fp64-flat-validation.json)
 
 ## native.sparse
 

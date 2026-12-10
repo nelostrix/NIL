@@ -28,6 +28,49 @@ def test_overlapping_slice_pullbacks_accumulate_with_dense_branches():
     assert values.grad == tuple(tuple(2. * value for value in row) for row in expected)
 
 
+def test_flat_numeric_validation_preserves_copy_shape_and_exact_float_values():
+    tiny = float.fromhex('0x0.0000000000001p-1022')
+    data = [-0., tiny, 5]
+    value = n.Tensor(data)
+    assert value.shape == (1, 3)
+    data[1] = 5.
+    assert value.data == ((-0., tiny, 5.),)
+    assert math.copysign(1., value.data[0][0]) == -1.
+    detached = value.detach()
+    value.assign((1., 2, 3.))
+    assert detached.data == ((-0., tiny, 5.),)
+    assert value.data == ((1., 2., 3.),)
+
+    class FloatSubclass(float):
+        pass
+
+    for invalid in ([1., True], (1., FloatSubclass(2.)), [1., [2.]], [[1., 2.], [3.]]):
+        with pytest.raises(ValueError):
+            n.Tensor(invalid)
+    row = (1.,) * 50001
+    with pytest.raises(ValueError, match='100,000-element'):
+        n.Tensor((row, row))
+
+
+def test_nonfinite_flat_values_leave_prior_gradients_and_operation_graph_intact():
+    left = n.Tensor([1., 2.], requires_grad=True)
+    right = n.Tensor([3., 4.], requires_grad=True)
+    left.grad = ((7., 8.),)
+    right.grad = ((1e308, 2.),)
+    prior_left, prior_right = left.grad, right.grad
+    with pytest.raises(ValueError, match='finite numbers'):
+        left.assign([.5, float('nan')])
+    assert left.data == ((1., 2.),)
+    with pytest.raises(ValueError, match='finite numbers'):
+        right * 1e308
+    result = (left + right).sum()
+    with pytest.raises(ValueError, match='finite numbers'):
+        result.backward(1e308, retain_graph=False)
+    assert left.grad is prior_left and right.grad is prior_right
+    result.backward(1., retain_graph=False)
+    assert left.grad == ((8., 9.),) and right.grad == ((1e308, 3.),)
+
+
 def values(shape):
     rng=random.Random(7)
     return [rng.uniform(-.8,.8) for _ in range(math.prod(shape))]

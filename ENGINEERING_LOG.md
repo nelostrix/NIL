@@ -411,3 +411,22 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,509 tests with 53 skips.
   The clean offline wheel passed 118 focused tests, including
   local compilation and byte-exact FP64 kernel checks.
+
+## December 10, 2026 — Single-pass native flat validation
+
+- Flat built-in integer and float arrays now use one validation
+  and copy pass. Native tensor output and staged gradients benefit
+  from the same path. Invalid accumulated gradients still abort
+  before any leaf is updated.
+- Compared 2,500 seeded mixed and nested inputs against the
+  previous revision. Shapes, values and errors matched. Regression
+  tests cover signed zero, subnormals, copy isolation and successful
+  backward retry after overflow.
+- With the same Apple M5 C matmul binary, median tensor forward and
+  backward time fell 35.9%. Median CNN, GRU and causal decoder
+  step times fell 9.5%, 16.5% and 25.6%, respectively. Recorded
+  gradients, loss traces and predictions matched exactly.
+  [Benchmark evidence](BENCHMARKS.md#native-fp64-flat-numeric-validation)
+- The full macOS SDK suite passed 1,511 tests with 53 skips.
+  The offline wheel passed 156 focused tests and reproduced
+  both recurrent classifiers' held-out results.

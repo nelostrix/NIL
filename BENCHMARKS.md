@@ -569,6 +569,38 @@ python scripts/benchmark_native_matmul_tiles.py \
 
 [Raw samples, checksums and compiler metadata](docs/benchmarks/2026-12-10-fp64-matmul-tiles.json)
 
+## Native FP64 flat numeric validation
+
+Five fresh Python 3.12.16 processes per revision ran each workload
+on Apple M5 with macOS 27.2.1. Both revisions used the same explicit
+C matmul binary and the same fixtures, with alternating revision
+order. The baseline was `6d4037b`. The table reports medians of
+process medians after discarding each fixture's warmup iterations.
+
+| Fixture | Baseline, ms | Updated, ms | Median time reduction |
+|---|---:|---:|---:|
+| Tensor matmul forward and seeded backward, 96 × 64 × 48 | 2.351 | 1.507 | 35.9% |
+| Synthetic CNN training step | 4.378 | 3.964 | 9.5% |
+| Synthetic GRU training step | 12.937 | 10.797 | 16.5% |
+| Two-layer causal decoder training step | 26.912 | 20.015 | 25.6% |
+
+The explicit matmul result and both input gradients had identical
+byte digests. The model loss traces and recorded predictions
+matched exactly. These are bounded FP64 workloads on one CPU.
+
+Reproduce a single process by running the corresponding command
+with `PYTHONPATH` pointing at the SDK from either revision.
+Use the same compiled C extension for both revisions.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_matmul_tiles.py --worker --kernel /path/to/kernel.so
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_cnn.py --kernel /path/to/kernel.so
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_recurrent.py --cell gru --kernel /path/to/kernel.so
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py --kernel /path/to/kernel.so --output /tmp/nil-decoder.json
+```
+
+[Raw samples, source hashes and exact result checks](docs/benchmarks/2026-12-10-fp64-flat-validation.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

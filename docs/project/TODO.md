@@ -27,6 +27,7 @@ acceptance gates pass on the stated targets.
 
 - [x] Verify FP64 CPU shapes, broadcasting, reductions, batched matmul and sparse–dense algebra.
 - [x] Repair finite mean and loss overflow, protect device/dtype metadata and exercise gather.
+- [x] Validate and copy flat FP64 values without recursive scalar shape inference. Verify malformed inputs, copies and atomic overflow rejection.
 - [x] Measure FP64 storage and copy overhead in equivalent tuple, Python-buffer and extension-owned prototypes.
 - [ ] Approve and verify ownership, strided views and alias rules. Benchmark actual tensor creation, autograd, C dispatch and peak RSS before changing defaults.
 - [ ] Implement FP32, explicit promotion and device-storage contracts. Test FP16/BF16, integers, boolean and complex types as their backend implementations land.

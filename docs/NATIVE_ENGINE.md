@@ -129,6 +129,12 @@ indices, including when several branches select overlapping regions.
 These changes preserve the saved forward graph and public dense
 gradient shapes.
 
+Flat built-in numeric arrays are copied and validated in one
+pass, including flat results produced by native operations and
+staged leaf gradients. Nested inputs still use shape inference and
+rectangularity checks. All leaf gradients are validated before any
+are committed.
+
 ## Forward-mode differentiation
 
 `nil.native.jvp(function, primals, tangents)` runs a function of native

@@ -294,3 +294,16 @@ without depending on NumPy or a vendor library. Python graph
 overhead, typed tensor buffers and real-device acceptance on
 additional architectures remain open.
 [Native kernel tests](nil-sdk/tests/test_native_cpu.py)
+
+### Native FP64 numeric validation
+
+`unpack` in [`_native_tensor.py`](nil-sdk/nil/_native_tensor.py)
+validates and copies flat built-in integer and float arrays without
+per-scalar recursive shape inference. The shared path serves
+native operation output, user input, tensor assignment and staged
+leaf gradient validation. Nested shapes, the element budget and
+transactional gradient commit retain their existing contracts.
+Tests cover signed zero, subnormals, copy isolation, ragged inputs,
+and a late gradient overflow with a successful retry. Compact
+typed storage and strided views remain separate work.
+[Native tensor tests](nil-sdk/tests/test_native_nd.py)
