@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.7",
+  "matrix_version": "2026.12.10.8",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -655,6 +655,29 @@
         "Python reference implementation with finite, exact-shape contributions; higher-order gradients, nested backward and explicit graph release are unsupported."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_custom_vjp.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.jvp",
+      "title": "Native CPU FP64 forward-mode derivatives",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.jvp", "nil.native.custom_vjp"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Pure function of native FP64 tensors and one exact-shape direction or None per input"
+      },
+      "outputs": {
+        "description": "Owned constant Tensor output and forward directional derivative"
+      },
+      "limits": [
+        "Single Tensor output, first-order only, CPU FP64. Active custom operators require an explicit pushforward callback."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_jvp.py"],
       "help": "native"
     },
     {

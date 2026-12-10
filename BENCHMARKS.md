@@ -181,6 +181,40 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_graph.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-graph.json)
 
+## Native forward-mode directional derivatives
+
+On Apple M5, each step differentiated a 32×24 by 24×16 matrix product
+followed by tanh and a reduction to 16 outputs. Both operands had active
+tangents. Reverse-mode baselines reused one graph and ran a backward
+sweep for each output coordinate, then projected each gradient onto the
+input direction. PyTorch used eager `torch.func.jvp` on CPU.
+
+Each mode ran in five fresh processes, with three warmups and 11 timed
+steps per process. The table shows the median of process medians.
+NumPy independently checked every output and tangent component.
+
+| Execution | Median step, ms |
+|---|---:|
+| NIL Python forward mode | 2.268 |
+| NIL Python reverse sweeps | 24.551 |
+| NIL explicit C matmul, forward mode | 0.606 |
+| NIL explicit C matmul, reverse sweeps | 6.354 |
+| PyTorch eager forward mode | 0.042 |
+
+Forward-mode propagation took about one tenth of the time of NIL's
+reverse sweeps for this 16-output workload. PyTorch remained faster
+on the matched CPU case. Output size, active directions and operation
+mix affect the tradeoff.
+
+```sh
+PYTHONPATH=nil-sdk python scripts/benchmark_native_jvp.py \
+  --mode native --output /tmp/nil-jvp.json
+```
+
+Add `--kernel <binary>` to exercise the explicit C kernel. Use `--mode
+reverse` or `--mode torch` for the other comparisons.
+[Raw samples, correctness checks and source hashes](docs/benchmarks/2026-12-10-fp64-jvp.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

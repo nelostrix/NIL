@@ -75,6 +75,10 @@ Use `backward(gradient=seed)` for an explicit same-shape constant VJP seed.
 `custom_vjp(*inputs, forward=..., pullback=...)` accepts pure Python
 callbacks over immutable values and seeded first-order gradients.
 `Tensor.detach()` returns a constant copy without gradient history.
+`jvp(function, primals, tangents)` returns the value and first-order
+forward directional derivative. Supply exact-shape directions and use
+`None` for constant inputs. Custom operators accept a
+`pushforward(directions, inputs, output)` callback for forward mode.
 `einsum("...ij,...jk->...ik", left, right)` performs bounded FP64 contractions
 with first-order gradients, broadcasting, diagonal labels and ellipses.
 It accepts up to eight operands on the Python reference path.

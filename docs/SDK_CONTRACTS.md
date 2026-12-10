@@ -56,6 +56,9 @@ first-order gradient contract. Its equation and work limits are tracked in
 Experimental `nil.native.custom_vjp` callbacks receive immutable values and
 return gradients in input order. `Tensor.detach()` creates an independent
 constant copy. [Custom operator contract](NATIVE_ENGINE.md#custom-operators-and-gradient-history)
+Experimental `nil.native.jvp` returns a constant primal and tangent pair
+for a single native Tensor output. Its execution leaves existing leaf
+gradients intact. [Forward-mode contract](NATIVE_ENGINE.md#forward-mode-differentiation)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

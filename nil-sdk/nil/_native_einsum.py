@@ -130,4 +130,12 @@ def einsum(equation, *operands):
                     target[positions[index]] += _product(factors[:index] + factors[index+1:], gradient)
         return [(operands[index], values) for index, values in gradients.items()]
 
-    return Tensor._op_flat(values, output_shape, operands, backward)
+    def propagate(*directions):
+        active = [(index, tangent) for index, tangent in enumerate(directions) if tangent is not None]
+        return [math.fsum(
+            _product(factors[:index] + factors[index+1:], tangent[positions[index]])
+            for positions, factors in terms(coordinate)
+            for index, tangent in active
+        ) for coordinate in product(*output_ranges)]
+
+    return Tensor._op_flat(values, output_shape, operands, backward, jvp=propagate)

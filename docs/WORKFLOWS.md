@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.7; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.8; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -19,6 +19,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.attention | native | experimental | none |
 | native.einsum | native | experimental | none |
 | native.custom_vjp | native | experimental | none |
+| native.jvp | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -228,6 +229,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_custom_vjp.py](../nil-sdk/tests/test_native_custom_vjp.py)
+
+## native.jvp
+
+Native CPU FP64 forward-mode derivatives
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.jvp`, `nil.native.custom_vjp`
+
+Input: Pure function of native FP64 tensors and one exact-shape direction or None per input
+
+Output: Owned constant Tensor output and forward directional derivative
+
+Limits: Single Tensor output, first-order only, CPU FP64. Active custom operators require an explicit pushforward callback.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jvp.py](../nil-sdk/tests/test_native_jvp.py)
 
 ## classical.supervised
 

@@ -6,7 +6,9 @@ import random
 from sys import float_info
 
 from ._native_einsum import einsum
-from ._native_tensor import Tensor, _mean_values, _weighted_exp, custom_vjp, nest, same_shape_values, unpack
+from ._native_tensor import (
+    Tensor, _has_tangent, _mean_values, _weighted_exp, custom_vjp, jvp, nest, same_shape_values, unpack,
+)
 
 _MAX_ELEMENTS=100000
 
@@ -72,7 +74,7 @@ def binary_cross_entropy(logits, target):
         raise TypeError('BCE logits must be a native Tensor')
     if not isinstance(target, Tensor):
         target = Tensor(same_shape_values(target, logits.shape), shape=logits.shape)
-    if target.requires_grad:
+    if target.requires_grad or _has_tangent(target):
         raise ValueError('BCE targets are constant in the native reference contract')
     scores, labels = logits._flat, target._flat
     if target.shape != logits.shape or any(not 0 <= label <= 1 for label in labels):
@@ -85,8 +87,12 @@ def binary_cross_entropy(logits, target):
         return [(logits, [_binary_loss_vjp(score, label, seed[0], count)
                           for score, label in zip(scores, labels)])]
 
+    def propagate(direction):
+        return [math.fsum(_binary_loss_vjp(score, label, tangent, len(scores))
+                          for score, label, tangent in zip(scores, labels, direction))]
+
     shape = (1, 1) if logits.ndim == 2 else ()
-    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward)
+    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward, jvp=propagate)
 
 
 def cross_entropy(logits,targets):
@@ -129,7 +135,7 @@ def cross_entropy(logits,targets):
             gap = Fraction(peak) - Fraction(scores[label])
             normalizer = Fraction(normalizer)
         terms.append(gap + normalizer)
-        if logits.requires_grad:
+        if logits.requires_grad or _has_tangent(logits):
             rows.append((shifts, peak_index, tail_peak, tail_mass, 1 + tail, label))
 
     def backward(seed):
@@ -146,8 +152,25 @@ def cross_entropy(logits,targets):
             gradient.extend(partials)
         return [(logits, gradient)]
 
+    def propagate(direction):
+        def row_terms():
+            for index, (shifts, _, _, _, denominator, label) in enumerate(rows):
+                start = index * classes
+                target = direction[start + label]
+                scale = 1 / (denominator * len(rows))
+                for column, shift in enumerate(shifts):
+                    if column == label:
+                        continue
+                    tangent = direction[start + column]
+                    difference = tangent - target
+                    if math.isfinite(difference):
+                        yield _weighted_exp(difference, shift, scale)
+                    else:
+                        yield _weighted_exp(tangent, shift, scale) - _weighted_exp(target, shift, scale)
+        return [math.fsum(row_terms())]
+
     shape = (1, 1) if logits.ndim == 2 else ()
-    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward)
+    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward, jvp=propagate)
 
 
 class Linear:

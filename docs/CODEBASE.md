@@ -4,8 +4,8 @@
 ## AI framework architecture
 
 - `nil.native` is the independent bounded FP64 CPU engine. `_native_tensor.py`
-  owns storage, shape/indexing rules, eager reverse-mode and the experimental
-  custom VJP boundary. `_native_sparse.py`
+  owns storage, shape/indexing rules, eager reverse-mode, forward tangent
+  propagation and the experimental custom derivative boundary. `_native_sparse.py`
   owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython C kernel.
   [Native backend contract](NATIVE_ENGINE.md)
 - `nil.nn`, `nil.train`, optional classical estimators and model adapters

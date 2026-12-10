@@ -128,3 +128,28 @@ public aliasing and dtype promotion await approval.
   in isolated Python. All 35 custom VJP and loss-tail tests passed
   against the clean installed wheel. The full macOS SDK suite passed
   1,390 tests with 53 skips.
+
+## December 10, 2026 — Native forward differentiation
+
+- Added experimental `nil.native.jvp`. It follows the eager operation
+  path once with exact-shape tangent inputs. Existing reverse gradients
+  stay intact. Dense operators, sparse COO/CSR algebra, contractions,
+  native losses and masked attention have forward rules. The explicit
+  CPU C matmul kernel is available for both primal and tangent products.
+- Added optional custom pushforward callbacks to `custom_vjp`.
+  Unsupported rules, readout of active values, tensor mutation and
+  nested differentiation raise during the forward pass.
+- Verified forward derivatives using finite differences, reverse
+  duality, exact sparse and C examples and PyTorch forward mode.
+  The first-order API returns one output Tensor and one tangent Tensor.
+- For the scoped 16-output case, C-backed forward mode measured
+  0.606 ms against 6.354 ms for C-backed reverse sweeps and 0.042 ms
+  for PyTorch forward mode. [Benchmark evidence](BENCHMARKS.md#native-forward-mode-directional-derivatives)
+- Reproduced a residual standalone softmax precision issue in both
+  differentiation modes. Logits of [-800, 0] with a direction or seed
+  of [1e308, 0] return zero gradients where Decimal gives
+  approximately ±3.668e-40. The limit is documented and tracked.
+- An offline clean install ran both Python and explicit C directional
+  derivatives with only NIL installed. All 29 forward-mode and custom
+  derivative tests passed against the wheel. The full macOS suite
+  passed 1,401 tests with 53 skips.

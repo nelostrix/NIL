@@ -40,8 +40,10 @@ acceptance gates pass on the stated targets.
 - [x] Preserve saturated BCE and categorical cross-entropy loss tails and seeded pullbacks. Verify loss and gradient cancellation against high-precision arithmetic.
 - [x] Add experimental public custom VJPs and an independent detached tensor copy.
 - [x] Protect the gradient commit boundary against a custom pullback that mutates a saved tensor or returns undeclared, wrong-shaped or nonfinite contributions.
-- [ ] Specify forward derivative rules, reusable saved state and explicit graph release with shared-branch acceptance tests.
-- [ ] Add JVPs, higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
+- [x] Add true forward-mode JVPs for native dense and sparse primitives, losses, attention and custom pushforwards. Verify them against finite differences, reverse duality and PyTorch forward mode.
+- [ ] Preserve representable seeded softmax derivatives when the underlying probabilities underflow. Validate unmasked and masked cases against a high-precision reference.
+- [ ] Specify reusable saved state and explicit graph release with shared-branch acceptance tests.
+- [ ] Add higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
 
 ### Phase 3 — Native model engineering
 

@@ -128,3 +128,22 @@ source graph. Status is **implemented and verified for first-order FP64
 CPU callbacks on Apple Silicon**. Shared graph release, JVPs, higher-order
 derivatives and other hardware targets remain open.
 [Custom VJP tests](nil-sdk/tests/test_native_custom_vjp.py)
+
+### Forward derivatives
+
+Experimental `nil.native.jvp` propagates a tangent through the eager
+FP64 CPU path in one execution. Dense and sparse tensor operators,
+contractions, mask-aware attention and native losses propagate tangents.
+Custom operators can supply a separate forward derivative rule.
+The Apple Silicon evidence includes finite differences, PyTorch
+forward-mode comparison, reverse-mode duality and the actual optional
+C kernel. Explicit graph release, forward-over-reverse and full
+Jacobian and Hessian APIs remain open.
+[Forward-mode tests](nil-sdk/tests/test_native_jvp.py)
+
+The standalone `Tensor.softmax` derivative rounds to zero in both
+directions for logits `[-800, 0]` and input direction or output seed
+`[1e308, 0]`. Decimal gives a nonzero magnitude of about `3.668e-40`.
+Status is **broken at this FP64 underflow boundary**. Weighted exponent
+terms are needed in the shared softmax derivative. The issue can affect
+extreme seeded objectives and is independent of storage ownership.

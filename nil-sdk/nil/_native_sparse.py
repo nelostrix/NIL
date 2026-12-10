@@ -19,6 +19,13 @@ def _values(values,count):
     return Tensor(values,shape=(count,)) if count else None
 
 
+def _scatter_sum(flat, mapping, size):
+    result = [0.] * size
+    for index, value in zip(mapping, flat):
+        result[index] += value
+    return result
+
+
 class SparseCOO:
     def __init__(self,indices,values,shape):
         self._shape=_shape(shape)
@@ -41,10 +48,11 @@ class SparseCOO:
     def coalesce(self):
         if not self.nnz:return SparseCOO([],[],self.shape)
         pairs=tuple(sorted(set(self.indices)));positions={pair:i for i,pair in enumerate(pairs)}
-        mapping=[positions[pair] for pair in self.indices];values=[0.]*len(pairs)
-        for index,value in zip(mapping,self.values._flat):values[index]+=value
-        parent=self.values
-        merged=Tensor._op_flat(values,(len(pairs),),(parent,),lambda g:[(parent,[g[i] for i in mapping])])
+        mapping = [positions[pair] for pair in self.indices]
+        parent = self.values
+        merged = Tensor._op_flat(_scatter_sum(parent._flat, mapping, len(pairs)), (len(pairs),), (parent,),
+                                 lambda g: [(parent, [g[i] for i in mapping])],
+                                 jvp=lambda direction: _scatter_sum(direction, mapping, len(pairs)))
         return SparseCOO(pairs,merged,self.shape)
 
     def to_csr(self):
@@ -56,28 +64,42 @@ class SparseCOO:
 
     def to_dense(self):
         if math.prod(self.shape)>MAX_ELEMENTS:raise ValueError('Explicit densification exceeds 100,000-element limit')
-        values=[0.]*math.prod(self.shape)
-        for (row,column),value in zip(self.indices,self.values._flat if self.values else ()):
-            values[row*self.shape[1]+column]+=value
-        parents=(self.values,) if self.nnz else ()
-        parent=self.values
-        return Tensor._op_flat(values,self.shape,parents,lambda g:[(parent,[g[row*self.shape[1]+column] for row,column in self.indices])] if parent else [])
+        parent = self.values
+        if parent is None:
+            return Tensor([0.] * math.prod(self.shape), shape=self.shape)
+        mapping = [row * self.shape[1] + column for row, column in self.indices]
+        size = math.prod(self.shape)
+        return Tensor._op_flat(_scatter_sum(parent._flat, mapping, size), self.shape, (parent,),
+                               lambda g: [(parent, [g[i] for i in mapping])],
+                               jvp=lambda direction: _scatter_sum(direction, mapping, size))
 
     def matmul(self,dense):
         if not isinstance(dense,Tensor) or dense.ndim!=2 or dense.shape[0]!=self.shape[1]:raise ValueError('Sparse matmul requires a compatible rank2 dense Tensor')
         rows,columns=self.shape[0],dense.shape[1]
         if rows*columns>MAX_ELEMENTS:raise ValueError('Sparse matmul output exceeds 100,000-element limit')
-        result=[0.]*(rows*columns);a=self.values._flat if self.nnz else ();b=dense._flat
-        for (row,column),value in zip(self.indices,a):
-            for j in range(columns):result[row*columns+j]+=value*b[column*columns+j]
         parent=self.values
+        a = parent._flat if parent is not None else ()
+        b = dense._flat
+        def multiply(values, right):
+            result = [0.] * (rows * columns)
+            for (row, column), value in zip(self.indices, values):
+                for j in range(columns):
+                    result[row*columns+j] += value * right[column*columns+j]
+            return result
+        def propagate(db, da=None):
+            if db is None:
+                return multiply(da, b)
+            if da is None:
+                return multiply(a, db)
+            return [left + right for left, right in zip(multiply(da, b), multiply(a, db))]
         def backward(g):
             ga=[];gb=[0.]*dense.numel()
             for (row,column),value in zip(self.indices,a):
                 ga.append(sum(g[row*columns+j]*b[column*columns+j] for j in range(columns)))
                 for j in range(columns):gb[column*columns+j]+=g[row*columns+j]*value
             return [(dense,gb)]+([(parent,ga)] if parent else [])
-        return Tensor._op_flat(result,(rows,columns),(dense,parent) if parent else (dense,),backward)
+        parents = (dense, parent) if parent is not None else (dense,)
+        return Tensor._op_flat(multiply(a, b), (rows, columns), parents, backward, jvp=propagate)
     __matmul__=matmul
 
     def state_dict(self):

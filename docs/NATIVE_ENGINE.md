@@ -113,6 +113,45 @@ graph reuse behavior. Synchronize writes externally when sharing
 tensors across threads. Higher-order differentiation and explicit
 release of saved graphs remain open.
 
+## Forward-mode differentiation
+
+`nil.native.jvp(function, primals, tangents)` runs a function of native
+FP64 CPU tensors once and returns its output and directional derivative
+as independent constant tensors. Pass one tangent per input with exactly
+the same shape. Use `None` for an input held constant. The function
+returns one Tensor. Existing leaf gradients are preserved, including
+parameters captured by the function.
+
+```python
+from nil import native as n
+
+x = n.Tensor([1., 2.], shape=(2,))
+value, tangent = n.jvp(lambda a: (a * a).sum(), (x,), ([3., 4.],))
+assert value.item() == 5. and tangent.item() == 22.
+```
+
+Forward rules cover the bounded dense operators, COO/CSR coalescing,
+densification and sparse–dense matmul, contractions, masked attention and
+native losses. Explicit C matmul dispatch is available inside the
+differentiated function. Native models built from these primitives work
+through the same entry point.
+
+Keep the differentiated function free of tensor mutations. Use Tensor
+operations inside it. Reading active values with `data`, `item()` or
+`tolist()` raises an error. Use `detach()` explicitly to stop tracking a
+value. Nested differentiation, Jacobian materialization and higher-order
+gradients remain open.
+
+In standalone softmax, probabilities that round to zero can also lose
+a representable derivative when multiplied by a large tangent or seed.
+This numerical limit applies to both forward and reverse mode.
+
+To compose a custom operator with `jvp`, supply
+`pushforward(directions, inputs, output)` to `custom_vjp`. It receives
+immutable input tangents in input order, with `None` for inactive inputs,
+plus the saved inputs and output. It returns a finite tangent with the
+output's exact shape. An active custom operator requires that rule.
+
 ## Einstein summation
 
 `nil.native.einsum(equation, *operands)` contracts bounded FP64 CPU tensors.

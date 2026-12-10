@@ -3,10 +3,12 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 import itertools
 import math
+from weakref import WeakKeyDictionary
 
 MAX_ELEMENTS = 100000
 MAX_RANK = 8
 _custom_callback_active = ContextVar('nil_native_custom_callback', default=False)
+_forward_tangents = ContextVar('nil_native_forward_tangents', default=None)
 _assignment_marker = object()
 
 
@@ -112,6 +114,31 @@ def _divisor_vjp(gradient, numerator, denominator):
         raise ValueError('Division gradient exceeds float64 range') from error
 
 
+def _division_jvp(da, db, a, b):
+    if not db:
+        return da / b
+    if not da:
+        return _divisor_vjp(db, a, b)
+    correction = (a / b) * db
+    remainder = da - correction
+    derivative = remainder / b
+    if math.isfinite(derivative) and abs(remainder) > max(abs(da), abs(correction)) * 1e-8:
+        return derivative
+    from fractions import Fraction
+
+    da, db, a, b = map(Fraction, (da, db, a, b))
+    return float((da * b - a * db) / (b * b))
+
+
+def _multiplication_jvp(da, db, a, b):
+    derivative = da * b + a * db
+    if math.isfinite(derivative):
+        return derivative
+    from fractions import Fraction
+
+    return float(Fraction(da) * Fraction(b) + Fraction(a) * Fraction(db))
+
+
 def _weighted_exp(gradient, exponent, scale=1.):
     if not gradient:
         return gradient
@@ -145,7 +172,50 @@ def _custom_callback():
         _custom_callback_active.reset(token)
 
 
-def custom_vjp(*inputs, forward, pullback):
+def _has_tangent(tensor):
+    tangents = _forward_tangents.get()
+    return tangents is not None and tensor in tangents
+
+
+def jvp(function, primals, tangents):
+    """Evaluate a native Tensor function once and propagate a forward derivative."""
+    if _forward_tangents.get() is not None or _custom_callback_active.get():
+        raise RuntimeError('Native JVP does not support nested differentiation')
+    if not callable(function):
+        raise TypeError('JVP function must be callable')
+    if not isinstance(primals, (tuple, list)) or not primals or not all(
+            isinstance(primal, Tensor) for primal in primals):
+        raise TypeError('JVP primals must be a nonempty sequence of native tensors')
+    if not isinstance(tangents, (tuple, list)) or len(tangents) != len(primals):
+        raise ValueError('Provide one JVP tangent per primal')
+    state = WeakKeyDictionary()
+    inputs = tuple(primal.detach() for primal in primals)
+    for primal, tangent in zip(inputs, tangents):
+        if tangent is None:
+            continue
+        if isinstance(tangent, Tensor):
+            if tangent.requires_grad:
+                raise ValueError('JVP tangents must be constant')
+            shape, values = tangent.shape, tangent._flat
+        else:
+            shape, values = unpack(tangent)
+        if shape != primal.shape:
+            raise ValueError('JVP tangent shape must match its primal')
+        state[primal] = values
+
+    token = _forward_tangents.set(state)
+    try:
+        result = function(*inputs)
+        if not isinstance(result, Tensor):
+            raise TypeError('JVP function must return one native Tensor')
+        derivative = state.get(result)
+    finally:
+        _forward_tangents.reset(token)
+    values = derivative if derivative is not None else (0.,) * result.numel()
+    return result.detach(), Tensor(values, shape=result.shape)
+
+
+def custom_vjp(*inputs, forward, pullback, pushforward=None):
     """Apply a first-order operator to immutable snapshots of native tensors.
 
     forward(*values) returns a numeric scalar or rectangular array.
@@ -154,8 +224,9 @@ def custom_vjp(*inputs, forward, pullback):
     """
     if not inputs or any(not isinstance(tensor, Tensor) for tensor in inputs):
         raise TypeError('Custom VJP requires one or more native Tensor inputs')
-    if not callable(forward) or not callable(pullback):
-        raise TypeError('Custom VJP forward and pullback must be callable')
+    if not callable(forward) or not callable(pullback) or (
+            pushforward is not None and not callable(pushforward)):
+        raise TypeError('Custom operator callbacks must be callable')
     versions = tuple((tensor._version, tensor.requires_grad) for tensor in inputs)
     snapshots = tuple(tensor._data for tensor in inputs)
     with _custom_callback():
@@ -184,7 +255,18 @@ def custom_vjp(*inputs, forward, pullback):
             raise RuntimeError('A custom pullback changed an input gradient flag')
         return result
 
-    return Tensor._op_flat(flat, shape, inputs, backward)
+    def propagate(*directions):
+        if pushforward is None:
+            raise NotImplementedError('Custom operator needs a pushforward callback for JVP')
+        seeds = tuple(nest(tangent, tensor.shape) if tangent is not None else None
+                      for tensor, tangent in zip(inputs, directions))
+        with _custom_callback():
+            tangent_shape, derivative = unpack(pushforward(seeds, snapshots, output))
+        if tangent_shape != shape:
+            raise ValueError('Custom pushforward result shape must match its output')
+        return derivative
+
+    return Tensor._op_flat(flat, shape, inputs, backward, jvp=propagate)
 
 
 class Tensor:
@@ -206,7 +288,10 @@ class Tensor:
         self._parents, self._versions, self._vjp, self._version = (), (), None, 0
 
     @property
-    def data(self): return self._data
+    def data(self):
+        if _has_tangent(self):
+            raise RuntimeError('Cannot read values from an active JVP tensor. Use detach() to stop its tangent')
+        return self._data
     @property
     def dtype(self): return 'float64'
     @property
@@ -227,10 +312,14 @@ class Tensor:
     def item(self):
         if self.numel() != 1:
             raise ValueError('item requires one element')
+        if _has_tangent(self):
+            raise RuntimeError('Cannot read values from an active JVP tensor. Use detach() to stop its tangent')
         return self._flat[0]
 
     def assign(self, data):
         global _assignment_marker
+        if _forward_tangents.get() is not None:
+            raise RuntimeError('Native JVP requires a function without tensor mutations')
         if self._parents:
             raise RuntimeError('Assign requires a leaf tensor; intermediate graph values are immutable')
         flat = same_shape_values(data, self.shape)
@@ -238,14 +327,29 @@ class Tensor:
         self._version += 1
         _assignment_marker = object()
 
-    def zero_grad(self): self.grad = None
+    def zero_grad(self):
+        if _forward_tangents.get() is not None:
+            raise RuntimeError('Native JVP requires a function without tensor mutations')
+        self.grad = None
 
     def detach(self):
         """Return an independent constant copy without gradient history."""
         return Tensor(self._flat, shape=self.shape)
 
     @classmethod
-    def _op_flat(cls, values, shape, parents, vjp):
+    def _op_flat(cls, values, shape, parents, vjp, *, jvp=None):
+        state = _forward_tangents.get()
+        if state is not None:
+            result = cls(values, shape=shape)
+            directions = tuple(state.get(parent) for parent in parents)
+            if any(direction is not None for direction in directions):
+                if jvp is None:
+                    raise NotImplementedError('This native operation has no forward derivative rule')
+                _, derivative = unpack(jvp(*directions))
+                if len(derivative) != result.numel():
+                    raise ValueError('Native forward derivative changed the output element count')
+                state[result] = derivative
+            return result
         result = cls(values, shape=shape, requires_grad=any(p.requires_grad for p in parents))
         if result.requires_grad:
             result._parents = tuple(parents)
@@ -256,6 +360,10 @@ class Tensor:
     @classmethod
     def _op(cls, data, parents, vjp):
         # Compatibility for existing public native losses and extension code.
+        if _forward_tangents.get() is not None:
+            if any(_has_tangent(tensor) for tensor in parents):
+                raise NotImplementedError('This native operation has no forward derivative rule')
+            return cls(data)
         result = cls(data, requires_grad=any(p.requires_grad for p in parents))
         if result.requires_grad:
             result._parents = tuple(parents)
@@ -264,7 +372,7 @@ class Tensor:
                                            for p, g in vjp(nest(gradient, result.shape))]
         return result
 
-    def _binary(self, other, function, left_vjp, right_vjp):
+    def _binary(self, other, function, left_vjp, right_vjp, direction=None):
         if not isinstance(other, Tensor):
             shape, values = unpack(other)
             other = Tensor(values, shape=shape)
@@ -286,7 +394,17 @@ class Tensor:
             if other.requires_grad:
                 contributions.append((other, accumulate(g, right, other.numel(), right_vjp)))
             return contributions
-        return Tensor._op_flat(values, shape, (self, other), backward)
+        def propagate(da, db):
+            if da is None:
+                return [right_vjp(db[b], a_values[a], b_values[b]) for a, b in zip(left, right)]
+            if db is None:
+                return [left_vjp(da[a], a_values[a], b_values[b]) for a, b in zip(left, right)]
+            if direction is not None:
+                return [direction(da[a], db[b], a_values[a], b_values[b]) for a, b in zip(left, right)]
+            return [left_vjp(da[a], a_values[a], b_values[b]) +
+                    right_vjp(db[b], a_values[a], b_values[b]) for a, b in zip(left, right)]
+
+        return Tensor._op_flat(values, shape, (self, other), backward, jvp=propagate)
 
     def __add__(self, other):
         return self._binary(other, lambda a, b: a + b, lambda g, a, b: g, lambda g, a, b: g)
@@ -296,10 +414,12 @@ class Tensor:
         return self._binary(other, lambda a, b: a - b, lambda g, a, b: g, lambda g, a, b: -g)
     def __rsub__(self, other): return -self + other
     def __mul__(self, other):
-        return self._binary(other, lambda a, b: a * b, lambda g, a, b: g * b, lambda g, a, b: g * a)
+        return self._binary(other, lambda a, b: a * b, lambda g, a, b: g * b, lambda g, a, b: g * a,
+                            _multiplication_jvp)
     __rmul__ = __mul__
     def __truediv__(self, other):
-        return self._binary(other, lambda a, b: a / b, lambda g, a, b: g / b, _divisor_vjp)
+        return self._binary(other, lambda a, b: a / b, lambda g, a, b: g / b, _divisor_vjp,
+                            _division_jvp)
     def __rtruediv__(self, other):
         shape, values = unpack(other)
         return Tensor(values, shape=shape) / self
@@ -312,8 +432,10 @@ class Tensor:
 
     def _unary(self, function, pullback):
         data = self._flat
+        def propagate(direction):
+            return [pullback(v, x) for v, x in zip(direction, data)]
         return Tensor._op_flat([function(x) for x in data], self.shape, (self,),
-                               lambda g: [(self, [pullback(v, x) for v, x in zip(g, data)])])
+                               lambda g: [(self, propagate(g))], jvp=propagate)
 
     def relu(self): return self._unary(lambda x: max(0, x), lambda g, x: g if x > 0 else 0.)
     def tanh(self): return self._unary(math.tanh, lambda g, x: _activation_vjp(g, -2*abs(x), 4))
@@ -344,20 +466,27 @@ class Tensor:
         if type(keepdims) is not bool: raise TypeError('keepdims must be boolean')
         shape, mapping = self._reduction(self._axes(axis), keepdims)
         if axis is None and self.ndim == 2 and not keepdims: shape = (1, 1)
-        values = [0.] * math.prod(shape)
-        for index, value in zip(mapping, self._flat): values[index] += value
-        return Tensor._op_flat(values, shape, (self,), lambda g: [(self, [g[i] for i in mapping])])
+        def reduce(flat):
+            values = [0.] * math.prod(shape)
+            for index, value in zip(mapping, flat):
+                values[index] += value
+            return values
+        return Tensor._op_flat(reduce(self._flat), shape, (self,),
+                               lambda g: [(self, [g[i] for i in mapping])], jvp=reduce)
 
     def mean(self, axis=None, keepdims=False):
         if type(keepdims) is not bool: raise TypeError('keepdims must be boolean')
         axes = self._axes(axis)
         shape, mapping = self._reduction(axes, keepdims)
         if axis is None and self.ndim == 2 and not keepdims: shape = (1, 1)
-        groups = [[] for _ in range(math.prod(shape))]
-        for index, value in zip(mapping, self._flat): groups[index].append(value)
         count = math.prod(self.shape[a] for a in axes)
-        values = [_mean_values(group) for group in groups]
-        return Tensor._op_flat(values, shape, (self,), lambda g: [(self, [g[i] / count for i in mapping])])
+        def reduce(flat):
+            groups = [[] for _ in range(math.prod(shape))]
+            for index, value in zip(mapping, flat):
+                groups[index].append(value)
+            return [_mean_values(group) for group in groups]
+        return Tensor._op_flat(reduce(self._flat), shape, (self,),
+                               lambda g: [(self, [g[i] / count for i in mapping])], jvp=reduce)
 
     def _axis_groups(self, axis):
         axes = self._axes(axis)
@@ -378,7 +507,10 @@ class Tensor:
         def backward(g):
             totals = [sum(g[i] for i in group) for group in groups]
             return [(self, [value-probabilities[i]*totals[mapping[i]] for i, value in enumerate(g)])]
-        return Tensor._op_flat(values, self.shape, (self,), backward)
+        def propagate(direction):
+            means = [math.fsum(direction[i] * probabilities[i] for i in group) for group in groups]
+            return [value - means[mapping[i]] for i, value in enumerate(direction)]
+        return Tensor._op_flat(values, self.shape, (self,), backward, jvp=propagate)
 
     def softmax(self, axis=-1, *, mask=None):
         """Normalize along one axis. A flat row-major bool mask uses True to retain a value."""
@@ -398,7 +530,7 @@ class Tensor:
             for i, exp_value in zip(group, exps):
                 probabilities[i] = exp_value / total
 
-        def backward(gradient):
+        def propagate(gradient):
             means = [sum(gradient[i] * probabilities[i] for i in group) for group in groups]
             weighted = []
             for i, (probability, g) in enumerate(zip(probabilities, gradient)):
@@ -406,9 +538,10 @@ class Tensor:
                 delta = g - mean
                 weighted.append(probability * delta if math.isfinite(delta)
                                 else probability * g - probability * mean)
-            return [(self, weighted)]
+            return weighted
 
-        return Tensor._op_flat(probabilities, self.shape, (self,), backward)
+        return Tensor._op_flat(probabilities, self.shape, (self,),
+                               lambda g: [(self, propagate(g))], jvp=propagate)
 
     def take(self, indices, axis=0):
         """Gather a nonempty list of integer indices along an axis. Duplicate gradients sum."""
@@ -433,7 +566,8 @@ class Tensor:
                 values[index] += value
             return [(self, values)]
 
-        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward)
+        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward,
+                               jvp=lambda direction: [direction[i] for i in mapping])
 
     def reshape(self, *shape):
         if len(shape) == 1 and isinstance(shape[0], (tuple, list)): shape = tuple(shape[0])
@@ -445,7 +579,8 @@ class Tensor:
             shape = tuple(self.numel()//known if size == -1 else size for size in shape)
         shape = checked_shape(shape)
         if math.prod(shape) != self.numel(): raise ValueError('Reshape element count differs')
-        return Tensor._op_flat(self._flat, shape, (self,), lambda g: [(self, g)])
+        return Tensor._op_flat(self._flat, shape, (self,), lambda g: [(self, g)],
+                               jvp=lambda direction: direction)
 
     def permute(self, *axes):
         if len(axes) == 1 and isinstance(axes[0], (tuple, list)): axes = tuple(axes[0])
@@ -460,7 +595,8 @@ class Tensor:
             values = [0.] * self.numel()
             for index, value in zip(mapping, g): values[index] += value
             return [(self, values)]
-        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward)
+        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward,
+                               jvp=lambda direction: [direction[i] for i in mapping])
 
     def transpose(self, first, second):
         if any(type(a) is not int or not -self.ndim <= a < self.ndim for a in (first, second)):
@@ -496,7 +632,8 @@ class Tensor:
             values = [0.] * self.numel()
             for index, value in zip(mapping, g): values[index] += value
             return [(self, values)]
-        return Tensor._op_flat([self._flat[i] for i in mapping], tuple(shape), (self,), backward)
+        return Tensor._op_flat([self._flat[i] for i in mapping], tuple(shape), (self,), backward,
+                               jvp=lambda direction: [direction[i] for i in mapping])
 
     def matmul(self, other, *, kernel=None):
         if not isinstance(other, Tensor) or not self.ndim or not other.ndim:
@@ -511,13 +648,22 @@ class Tensor:
         shape = batch + (() if self.ndim == 1 else (m,)) + (() if other.ndim == 1 else (n,))
         a_batches, b_batches = broadcast_map(a_shape[:-2], batch), broadcast_map(b_shape[:-2], batch)
         a, b = self._flat, other._flat
-        values = []
         def multiply(left, right, rows, inner, columns):
             if kernel is not None: return kernel.matmul(left, right, rows, inner, columns)
             return [sum(left[i*inner+p]*right[p*columns+j] for p in range(inner))
                     for i in range(rows) for j in range(columns)]
-        for ai, bi in zip(a_batches, b_batches):
-            values.extend(multiply(a[ai*m*k:(ai+1)*m*k], b[bi*k*n:(bi+1)*k*n], m, k, n))
+        def batched_product(left, right):
+            values = []
+            for ai, bi in zip(a_batches, b_batches):
+                values.extend(multiply(left[ai*m*k:(ai+1)*m*k], right[bi*k*n:(bi+1)*k*n], m, k, n))
+            return values
+
+        def propagate(da, db):
+            if da is None:
+                return batched_product(a, db)
+            if db is None:
+                return batched_product(da, b)
+            return [left + right for left, right in zip(batched_product(da, b), batched_product(a, db))]
         def backward(g):
             ga = [0.] * self.numel() if self.requires_grad else None
             gb = [0.] * other.numel() if other.requires_grad else None
@@ -535,7 +681,7 @@ class Tensor:
                         gb[bi*k*n+index] += value
             return [(parent, result) for parent, result in ((self, ga), (other, gb))
                     if result is not None]
-        return Tensor._op_flat(values, shape, (self, other), backward)
+        return Tensor._op_flat(batched_product(a, b), shape, (self, other), backward, jvp=propagate)
 
     __matmul__ = matmul
 
@@ -543,6 +689,8 @@ class Tensor:
         """Accumulate a first-order VJP in leaves, with an optional output seed."""
         if _custom_callback_active.get():
             raise RuntimeError('Custom operator callbacks cannot run backward')
+        if _forward_tangents.get() is not None:
+            raise RuntimeError('Native JVP does not support nested differentiation')
         if not self.requires_grad:
             raise ValueError('backward requires a differentiable tensor')
         if gradient is None:
