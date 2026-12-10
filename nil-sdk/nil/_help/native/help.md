@@ -25,6 +25,8 @@ For multiclass learning, `Tensor.softmax()` and `Tensor.log_softmax()` operate
 across each row. `cross_entropy(logits, [class_index, ...])` computes mean loss
 from integer class labels, with stable log-sum-exp for extreme logits. Labels
 are constant; weights, ignored labels and label smoothing are not supported.
+The native binary and categorical logit losses preserve representable
+correct-class tails in both the loss and the first-order pullback.
 
 ```python
 model = nil.native.Linear(2, 3, seed=7)

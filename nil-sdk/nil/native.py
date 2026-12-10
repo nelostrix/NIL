@@ -3,6 +3,10 @@ import json
 import math
 from pathlib import Path
 import random
+from sys import float_info
+
+from ._native_einsum import einsum
+from ._native_tensor import Tensor, _mean_values, _weighted_exp, nest, same_shape_values, unpack
 
 _MAX_ELEMENTS=100000
 
@@ -20,13 +24,6 @@ def _matrix(data):
 
 def _lists(value): return [_lists(child) for child in value] if isinstance(value,(tuple,list)) else value
 def _zeros(shape): return _lists(nest([0.]*math.prod(shape),shape))
-def _sigmoid(value): return 1/(1+math.exp(-value)) if value>=0 else math.exp(value)/(1+math.exp(value))
-
-
-from ._native_tensor import Tensor, _mean_values, nest, same_shape_values, unpack
-from ._native_einsum import einsum
-
-
 def tensor(data,**options): return Tensor(data,**options)
 def mse(prediction,target): return ((prediction-target)**2).mean()
 
@@ -50,34 +47,107 @@ def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None
     return scores.softmax(mask=mask).matmul(value, kernel=kernel)
 
 
-def binary_cross_entropy(logits,target):
-    target=target if isinstance(target,Tensor) else Tensor(same_shape_values(target,logits.shape),shape=logits.shape)
-    if target.requires_grad:raise ValueError('BCE targets are constant in the native reference contract')
-    if target.shape!=logits.shape or any(not 0<=value<=1 for value in target._flat):raise ValueError('BCE targets must match logits and lie in [0,1]')
-    count=logits.numel();z,y=logits._flat,target._flat
-    value=_mean_values([max(v,0)+math.log1p(math.exp(-abs(v)))-label*v for v,label in zip(z,y)])
-    shape=(1,1) if logits.ndim==2 else ()
-    return Tensor._op_flat([value],shape,(logits,),lambda g:[(logits,[(_sigmoid(v)-label)*g[0]/count for v,label in zip(z,y)])])
+def _binary_loss_vjp(logit, label, seed, count):
+    magnitude = abs(logit)
+    if magnitude <= 1.:
+        # Center at 1/2 so nearby soft targets retain the small residual.
+        offset = -math.expm1(-magnitude)
+        denominator = 4 - 2 * offset
+        if label == .5 and offset < float_info.min * denominator * count:
+            return (seed / (denominator * count)) * math.copysign(offset, logit)
+        slope = (.5 - label) + math.copysign(offset / denominator, logit)
+        return seed * (slope / count)
+    base = 1 - label if logit > 0 else -label
+    if magnitude > 700.:
+        # Here the logistic denominator rounds to one.
+        correction = _weighted_exp(seed, -magnitude, 1 / count)
+        return (seed / count) * base - math.copysign(1., logit) * correction
+    tail = math.exp(-magnitude)
+    return seed * ((base - math.copysign(tail / (1 + tail), logit)) / count)
+
+
+def binary_cross_entropy(logits, target):
+    """Mean binary cross-entropy with logits and constant labels in [0, 1]."""
+    if not isinstance(logits, Tensor):
+        raise TypeError('BCE logits must be a native Tensor')
+    if not isinstance(target, Tensor):
+        target = Tensor(same_shape_values(target, logits.shape), shape=logits.shape)
+    if target.requires_grad:
+        raise ValueError('BCE targets are constant in the native reference contract')
+    scores, labels = logits._flat, target._flat
+    if target.shape != logits.shape or any(not 0 <= label <= 1 for label in labels):
+        raise ValueError('BCE targets must match logits and lie in [0,1]')
+    terms = [((1 - label) * score if score >= 0 else -label * score)
+             + math.log1p(math.exp(-abs(score))) for score, label in zip(scores, labels)]
+
+    def backward(seed):
+        count = len(scores)
+        return [(logits, [_binary_loss_vjp(score, label, seed[0], count)
+                          for score, label in zip(scores, labels)])]
+
+    shape = (1, 1) if logits.ndim == 2 else ()
+    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward)
 
 
 def cross_entropy(logits,targets):
     """Mean categorical loss over the last axis, with shape-matched integer labels."""
     if not isinstance(logits,Tensor) or not logits.ndim:raise ValueError('Logits require a class dimension')
-    classes=logits.shape[-1];labels=[]
-    def collect(value,shape):
+    classes = logits.shape[-1]
+    labels = []
+
+    def collect(value, shape):
         if not shape:
-            if type(value) is not int or not 0<=value<classes:raise ValueError('Provide integer class indices within bounds')
-            labels.append(value);return
-        if not isinstance(value,(list,tuple)) or len(value)!=shape[0]:raise ValueError('Provide one integer class index per logit row')
-        for child in value:collect(child,shape[1:])
-    collect(targets,logits.shape[:-1]);labels=tuple(labels);rows=len(labels)
-    probabilities=logits.log_softmax()
-    value=-_mean_values([probabilities._flat[i*classes+label] for i,label in enumerate(labels)])
-    def backward(g):
-        gradient=[0.]*logits.numel()
-        for i,label in enumerate(labels):gradient[i*classes+label]=-g[0]/rows
-        return [(probabilities,gradient)]
-    return Tensor._op_flat([value],(1,1) if logits.ndim==2 else (), (probabilities,),backward)
+            if type(value) is not int or not 0 <= value < classes:
+                raise ValueError('Provide integer class indices within bounds')
+            labels.append(value)
+            return
+        if not isinstance(value, (list, tuple)) or len(value) != shape[0]:
+            raise ValueError('Provide one integer class index per logit row')
+        for child in value:
+            collect(child, shape[1:])
+
+    collect(targets, logits.shape[:-1])
+    terms = []
+    rows = []
+    for start, label in zip(range(0, logits.numel(), classes), labels):
+        scores = logits._flat[start:start + classes]
+        peak_index = max(range(classes), key=scores.__getitem__)
+        peak = scores[peak_index]
+        shifts = [score - peak for score in scores]
+        competitors = shifts[:peak_index] + shifts[peak_index + 1:]
+        tail_peak = max(competitors, default=-math.inf)
+        # Keep the tail scaled until its contribution to the loss or VJP is needed.
+        tail_mass = (math.fsum(math.exp(shift - tail_peak) for shift in competitors)
+                     if tail_peak != -math.inf else 1.)
+        tail = _weighted_exp(1., tail_peak, tail_mass)
+        normalizer = math.log1p(tail)
+        gap = -shifts[label]
+        if math.isinf(gap):
+            # An oversized row can still have a representable batch mean.
+            from fractions import Fraction
+
+            gap = Fraction(peak) - Fraction(scores[label])
+            normalizer = Fraction(normalizer)
+        terms.append(gap + normalizer)
+        if logits.requires_grad:
+            rows.append((shifts, peak_index, tail_peak, tail_mass, 1 + tail, label))
+
+    def backward(seed):
+        weight = seed[0]
+        count = len(rows)
+        gradient = []
+        for shifts, peak_index, tail_peak, tail_mass, denominator, label in rows:
+            scale = 1 / (denominator * count)
+            partials = [_weighted_exp(weight, shift, scale) for shift in shifts]
+            if label == peak_index:
+                partials[label] = -_weighted_exp(weight, tail_peak, tail_mass * scale)
+            else:
+                partials[label] = -weight * ((1 - math.exp(shifts[label]) / denominator) / count)
+            gradient.extend(partials)
+        return [(logits, gradient)]
+
+    shape = (1, 1) if logits.ndim == 2 else ()
+    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward)
 
 
 class Linear:

@@ -127,6 +127,32 @@ Run `--mode python` for Python matmul and `--mode c --kernel <binary>` for
 compiled matmul. Set `PYTHONPATH` to an exported `434074b` source tree for
 the baseline. [Raw samples, host details and source hashes](docs/benchmarks/2026-12-10-fp64-pullbacks.json)
 
+## Native logit losses
+
+On Apple M5, each timed step evaluated a mean loss on a 128×128 FP64
+logit tensor and backpropagated a seed of 2. Inputs used seed 2026 and
+logits in [-8, 8]. Each mode ran in five fresh `python -S` processes,
+with three warmups and 11 timed steps each. The table uses the median
+of the process medians. The baseline was commit `f083465`. Each process
+verified the loss and every gradient against an independent scalar
+calculation after timing.
+
+| Loss | Before, ms | After, ms |
+|---|---:|---:|
+| Binary cross-entropy | 5.918 | 5.864 |
+| Categorical cross-entropy | 12.074 | 4.376 |
+
+The direct categorical pullback was **2.76× faster** on this workload.
+Binary timings were effectively unchanged. The Decimal saturation tests
+exercise margins and seed magnitudes outside the timing workload.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_losses.py \
+  --loss categorical --output /tmp/nil-categorical.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-losses.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

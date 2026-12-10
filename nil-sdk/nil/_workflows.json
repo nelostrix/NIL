@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.5",
+  "matrix_version": "2026.12.10.6",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -406,7 +406,9 @@
         "nil.native.save_tensor",
         "nil.native.load_tensor",
         "nil.native.Tensor.backward",
-        "nil.native.Tensor.take"
+        "nil.native.Tensor.take",
+        "nil.native.binary_cross_entropy",
+        "nil.native.cross_entropy"
       ],
       "implementation": "native",
       "validation": "validated",
@@ -450,7 +452,8 @@
         "docs/NATIVE_ENGINE.md",
         "nil-sdk/tests/test_native_nd.py",
         "nil-sdk/tests/test_native_multiclass.py",
-        "nil-sdk/tests/test_native_numerics.py"
+        "nil-sdk/tests/test_native_numerics.py",
+        "nil-sdk/tests/test_native_loss_tails.py"
       ],
       "help": "native"
     },

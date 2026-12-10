@@ -111,6 +111,8 @@ def _divisor_vjp(gradient, numerator, denominator):
 def _weighted_exp(gradient, exponent, scale=1.):
     if not gradient:
         return gradient
+    if exponent == -math.inf:
+        return math.copysign(0., gradient)
     if exponent >= -700:
         return gradient * (math.exp(exponent) * scale)
     # Apply the seed before narrowing a tiny derivative to FP64.

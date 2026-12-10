@@ -54,6 +54,13 @@ the denominator at its original magnitude. The log, exp, tanh and sigmoid
 pullbacks preserve representable derivatives with subnormal inputs or scaled
 upstream seeds even when the forward result saturates.
 
+Binary cross-entropy accepts constant targets in [0, 1] with the same shape
+as the logits. Categorical cross-entropy accepts integer class indices with
+the shape of the logits' leading axes and averages over rows. Both take logits
+directly. The loss and seeded pullback preserve small correct-class tails
+without first rounding a class probability to one. Categorical loss also
+preserves a finite batch mean when a single row's logit gap exceeds FP64.
+
 Matmul implements vector dot, matrix-vector/vector-matrix and broadcast matrix
 batches. Linear supports arbitrary leading batch axes. Tensor gradients preserve
 the original shape. Stale leaf mutation is rejected before backward changes any

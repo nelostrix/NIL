@@ -105,3 +105,14 @@ gradient at a correct-class margin of 40. Status is **broken for the
 saturated case**. High impact for heavily weighted objectives. Use a
 stable tail formulation and seeded high-precision tests in the existing
 FP64 loss implementation. No storage changes are required. Medium complexity.
+
+### Follow-up resolution
+
+The cancellation defect in the two mean losses is fixed and verified.
+The binary loss adds the small positive correction after computing the
+target-dependent margin. Categorical cross-entropy computes a shifted
+normalizer and its direct pullback, including a finite mean across rows
+with an individually oversized logit gap. The Decimal regressions
+exercise soft labels, subnormal seeded gradients, tied peaks and
+multiple losing classes whose combined contribution is representable.
+[Loss regressions](nil-sdk/tests/test_native_loss_tails.py)

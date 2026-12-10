@@ -37,8 +37,9 @@ acceptance gates pass on the stated targets.
 
 - [x] Repair extreme-value division VJPs and add public output seeds to first-order backward.
 - [x] Repair extreme-value activation pullbacks and skip unnecessary compiled matmul pullbacks.
-- [ ] Preserve saturated BCE and categorical cross-entropy loss tails and seeded pullbacks. Verify loss and gradient cancellation against high-precision arithmetic.
+- [x] Preserve saturated BCE and categorical cross-entropy loss tails and seeded pullbacks. Verify loss and gradient cancellation against high-precision arithmetic.
 - [ ] Design public custom operators, derivative registration and graph lifetime controls.
+- [ ] Protect the gradient commit boundary against a custom pullback that mutates a saved tensor or returns undeclared, wrong-shaped or nonfinite contributions.
 - [ ] Add JVPs, higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
 
 ### Phase 3 — Native model engineering

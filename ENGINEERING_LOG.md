@@ -78,3 +78,27 @@ public aliasing and dtype promotion await approval.
   rounds its loss and correct-class gradient to zero while retaining the
   wrong-class gradient. Preserve the tail of the loss and its seeded VJP in
   the next numerical cycle.
+
+## December 10, 2026 — Stable logit losses
+
+- Repaired binary and categorical loss cancellation without changing the
+  reduction shape, constant-target contracts or dependencies. At a margin
+  of 40, the corrected-class loss and gradient magnitude are about 4.25e-18.
+- Fused the categorical loss and backward pass into a single graph node.
+  The scoped native benchmark measured 4.376 ms versus 12.074 ms at
+  `f083465`. Binary cross-entropy measured 5.864 ms versus 5.918 ms.
+  [Benchmark evidence](BENCHMARKS.md#native-logit-losses)
+- Decimal references verify 17 cases covering saturated logits, soft
+  targets, rank-three batches, scalar and subnormal seeds, and stale
+  parent mutation. A batch with one oversized logit gap now succeeds
+  when its mean is finite.
+- The macOS SDK suite passed 1,372 tests with 53 skips. A clean offline
+  install verified the extreme losses and the causal attention example
+  with no external numerical packages. Another 87 focused tests passed
+  against the installed wheel using the comparison tools in the test
+  environment.
+- Evaluated the existing private VJP hook before exposing a custom-op
+  API. A callback can mutate a saved leaf after the version preflight
+  and still commit stale gradients. The public design needs immutable
+  saved values, declared parents and a final version check after
+  user callbacks.
