@@ -153,3 +153,29 @@ public aliasing and dtype promotion await approval.
   derivatives with only NIL installed. All 29 forward-mode and custom
   derivative tests passed against the wheel. The full macOS suite
   passed 1,401 tests with 53 skips.
+
+## December 10, 2026 — Stable softmax derivatives
+
+- Fixed the softmax underflow reproduction in forward and reverse mode.
+  A zero stored probability now contributes a representable derivative
+  when weighted by a large direction. Masked elements contribute
+  exactly zero throughout both derivative calculations.
+- Validated the shared derivative with Decimal for opposing large
+  directions, cancellation across tied logits, aggregated subnormals
+  and masked non-last axes. A local high-precision calculation handles
+  severe cancellation or a mixture of nearly maximal and subnormal
+  directions. It runs with isolated rounding and trap settings.
+- Reused contiguous ranges for last-axis softmax groups. On the
+  normal-range 64×128 CPU case, masked VJP fell from 5.938 ms to
+  3.126 ms and masked JVP from 7.693 ms to 4.950 ms.
+  [Benchmark evidence](BENCHMARKS.md#softmax-derivative-stability-and-last-axis-execution)
+- The related extreme log-softmax tail was independently reproduced.
+  A dominant log probability rounds to zero at a margin of 40, and
+  equal logits reject a representable zero VJP when both seed entries
+  are 1.7e308. Shared log normalization and a scaled complementary
+  VJP reproduced the expected values in a standalone probe. Integration
+  and forward-mode verification remain open.
+- The clean wheel preserved the original finite derivative in isolated
+  Python. All 32 softmax, attention and forward-mode tests passed
+  against that installed wheel. The full macOS SDK suite passed
+  1,417 tests with 53 skips.

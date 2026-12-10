@@ -41,7 +41,8 @@ acceptance gates pass on the stated targets.
 - [x] Add experimental public custom VJPs and an independent detached tensor copy.
 - [x] Protect the gradient commit boundary against a custom pullback that mutates a saved tensor or returns undeclared, wrong-shaped or nonfinite contributions.
 - [x] Add true forward-mode JVPs for native dense and sparse primitives, losses, attention and custom pushforwards. Verify them against finite differences, reverse duality and PyTorch forward mode.
-- [ ] Preserve representable seeded softmax derivatives when the underlying probabilities underflow. Validate unmasked and masked cases against a high-precision reference.
+- [x] Preserve representable seeded softmax derivatives when the underlying probabilities underflow. Verify unmasked and masked cases against a high-precision reference.
+- [ ] Preserve the related extreme-margin terms in log-softmax forward and reverse derivatives.
 - [ ] Specify reusable saved state and explicit graph release with shared-branch acceptance tests.
 - [ ] Add higher-order derivatives, Jacobians and Hessians. Test accumulation, mutation and graph release against references.
 

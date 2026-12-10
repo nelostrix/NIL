@@ -215,6 +215,34 @@ Add `--kernel <binary>` to exercise the explicit C kernel. Use `--mode
 reverse` or `--mode torch` for the other comparisons.
 [Raw samples, correctness checks and source hashes](docs/benchmarks/2026-12-10-fp64-jvp.json)
 
+## Softmax derivative stability and last-axis execution
+
+The CPU benchmark used 64×128 FP64 logits in [-4, 4] and directions in
+[-1, 1]. The masked case excludes every fifth element. A timed step
+includes softmax and either its seeded backward pass or the complete
+native JVP. Each mode ran in five fresh `python -S` processes. Results
+are median process medians after three warmups and 11 steps per
+process. The baseline was commit `a8d96a9`. Each run verified outputs
+and derivatives against an independent scalar calculation.
+
+| Workload | Before, ms | After, ms |
+|---|---:|---:|
+| Softmax VJP | 5.946 | 3.364 |
+| Masked softmax VJP | 5.938 | 3.126 |
+| Softmax JVP | 7.499 | 5.105 |
+| Masked softmax JVP | 7.693 | 4.950 |
+
+Representing last-axis groups as contiguous ranges removed general
+index mapping work from this workload. The separate Decimal tests
+verify extreme directions outside the timing distribution.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_softmax.py \
+  --mode jvp --masked --output /tmp/nil-softmax.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-softmax.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

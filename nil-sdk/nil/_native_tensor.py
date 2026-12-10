@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 import itertools
 import math
+from sys import float_info
 from weakref import WeakKeyDictionary
 
 MAX_ELEMENTS = 100000
@@ -155,6 +156,91 @@ def _activation_vjp(gradient, exponent, scale):
         return _weighted_exp(gradient, exponent, scale)
     tail = math.exp(exponent)
     return gradient * (scale * tail / (1 + tail) ** 2)
+
+
+def _softmax_decimal_derivative(seeds, indexes, pivot, logits, output):
+    # The full FP64 range spans 632 decimal digits. Keep both ends when
+    # restoring a shared scale would discard the smallest directions.
+    from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
+
+    with localcontext(Context(prec=800, rounding=ROUND_HALF_EVEN, Emin=-999999,
+                              Emax=999999, traps=[])):
+        peak = Decimal.from_float(logits[pivot])
+        weights = [(Decimal.from_float(logits[i]) - peak).exp() for i in indexes]
+        total = sum(weights)
+        directions = list(map(Decimal.from_float, seeds))
+        mean = sum(value * weight for value, weight in zip(directions, weights)) / total
+        for i, direction, weight in zip(indexes, directions, weights):
+            output[i] = float((direction - mean) * (weight / total))
+
+
+def _softmax_row_derivative(gradient, indexes, pivot, logits, probabilities, inverse, normal, output):
+    if len(indexes) == 1:
+        return
+    seeds = [gradient[i] for i in indexes]
+    low, high = min(seeds), max(seeds)
+    magnitude = max(abs(low), abs(high))
+    if not math.isfinite(magnitude):
+        raise ValueError('Softmax derivative requires a finite direction')
+    if low == high:
+        return
+    # Reserve headroom for subtracting opposite-sign directions. Lift a
+    # uniformly tiny direction before products narrow it to subnormal FP64.
+    exponent = -2 if magnitude > float_info.max / 4 else 64 if magnitude < 2**-958 else 0
+    if exponent < 0 and any(0 < abs(seed) <= 4 * float_info.min for seed in seeds):
+        _softmax_decimal_derivative(seeds, indexes, pivot, logits, output)
+        return
+    scaled = [math.ldexp(seed, exponent) for seed in seeds] if exponent else seeds
+    pivot_seed = math.ldexp(gradient[pivot], exponent)
+    # If the directions are close, centering removes a common offset
+    # without losing low bits in the subtraction.
+    anchor = pivot_seed if low >= high * .5 or high <= low * .5 else 0.
+    centered = [value - anchor for value in scaled] if anchor else scaled
+    if normal and inverse < .5 and not exponent:
+        mean = math.fsum(value * probabilities[i] for i, value in zip(indexes, centered))
+        threshold = abs(mean) * 2.**-40
+        for i, value in zip(indexes, centered):
+            delta = value - mean
+            if threshold and abs(delta) <= threshold:
+                _softmax_decimal_derivative(seeds, indexes, pivot, logits, output)
+                return
+            output[i] = probabilities[i] * delta
+        return
+    peak = logits[pivot]
+
+    def weighted(index, value, scale=1.):
+        probability = probabilities[index]
+        if probability >= float_info.min:
+            return value * (probability * scale)
+        return _weighted_exp(value, logits[index] - peak, inverse * scale)
+
+    restore = math.ldexp(1., -exponent)
+    if len(indexes) == 2:
+        other = 1 if indexes[0] == pivot else 0
+        derivative = weighted(indexes[other], scaled[other] - pivot_seed, inverse * restore)
+        output[indexes[other]], output[pivot] = derivative, -derivative
+        return
+
+    mean = math.fsum(weighted(i, value) for i, value in zip(indexes, centered))
+    threshold = abs(mean) * 2.**-40
+    for i, value in zip(indexes, centered):
+        delta = value - mean
+        if threshold and abs(delta) <= threshold:
+            _softmax_decimal_derivative(seeds, indexes, pivot, logits, output)
+            return
+        output[i] = weighted(i, delta, restore)
+    if inverse >= .5:
+        # Compute the peak's complementary mass term directly so a
+        # rounded-to-one probability cannot erase its derivative.
+        differences = [value - pivot_seed for value in scaled]
+        terms = [weighted(i, value) for i, value in zip(indexes, differences)]
+        if all(abs(term) < float_info.min for term in terms):
+            # Tiny terms can round away individually but still sum to a
+            # representable pivot derivative. Lift them before summation.
+            lifted = math.fsum(weighted(i, value, 2.**64) for i, value in zip(indexes, differences))
+            output[pivot] = math.ldexp(-lifted * inverse, -64 - exponent)
+        else:
+            output[pivot] = weighted(pivot, -math.fsum(terms), restore)
 
 
 def _check_saved_versions(nodes):
@@ -488,13 +574,18 @@ class Tensor:
         return Tensor._op_flat(reduce(self._flat), shape, (self,),
                                lambda g: [(self, [g[i] / count for i in mapping])], jvp=reduce)
 
-    def _axis_groups(self, axis):
+    def _axis_groups(self, axis, *, include_mapping=True):
         axes = self._axes(axis)
         if len(axes) != 1: raise ValueError('Softmax requires one axis')
+        if axes[0] == self.ndim - 1:
+            width = self.shape[-1]
+            groups = [range(start, start + width) for start in range(0, self.numel(), width)]
+            mapping = [i // width for i in range(self.numel())] if include_mapping else None
+            return groups, mapping
         shape, mapping = self._reduction(axes, False)
         groups = [[] for _ in range(math.prod(shape))]
         for i, group in enumerate(mapping): groups[group].append(i)
-        return groups, mapping
+        return groups, mapping if include_mapping else None
 
     def log_softmax(self, axis=-1):
         groups, mapping = self._axis_groups(axis)
@@ -514,31 +605,31 @@ class Tensor:
 
     def softmax(self, axis=-1, *, mask=None):
         """Normalize along one axis. A flat row-major bool mask uses True to retain a value."""
-        groups, mapping = self._axis_groups(axis)
+        groups, _ = self._axis_groups(axis, include_mapping=False)
         if mask is not None:
             if (not isinstance(mask, (list, tuple)) or len(mask) != self.numel()
                     or any(type(active) is not bool for active in mask)):
                 raise ValueError('Softmax mask must contain one boolean per element')
             groups = [[i for i in group if mask[i]] for group in groups]
+        logits = self._flat
         probabilities = [0.] * self.numel()
+        normalizers = []
         for group in groups:
             if not group:
                 raise ValueError('Every softmax group must retain at least one element')
-            peak = max(self._flat[i] for i in group)
-            exps = [math.exp(self._flat[i] - peak) for i in group]
-            total = sum(exps)
+            pivot = max(group, key=logits.__getitem__)
+            peak = logits[pivot]
+            exps = [math.exp(logits[i] - peak) for i in group]
+            total = math.fsum(exps)
+            normalizers.append((pivot, 1. / total, min(exps) >= float_info.min * total))
             for i, exp_value in zip(group, exps):
                 probabilities[i] = exp_value / total
 
         def propagate(gradient):
-            means = [sum(gradient[i] * probabilities[i] for i in group) for group in groups]
-            weighted = []
-            for i, (probability, g) in enumerate(zip(probabilities, gradient)):
-                mean = means[mapping[i]]
-                delta = g - mean
-                weighted.append(probability * delta if math.isfinite(delta)
-                                else probability * g - probability * mean)
-            return weighted
+            output = [0.] * len(probabilities)
+            for group, (pivot, inverse, normal) in zip(groups, normalizers):
+                _softmax_row_derivative(gradient, group, pivot, logits, probabilities, inverse, normal, output)
+            return output
 
         return Tensor._op_flat(probabilities, self.shape, (self,),
                                lambda g: [(self, propagate(g))], jvp=propagate)

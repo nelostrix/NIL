@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.8",
+  "matrix_version": "2026.12.10.9",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -677,7 +677,11 @@
       "limits": [
         "Single Tensor output, first-order only, CPU FP64. Active custom operators require an explicit pushforward callback."
       ],
-      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_jvp.py"],
+      "evidence": [
+        "docs/NATIVE_ENGINE.md",
+        "nil-sdk/tests/test_native_jvp.py",
+        "nil-sdk/tests/test_native_softmax_tails.py"
+      ],
       "help": "native"
     },
     {

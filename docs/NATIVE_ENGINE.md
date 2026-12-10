@@ -8,7 +8,7 @@ No optional package, compiler invocation or native library load occurs on import
 | Stage | Implemented contract | Validation |
 | --- | --- | --- |
 | Dense CPU | Rank0–8, explicit shapes, C-order strides, slicing, owned reshape/permute/transpose, trailing broadcasting, axis reductions, batched/vector matmul | Finite differences, Torch float64 forward/backward, old API compatibility |
-| Losses/optimizers | Stable last-axis softmax/log-softmax/cross entropy, shape-matched BCE/MSE, SGD/Adam over scalar/vector/ND leaves | Real learning, transactional updates, exact same-config optimizer continuation |
+| Losses/optimizers | Last-axis softmax/log-softmax/cross entropy, shape-matched BCE/MSE, SGD/Adam over scalar/vector/ND leaves | Real learning, transactional updates, exact same-config optimizer continuation |
 | Sparse CPU | Explicit rank2 COO/CSR, duplicates/coalescing, sparse×dense, values/dense gradients, bounded JSON persistence | Dense/Torch parity, finite differences, empty matrices, bounds and huge logical shapes without allocation |
 | Native attention primitives | Integer gather, masked softmax and scaled dot-product attention with leading-dimension broadcasting | Repeated-index gradient accumulation, causal and unmasked Torch FP64 parity, and a dependency-free learning example |
 | Compiled CPU | Explicit local Linux/macOS C kernel for matmul and its VJP, including broadcast batches | Actual compilation on Apple Silicon, concurrent calls, float64 parity, dimensions/nonfinite/overflow guards and prior Linux evidence |
@@ -142,9 +142,10 @@ operations inside it. Reading active values with `data`, `item()` or
 value. Nested differentiation, Jacobian materialization and higher-order
 gradients remain open.
 
-In standalone softmax, probabilities that round to zero can also lose
-a representable derivative when multiplied by a large tangent or seed.
-This numerical limit applies to both forward and reverse mode.
+The standalone softmax JVP and VJP preserve representable derivatives
+when a probability rounds to zero, including masked softmax. The
+log-softmax tangent and pullback still have this underflow limit at
+extreme margins.
 
 To compose a custom operator with `jvp`, supply
 `pushforward(directions, inputs, output)` to `custom_vjp`. It receives
@@ -188,7 +189,10 @@ contiguous storage.
 `Tensor.softmax(mask=...)` takes an optional row-major list or tuple of
 booleans with one entry per element. A true entry participates in the
 distribution. Masked probabilities and gradients are zero. Each
-distribution must have at least one unmasked element.
+distribution must have at least one unmasked element. Softmax weights
+extreme directions before narrowing their products to FP64. A local
+high-precision calculation covers rows that mix nearly maximal and
+subnormal directions or lose a derivative through severe cancellation.
 
 `nil.native.scaled_dot_product_attention(query, key, value, causal=True)`
 uses standard scaled dot-product attention over the last two axes, with

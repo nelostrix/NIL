@@ -147,3 +147,15 @@ directions for logits `[-800, 0]` and input direction or output seed
 Status is **broken at this FP64 underflow boundary**. Weighted exponent
 terms are needed in the shared softmax derivative. The issue can affect
 extreme seeded objectives and is independent of storage ownership.
+
+The standalone softmax defect is fixed and verified in both modes with
+Decimal references, including masked axes and combined subnormal
+contributions. Last-axis groups use contiguous ranges, eliminating
+their general indexing map. The separate `Tensor.log_softmax` still
+loses representable terms when its stored probability underflows.
+For logits [-800, 0] and seed [0, 1e308], its VJP returns zeros while
+the reference gives approximately [-3.668e-40, 3.668e-40].
+At a margin of 40 the dominant log probability rounds to zero.
+Equal logits with seed [1.7e308, 1.7e308] also overflow the VJP's
+intermediate sum even though the correct result is zero.
+[Softmax regression tests](nil-sdk/tests/test_native_softmax_tails.py)

@@ -85,6 +85,8 @@ It accepts up to eight operands on the Python reference path.
 Use `take(indices, axis=...)` for repeated-index gather with accumulated
 gradients. `softmax(mask=...)` accepts a flat row-major boolean mask. False
 elements have probability zero. The dtype and device fields are read-only.
+Softmax weights tiny active probabilities before discarding FP64 range,
+preserving representable derivatives from large tangents or seeds.
 The native `scaled_dot_product_attention(q, k, v, causal=True)` operation
 accepts batch/head axes and equal query/key sequence lengths in causal mode.
 Empty dimensions, fancy indexing, mutable views and arbitrary strides are refused.
