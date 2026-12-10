@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.15; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.16; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -23,6 +23,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.jacobian | native | experimental | none |
 | native.layer_norm | native | experimental | none |
 | native.causal_lm | native | experimental | none |
+| native.conv2d | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -320,6 +321,28 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 Recorded profiles: local-apple-m5-native
 
 Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_causal_lm.py](../nil-sdk/tests/test_native_causal_lm.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py)
+
+## native.conv2d
+
+Native CPU FP64 grouped and depthwise 2D convolution
+
+Areas: 2, 3, 9. Offline help: `nil help native`.
+
+APIs: `nil.native.conv2d`, `nil.native.Conv2d`, `nil.native.Sequential`
+
+Input: CHW or NCHW FP64 input, OIHW filter, optional bias, symmetric padding and spatial steps
+
+Output: Native output with first-order derivatives and resumable layer and optimizer state
+
+Limits: CPU FP64 and nonempty dimensions. Materialized patches and output each fit the 100,000-element tensor cap.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_conv2d.py](../nil-sdk/tests/test_native_conv2d.py), [native_cnn.py](../nil-sdk/examples/native_cnn.py)
 
 ## classical.supervised
 

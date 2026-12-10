@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.15",
+  "matrix_version": "2026.12.10.16",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -757,6 +757,30 @@
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_causal_lm.py",
                    "nil-sdk/tests/test_native_grouped_attention.py",
                    "nil-sdk/examples/native_attention.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.conv2d",
+      "title": "Native CPU FP64 grouped and depthwise 2D convolution",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.conv2d", "nil.native.Conv2d", "nil.native.Sequential"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "CHW or NCHW FP64 input, OIHW filter, optional bias, symmetric padding and spatial steps"
+      },
+      "outputs": {
+        "description": "Native output with first-order derivatives and resumable layer and optimizer state"
+      },
+      "limits": [
+        "CPU FP64 and nonempty dimensions. Materialized patches and output each fit the 100,000-element tensor cap."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_conv2d.py",
+                   "nil-sdk/examples/native_cnn.py"],
       "help": "native"
     },
     {

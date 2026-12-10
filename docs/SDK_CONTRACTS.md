@@ -76,6 +76,10 @@ configuration for grouped attention. Both use the existing native
 JSON envelope. Stable dotted names and
 registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
+Experimental `Conv2d` uses `nil-native-conv2d-v1` for filter and bias
+state with explicit groups and spatial settings. It can appear in
+the existing native Sequential envelope.
+[Convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
 Future changes to storage ownership, alias semantics or promotion require
 review and a compatibility plan before migration.
 

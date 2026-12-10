@@ -56,7 +56,8 @@ acceptance gates pass on the stated targets.
 - [ ] Extend sequence checkpoint acceptance to data-loader progress, scheduler state and crash-safe publication.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
 - [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
-- [ ] Build native convolution, recurrent cells and cross-attention blocks.
+- [x] Build native grouped and depthwise 2D convolution, verify gradients and checkpoints, and train a dependency-free synthetic CNN.
+- [ ] Add recurrent cells, cross-attention blocks, convolution workspace tiling and other convolution dimensions.
 - [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
 
 ### Phase 4 — Hardware and kernels
@@ -105,7 +106,8 @@ acceptance gates pass on the stated targets.
 
 - [x] Publish a matched CPU FP64 matmul/MLP baseline with PyTorch, TensorFlow, JAX and MLX.
 - [x] Measure native decoder training with explicit C matmul and compare full, two-head and single-head key/value projections on the same CPU fixture.
-- [ ] Add repeated-host convergence, CNN/ResNet/Transformer and research workloads with accuracy and peak memory.
+- [x] Publish a matched FP64 synthetic CNN training comparison against one-thread PyTorch on Apple Silicon.
+- [ ] Add representative CNN/ResNet/Transformer and research workloads with accuracy, peak memory and repeated-host convergence.
 - [ ] Measure JIT/AOT and steady-state separately, then collect CPU/GPU utilization on real targets.
 
 ### Phase 12 — Commercial architecture

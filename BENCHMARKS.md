@@ -402,6 +402,37 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-grouped-attention.json)
 
+## Native synthetic CNN training
+
+The Apple M5 CPU ran a 74-parameter FP64 CNN with two convolutional
+layers, ReLU, spatial mean and cross-entropy. Each run trained on
+12 synthetic 6×6 images for 30 Adam steps using the same starting
+parameters and batch. It evaluated on 24 separate images. PyTorch
+2.15.0 used one intra-op and one inter-op thread. All runs used
+Python 3.12.16 and macOS 27.2.1. Measurements include forward,
+loss, backward and Adam. The table reports the median of six process
+medians after discarding five warmup steps per process.
+
+| CPU implementation | Median training step, ms | Final training loss | Held-out accuracy |
+|---|---:|---:|---:|
+| NIL Python | 12.237 | 0.01350 | 22/24 |
+| NIL explicit C matmul | 8.760 | 0.01350 | 22/24 |
+| PyTorch FP64, one thread | 0.086 | 0.01350 | 22/24 |
+
+All 30 loss samples per run agreed within 1e-10 absolute error.
+The held-out predictions agreed for every image. C dispatch reduced
+NIL step time by about 28%. PyTorch remained about 102× faster than
+the C matmul path on this small workload. The NIL path still materializes
+patches and runs graph operations and Adam in Python. Peak memory
+and performance on representative vision models remain open.
+
+```sh
+python scripts/benchmark_native_cnn.py --trials 6 \
+  --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-cnn.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-native-cnn.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

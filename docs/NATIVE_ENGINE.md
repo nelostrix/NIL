@@ -256,6 +256,32 @@ subtraction. The implementation uses exact centering or local high
 precision in cancellation-sensitive rows. Optional affine operations
 use the ordinary native tensor rules.
 
+## Native 2D convolution
+
+`nil.native.conv2d(inputs, weight, bias=None, stride=1, padding=0,
+dilation=1, groups=1, kernel=None)` performs cross-correlation on
+FP64 CPU input in `(channels, height, width)` or
+`(batch, channels, height, width)` layout. Filters have shape
+`(out_channels, in_channels // groups, kernel_height, kernel_width)`.
+Each group reads only its own input channels. Set `groups=in_channels`
+for depthwise convolution. Stride, symmetric zero padding and
+dilation each accept an integer or a height/width pair.
+
+`nil.native.Conv2d` owns its parameters and works in native `Sequential`
+models with Adam or SGD. Its checkpoints preserve the convolution
+configuration. Pass a loaded `kernel` to the functional API or layer
+call for explicit C matmul in forward and backward. The lowered
+patch workspace and output each remain within the 100,000-element
+native tensor cap. Larger workspaces require tiled lowering.
+
+```sh
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_cnn.py
+```
+
+The example trains two convolutional layers and reports accuracy on
+a separate synthetic stripe batch. It uses no third-party numerical
+runtime.
+
 ## Native attention primitives
 
 `Tensor.take(indices, axis=0)` gathers along one axis. Indices are a

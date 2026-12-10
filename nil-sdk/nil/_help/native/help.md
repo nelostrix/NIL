@@ -71,6 +71,14 @@ causal attention and JSON checkpoint continuation with Adam or SGD.
 Set `kv_heads` to a divisor of `heads` to share key/value projections.
 `Module.named_parameters()` lists unique parameters with dotted names.
 
+## 2D convolution
+
+`conv2d(inputs, weight, bias=None, stride=1, padding=0, dilation=1, groups=1)`
+accepts CHW or NCHW native tensors and OIHW filters.
+`Conv2d(in_channels, out_channels, kernel_size, ...)` owns trainable
+parameters and supports native Sequential checkpoints.
+The materialized patch workspace must fit the native tensor cap.
+
 ## Layer normalization
 
 `layer_norm(values, normalized_shape, weight=None, bias=None, eps=1e-5)`

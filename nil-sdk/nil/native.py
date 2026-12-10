@@ -6,6 +6,7 @@ import random
 from sys import float_info
 
 from ._native_autodiff import jacobian, vjp
+from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
 from ._native_module import Module
 from ._native_normalization import _normalization_config, layer_norm
@@ -400,7 +401,7 @@ class LayerNorm(Module):
 
 class Sequential:
     def __init__(self,*layers):
-        if not layers or len(layers)>16 or any(type(layer) not in (Linear,Tanh,ReLU,LayerNorm) for layer in layers): raise ValueError('Use 1–16 native Linear/Tanh/ReLU/LayerNorm layers')
+        if not layers or len(layers)>16 or any(type(layer) not in (Linear,Tanh,ReLU,LayerNorm,Conv2d) for layer in layers): raise ValueError('Use 1–16 native Linear/Tanh/ReLU/LayerNorm/Conv2d layers')
         if sum(p.numel() for layer in layers for p in layer.parameters())>_MAX_ELEMENTS: raise ValueError('Network exceeds native parameter budget')
         self.layers=tuple(layers)
     def __call__(self,values):
@@ -411,9 +412,9 @@ class Sequential:
     def load_state_dict(self,state):
         restored=_from_state(state)
         if type(restored) is not Sequential or [type(layer) for layer in restored.layers]!=[type(layer) for layer in self.layers] or [p.shape for p in restored.parameters()]!=[p.shape for p in self.parameters()]: raise ValueError('Native network structure differs')
-        if any(isinstance(layer, LayerNorm) and layer._config() != saved._config()
-               for layer, saved in zip(self.layers, restored.layers)):
-            raise ValueError('Native network LayerNorm configuration differs')
+        for layer, saved in zip(self.layers, restored.layers):
+            if isinstance(layer, (LayerNorm, Conv2d)) and layer._config() != saved._config():
+                raise ValueError(f'Native network {type(layer).__name__} configuration differs')
         for parameter,saved in zip(self.parameters(),restored.parameters()): parameter.assign(saved.data)
 
 
@@ -556,6 +557,8 @@ def _from_state(state):
                           elementwise_affine=state.get('elementwise_affine'))
         model.load_state_dict(state)
         return model
+    if state.get('format') == 'nil-native-conv2d-v1':
+        return Conv2d._from_state(state)
     if state.get('format')=='nil-native-sequential-v1':
         layers=state.get('layers',[])
         if not isinstance(layers,list) or not 0<len(layers)<=16 or any(layer.get('format')=='nil-native-sequential-v1' for layer in layers): raise ValueError('Invalid native layer list')

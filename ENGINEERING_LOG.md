@@ -315,3 +315,21 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,479 tests with 53 skips.
   A clean offline install trained and restored a grouped decoder
   in isolated Python and passed 32 focused tests.
+
+## December 10, 2026 — Native 2D convolution
+
+- Added differentiable CHW/NCHW convolution with ordinary, grouped and
+  depthwise filters. The shared native matmul path supports explicit
+  C dispatch in forward and backward. PyTorch comparisons verify
+  values and first-order JVPs and VJPs under stride, padding and dilation.
+- Added parameter ownership and versioned Conv2d checkpoints, with exact
+  Sequential continuation for Adam and SGD. Verified stale graph rejection
+  and incompatible configuration checks.
+- Trained a two-layer native CNN with no numerical dependencies. It reached
+  22/24 held-out synthetic predictions. The Apple M5 median step fell
+  from 12.237 ms in Python to 8.760 ms with C matmul. The matched
+  PyTorch result was 0.086 ms. Tiled lowering and optimized convolution
+  remain open. [Benchmark evidence](BENCHMARKS.md#native-synthetic-cnn-training)
+- The full macOS SDK suite passed 1,487 tests with 53 skips. The
+  clean offline wheel passed 40 focused tests and reproduced the
+  CNN's held-out result in isolated Python.

@@ -126,6 +126,14 @@ values. Full decoder parameter migration also requires matching
 embeddings, position handling, normalization and feed-forward layers.
 [Native attention contract](NATIVE_ENGINE.md#native-attention-primitives)
 
+For FP64 CPU PyTorch `Conv2d` with symmetric zero padding, construct
+`nil.native.Conv2d` with the same channel counts, filter size, stride,
+padding, dilation, groups and bias presence. Both use OIHW filters,
+so call `target.weight.assign(source.weight.detach().tolist())`
+without transposing. When a bias exists, call
+`target.bias.assign(source.bias.detach().tolist())`.
+[Native convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,
