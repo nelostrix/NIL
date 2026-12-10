@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.27; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.28; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -183,7 +183,7 @@ Input: Finite FP64 CPU tensors with sequence/feature axes and optional causal ma
 
 Output: Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors
 
-Limits: Materialized scores are subject to the 100,000-element tensor cap. Causal mode requires equal query/key lengths.
+Limits: Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths.
 
 Prerequisites: No additional declared prerequisites.
 
@@ -191,7 +191,7 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
 Recorded profiles: local-apple-m5-native
 
-Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
+Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [test_native_tiled_attention.py](../nil-sdk/tests/test_native_tiled_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
 
 ## native.einsum
 

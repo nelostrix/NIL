@@ -84,6 +84,7 @@ def main():
         files['scripts/benchmark_native_causal_lm.py'] = root / 'scripts/benchmark_native_causal_lm.py'
         files['scripts/benchmark_native_decoder_cache.py'] = root / 'scripts/benchmark_native_decoder_cache.py'
         files['scripts/benchmark_native_paged_cache.py'] = root / 'scripts/benchmark_native_paged_cache.py'
+        files['scripts/benchmark_native_tiled_attention.py'] = root / 'scripts/benchmark_native_tiled_attention.py'
         files['scripts/benchmark_native_cnn.py'] = root / 'scripts/benchmark_native_cnn.py'
         files['scripts/benchmark_native_conv_workspace.py'] = root / 'scripts/benchmark_native_conv_workspace.py'
         files['scripts/benchmark_native_recurrent.py'] = root / 'scripts/benchmark_native_recurrent.py'

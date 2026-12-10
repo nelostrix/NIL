@@ -7,6 +7,7 @@ from sys import float_info
 from weakref import ref
 
 from ._native_artifact import load_json as _load_json, save_json as _save_json
+from ._native_attention import tiled_grouped_attention as _tiled_grouped_attention
 from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
 from ._native_decode import _append_pages, _DecoderCache, _inference, _paged_attention
@@ -59,13 +60,15 @@ def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None
     return scores.softmax(mask=mask).matmul(value, kernel=kernel)
 
 
-def grouped_query_attention(query, key, value, *, causal=False, kernel=None):
+def grouped_query_attention(query, key, value, *, causal=False, kernel=None, tile_rows=None):
     """Attention over contiguous groups of query heads sharing one key/value head."""
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 3 for tensor in (query, key, value)):
         raise ValueError('Grouped attention needs native tensors with head, sequence and feature axes')
     heads, kv_heads = query.shape[-3], key.shape[-3]
     if kv_heads != value.shape[-3] or heads % kv_heads:
         raise ValueError('Grouped attention needs matching key/value heads that divide the query heads')
+    if tile_rows is not None:
+        return _tiled_grouped_attention(query, key, value, causal=causal, kernel=kernel, tile_rows=tile_rows)
     if heads == kv_heads:
         return scaled_dot_product_attention(query, key, value, causal=causal, kernel=kernel)
 
@@ -452,9 +455,10 @@ class _CausalBlock(Module):
         hidden = self.expand(self.feedforward_norm(residual), kernel=kernel).tanh()
         return residual + self.contract(hidden, kernel=kernel)
 
-    def __call__(self, values, *, kernel):
+    def __call__(self, values, *, kernel, tile_rows=None):
         q, k, v = self._project_attention(values, kernel)
-        return self._finish(values, grouped_query_attention(q, k, v, causal=True, kernel=kernel), kernel)
+        return self._finish(values, grouped_query_attention(q, k, v, causal=True, kernel=kernel,
+                                                           tile_rows=tile_rows), kernel)
 
     def _decode(self, values, cached, past, kernel):
         q, k, v = self._project_attention(values, kernel)
@@ -527,14 +531,17 @@ class CausalLM(Module):
                                 config['heads'] * length) > _MAX_ELEMENTS:
             raise ValueError('Token batch exceeds the native activation budget')
 
-    def _prepare_tokens(self, tokens, *, cache_length=None):
+    def _prepare_tokens(self, tokens, *, cache_length=None, attention_tile_rows=None):
         if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
             raise ValueError('CausalLM expects a nonempty batch of token rows')
         batch, length = len(tokens), len(tokens[0])
         config = self._config
         if not 0 < length <= config['max_length']:
             raise ValueError('Token row length must be within the configured maximum')
-        if cache_length is None:
+        if attention_tile_rows is not None:
+            if batch * length * max(config['vocab_size'], config['width'], config['hidden_width']) > _MAX_ELEMENTS:
+                raise ValueError('Token batch exceeds the native activation budget')
+        elif cache_length is None:
             self._check_activation_budget(batch, length)
         else:
             total = cache_length + length
@@ -551,11 +558,11 @@ class CausalLM(Module):
             flat.extend(row)
         return batch, length, flat
 
-    def __call__(self, tokens, *, kernel=None):
-        batch, length, flat = self._prepare_tokens(tokens)
+    def __call__(self, tokens, *, kernel=None, attention_tile_rows=None):
+        batch, length, flat = self._prepare_tokens(tokens, attention_tile_rows=attention_tile_rows)
         values = self.embedding.take(flat).reshape(batch, length, self._config['width']) + self.position[:length]
         for name in self._blocks:
-            values = getattr(self, name)(values, kernel=kernel)
+            values = getattr(self, name)(values, kernel=kernel, tile_rows=attention_tile_rows)
         return self._project_logits(values, kernel)
 
     def _project_logits(self, values, kernel):

@@ -533,3 +533,21 @@ public aliasing and dtype promotion await approval.
 - The full macOS SDK suite passed 1,534 tests with 53 skips.
   The offline SDK passed 193 focused tests and verified cached
   logits against dense inference.
+
+## December 10, 2026 — Recomputed training attention
+
+- Added opt-in query tiling to native grouped attention and
+  `CausalLM`. The operation keeps its operands and replays each
+  tile during backward using native matmul and softmax.
+- Verified causal and noncausal JVPs and VJPs with grouped heads,
+  broadcast inputs, aliased operands and explicit C dispatch.
+  A separate extreme-value probe preserved a representable
+  softmax tail gradient and exercised the forward work limit.
+- Trained a three-stream decoder batch above the dense score
+  limit. The full macOS SDK suite passed 1,539 tests with 53
+  skips. The offline bundle passed 198 focused tests and ran
+  a tiled update in isolated Python.
+- Peak traced allocation fell from 9,632,384 to 628,364 bytes
+  on the matched Apple M5 attention fixture. Forward and backward
+  took 64.006 ms with tiling and 32.144 ms in the dense path.
+  [Benchmark evidence](BENCHMARKS.md#native-query-tiled-training-attention)

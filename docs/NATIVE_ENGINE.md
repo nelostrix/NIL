@@ -426,6 +426,29 @@ supplies its own computation and can transfer weights with
 already constructed instance. `nil.native.load()` reconstructs the
 built-in formats.
 
+## Query-tiled training attention
+
+Use `grouped_query_attention(..., tile_rows=8)` for independent
+query tiles. It supports grouped or equal head counts, leading batch
+broadcasting, and causal or noncausal attention. Each tile attends to
+all applicable keys with the same FP64 softmax as the dense path.
+Backward rebuilds tile intermediates as needed. First-order JVPs
+and VJPs are supported. Use the same explicit kernel for forward
+and recomputation.
+
+For a native decoder training loop, call
+`model(tokens, attention_tile_rows=8)`. This permits batches whose
+dense score matrix exceeds the native tensor limit. Tiles shrink
+further when needed to fit the 100,000-element score workspace.
+Input, output and model budgets still apply, as does a 64-million
+multiply-accumulate forward limit per attention call.
+
+Tiling trades recomputation for lower memory. Shared key and
+value gradients can round differently when combined across tiles.
+Model checkpoint schemas stay the same. Select the tile size at
+each model call when resuming a custom loop. The built-in
+`SequenceTrainer` currently uses the dense training path.
+
 ## Cached native decoder inference
 
 `CausalLM.decode(tokens, cache=None, kernel=None)` returns logits for
@@ -458,7 +481,8 @@ are stored transposed and scored by page. The value multiplication
 temporarily packs one key/value stream at a time.
 Each snapshot has a 100,000-element logical cache limit in addition
 to the native tensor and configured model length limits. Dense
-training attention and persistent cache serialization remain open.
+training uses dense attention by default. Cache serialization
+remains open.
 
 ## Resumable native minibatch training
 

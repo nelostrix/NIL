@@ -82,6 +82,10 @@ Completed pages are shared across cache snapshots while their
 logical element counts include the whole context.
 The native model checkpoint stores the model parameters.
 [Cached decoder contract](NATIVE_ENGINE.md#cached-native-decoder-inference)
+Experimental training tile sizes are set per call. They change
+attention workspace and gradient accumulation order. Model
+checkpoints store the model parameters independently of tile size.
+[Query-tiled training attention](NATIVE_ENGINE.md#query-tiled-training-attention)
 Native model, tensor, and sparse saves exclusively publish a
 complete, synced JSON file. An existing destination raises
 `FileExistsError`. A failure after publication can leave the

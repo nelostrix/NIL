@@ -239,9 +239,22 @@ identity are checked before reuse. The score tensor grows with
 the chunk times the context, enabling some batches beyond the
 dense score budget. Completed key/value pages now share storage
 across prefix branches. The configured length and aggregate cache
-budgets still apply. Cache export and training attention
-optimizations remain open.
+budgets still apply. Cache export remains open.
 [Cached decoding tests](nil-sdk/tests/test_native_decode.py)
+
+### Query-tiled training attention
+
+The native grouped attention operator can execute one query tile
+at a time without retaining score or softmax intermediates for
+backward. First-order gradients recompute the tile with the same
+native matmul and softmax kernels. Tests verify causal and
+noncausal first-order derivatives, broadcasts, aliases, and
+training batches whose dense scores exceed the tensor cap.
+The work bound preserves predictable CPU execution. The current
+path still attends across the full key sequence per tile. Tiled
+key reductions, fused accelerator kernels and trainer checkpoint
+configuration remain open.
+[Tiled attention tests](nil-sdk/tests/test_native_tiled_attention.py)
 
 ### Native grouped-query attention
 

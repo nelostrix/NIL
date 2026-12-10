@@ -719,6 +719,35 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_paged_cache.py \
 Use the SDK from `a4ffde6` on `PYTHONPATH` for the baseline.
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-native-paged-cache.json)
 
+## Native query-tiled training attention
+
+On Apple M5, FP64 causal grouped attention used a batch of two,
+four query heads, two key/value heads, 64 tokens and head width
+four. The tiled version used eight query rows per tile. Both
+versions used the same explicit C matmul binary. Each of five
+fresh processes alternated execution order, discarded two warmups
+and recorded five timed forward and seeded backward passes.
+Three separate traces per process measured Python allocations
+with the inputs already allocated.
+
+| Attention path | Forward and backward, ms | Traced bytes retained after forward | Peak traced bytes |
+|---|---:|---:|---:|
+| Dense | 32.144 | 6,451,832 | 9,632,384 |
+| Query tiles with recomputation | 64.006 | 180,176 | 628,364 |
+
+Tiling reduced peak traced allocation by 93.5% on this fixture.
+The forward and backward pass took about twice as long.
+The largest absolute output or gradient difference was
+7.50e-16. This measures the attention primitive with a supplied
+gradient seed.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_tiled_attention.py \
+  --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-tiled-attention.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-native-tiled-attention.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

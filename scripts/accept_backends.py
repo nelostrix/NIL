@@ -41,6 +41,7 @@ PROFILES={
                  'test_native_log_softmax_tails.py','test_native_jacobian.py','test_native_graph_release.py',
                  'test_native_layer_norm.py','test_native_causal_lm.py','test_native_grouped_attention.py',
                  'test_native_conv2d.py','test_native_recurrent.py','test_native_sequence.py','test_native_decode.py',
+                 'test_native_tiled_attention.py',
                  'test_quantization_ownership.py','test_pretrained_loading_contract.py','test_pretrained_runner.py',
                  'test_framework_contracts.py','test_neural_result_contract.py','test_vision.py','test_compact_research.py'),
         'exclude':'not cuda',
