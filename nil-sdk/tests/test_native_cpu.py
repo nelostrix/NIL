@@ -10,8 +10,8 @@ from nil._native_tensor import unpack
 
 @pytest.fixture(scope='module')
 def kernel(tmp_path_factory):
-    if sys.platform!='linux' or not (shutil.which('cc') or shutil.which('clang')):
-        pytest.skip('Explicit Linux C compiler acceptance target required')
+    if sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')):
+        pytest.skip('Explicit Linux/macOS C compiler acceptance target required')
     directory=tmp_path_factory.mktemp('nil-compiled-kernel')
     binary=n.build_cpu_kernel(directory)
     with pytest.raises(FileExistsError):n.build_cpu_kernel(directory)
@@ -58,3 +58,9 @@ def test_kernel_loader_refuses_foreign_abi_or_changed_binary_metadata(kernel,tmp
     with pytest.raises(ValueError,match='ABI'):n.load_cpu_kernel(target)
     sidecar.write_text(json.dumps({**metadata,'binary_sha256':'0'*64}))
     with pytest.raises(ValueError,match='digest'):n.load_cpu_kernel(target)
+    sidecar.write_text(json.dumps({**metadata,'machine':'foreign-machine'}))
+    with pytest.raises(ValueError,match='architecture'):n.load_cpu_kernel(target)
+    # Old same-platform Linux manifests did not record the machine field.
+    if sys.platform == 'linux':
+        sidecar.write_text(json.dumps({key: value for key, value in metadata.items() if key != 'machine'}))
+        assert n.load_cpu_kernel(target).matmul([2.], [3.], 1, 1, 1) == [6.]

@@ -59,6 +59,30 @@ shapes; implicit loss broadcasting is rejected. `nil.nn.Module`, `nil.nn.Linear`
 and other torch.nn classes are the actual PyTorch classes, not reimplementations.
 `nil.tensor`, `nil.optim` and `nil.autograd` also expose native PyTorch objects.
 
+## Move a CPU linear layer to NIL native
+
+The native Linear layer stores the weight as `(input_features, output_features)`.
+A bias-enabled FP64 CPU PyTorch Linear can be copied and checked explicitly.
+
+```python
+import nil
+import torch
+
+source = torch.nn.Linear(2, 3, dtype=torch.float64, device="cpu")
+target = nil.native.Linear(2, 3)
+target.weight.assign(source.weight.detach().T.tolist())
+target.bias.assign(source.bias.detach().reshape(1, 3).tolist())
+
+x = torch.tensor([[1.0, -2.0]], dtype=torch.float64, device="cpu")
+actual = torch.tensor(target(nil.native.Tensor(x.tolist())).tolist(), dtype=torch.float64)
+torch.testing.assert_close(actual, source(x).detach(), rtol=1e-12, atol=1e-12)
+```
+
+After copying the parameters, the NIL layer runs and trains with the Python
+standard library. The example covers one explicit weight mapping. Conversion
+of arbitrary graphs, TensorFlow/Keras and JAX models remains open.
+See the [native engine contract](NATIVE_ENGINE.md) for supported types and shapes.
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

@@ -46,6 +46,13 @@ packages, load plugins from the network or introduce a second registry.
 
 ## Compatibility policy for the first stable release
 
+Existing native tensor constructors, optimizer JSON schemas and implicit
+one-element `backward()` calls keep their compatibility behavior.
+`Tensor.backward(gradient=...)` adds first-order VJPs without changing the
+persisted tensor format. The native dtype/device fields report actual storage.
+Future changes to storage ownership, alias semantics or promotion require
+review and a compatibility plan before migration.
+
 The CPU release scope covers the base install and CLI, offline help and model
 registration, native reference tensor and sparse operations, dataset snapshots,
 owned CPU workers and the workflows exercised by the installed classical,

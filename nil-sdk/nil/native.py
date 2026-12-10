@@ -23,17 +23,38 @@ def _zeros(shape): return _lists(nest([0.]*math.prod(shape),shape))
 def _sigmoid(value): return 1/(1+math.exp(-value)) if value>=0 else math.exp(value)/(1+math.exp(value))
 
 
-from ._native_tensor import Tensor, nest, same_shape_values, unpack
+from ._native_tensor import Tensor, _mean_values, nest, same_shape_values, unpack
 
 
 def tensor(data,**options): return Tensor(data,**options)
 def mse(prediction,target): return ((prediction-target)**2).mean()
+
+
+def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None):
+    """Native CPU attention over the last two axes with broadcast leading dimensions."""
+    if not all(isinstance(tensor, Tensor) and tensor.ndim >= 2 for tensor in (query, key, value)):
+        raise ValueError('Attention needs native tensors with sequence and feature axes')
+    if type(causal) is not bool:
+        raise TypeError('causal must be boolean')
+    if query.shape[-1] != key.shape[-1] or key.shape[-2] != value.shape[-2]:
+        raise ValueError('Attention query/key depth and key/value length must match')
+    if causal and query.shape[-2] != key.shape[-2]:
+        raise ValueError('Native causal attention requires equal query and key lengths')
+    scores = query.matmul(key.transpose(-2, -1), kernel=kernel) / math.sqrt(query.shape[-1])
+    mask = None
+    if causal:
+        length = query.shape[-2]
+        mask = [key_index <= query_index for query_index in range(length)
+                for key_index in range(length)] * math.prod(scores.shape[:-2])
+    return scores.softmax(mask=mask).matmul(value, kernel=kernel)
+
+
 def binary_cross_entropy(logits,target):
     target=target if isinstance(target,Tensor) else Tensor(same_shape_values(target,logits.shape),shape=logits.shape)
     if target.requires_grad:raise ValueError('BCE targets are constant in the native reference contract')
     if target.shape!=logits.shape or any(not 0<=value<=1 for value in target._flat):raise ValueError('BCE targets must match logits and lie in [0,1]')
     count=logits.numel();z,y=logits._flat,target._flat
-    value=sum(max(v,0)+math.log1p(math.exp(-abs(v)))-label*v for v,label in zip(z,y))/count
+    value=_mean_values([max(v,0)+math.log1p(math.exp(-abs(v)))-label*v for v,label in zip(z,y)])
     shape=(1,1) if logits.ndim==2 else ()
     return Tensor._op_flat([value],shape,(logits,),lambda g:[(logits,[(_sigmoid(v)-label)*g[0]/count for v,label in zip(z,y)])])
 
@@ -50,7 +71,7 @@ def cross_entropy(logits,targets):
         for child in value:collect(child,shape[1:])
     collect(targets,logits.shape[:-1]);labels=tuple(labels);rows=len(labels)
     probabilities=logits.log_softmax()
-    value=-sum(probabilities._flat[i*classes+label] for i,label in enumerate(labels))/rows
+    value=-_mean_values([probabilities._flat[i*classes+label] for i,label in enumerate(labels)])
     def backward(g):
         gradient=[0.]*logits.numel()
         for i,label in enumerate(labels):gradient[i*classes+label]=-g[0]/rows

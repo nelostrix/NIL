@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.3",
+  "matrix_version": "2026.12.10.4",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -284,6 +284,17 @@
       },
       "evidence": "docs/benchmarks/2026-11-24-vision-digits.json",
       "run_url": null
+    },
+    "local-apple-m5-native": {
+      "python": "3.12.16",
+      "platform": "macOS-27.2.1-arm64 Apple M5",
+      "versions": {
+        "nil-sdk": "0.2.1",
+        "Apple clang": "21.0.0",
+        "torch reference": "2.15.0",
+        "numpy reference": "2.5.5"
+      },
+      "evidence": "docs/benchmarks/2026-12-10-fp64-cpu.json"
     }
   },
   "workflows": [
@@ -393,7 +404,9 @@
         "nil.native.SGD",
         "nil.native.Adam",
         "nil.native.save_tensor",
-        "nil.native.load_tensor"
+        "nil.native.load_tensor",
+        "nil.native.Tensor.backward",
+        "nil.native.Tensor.take"
       ],
       "implementation": "native",
       "validation": "validated",
@@ -401,12 +414,22 @@
       "prerequisites": [],
       "tested_profiles": [
         "backend-ubuntu-latest-torch-current",
-        "backend-ubuntu-latest-torch-minimum"
+        "backend-ubuntu-latest-torch-minimum",
+        "local-apple-m5-native"
       ],
       "targets": [
         {
           "os": [
             "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        },
+        {
+          "os": [
+            "Darwin"
           ],
           "python": [
             "3.12"
@@ -418,7 +441,7 @@
         "description": "Finite built-in numbers, nonempty rectangular lists, optional explicit shape; native model and targets for fit"
       },
       "outputs": {
-        "description": "Rank0–8 float64 CPU Tensor, matching-shape leaf gradients; fit mapping with model/history/steps"
+        "description": "Rank0–8 float64 CPU Tensor and first-order VJPs; fit mapping with model/history/steps"
       },
       "limits": [
         "100,000 elements per tensor; no zero-size dimensions or GPU operators; legacy scalar/vector normalization retained"
@@ -426,7 +449,8 @@
       "evidence": [
         "docs/NATIVE_ENGINE.md",
         "nil-sdk/tests/test_native_nd.py",
-        "nil-sdk/tests/test_native_multiclass.py"
+        "nil-sdk/tests/test_native_multiclass.py",
+        "nil-sdk/tests/test_native_numerics.py"
       ],
       "help": "native"
     },
@@ -491,17 +515,27 @@
       "validation": "validated",
       "requires": [],
       "prerequisites": [
-        "Linux C compiler",
+        "Linux or macOS C compiler",
         "Matching CPython development headers"
       ],
       "tested_profiles": [
         "backend-ubuntu-latest-torch-current",
-        "backend-ubuntu-latest-torch-minimum"
+        "backend-ubuntu-latest-torch-minimum",
+        "local-apple-m5-native"
       ],
       "targets": [
         {
           "os": [
             "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        },
+        {
+          "os": [
+            "Darwin"
           ],
           "python": [
             "3.12"
@@ -516,11 +550,61 @@
         "description": "Locally built kernel or float64 matmul result with VJPs"
       },
       "limits": [
-        "Only explicit opt-in; Linux/CPython target; no automatic compilation or general operator acceleration"
+        "Explicit CPython extension on verified Linux and Apple Silicon CPU targets. The C kernel covers matmul and its VJPs."
       ],
       "evidence": [
         "docs/NATIVE_ENGINE.md",
-        "docs/benchmarks/2026-11-23-native-cpu-kernels.json"
+        "docs/benchmarks/2026-11-23-native-cpu-kernels.json",
+        "docs/benchmarks/2026-12-10-fp64-cpu.json",
+        "nil-sdk/tests/test_native_cpu.py"
+      ],
+      "help": "native"
+    },
+    {
+      "id": "native.attention",
+      "title": "CPU FP64 gather and scaled dot-product attention",
+      "area_ids": [
+        2,
+        3,
+        9,
+        13
+      ],
+      "api": [
+        "nil.native.Tensor.take",
+        "nil.native.Tensor.softmax",
+        "nil.native.scaled_dot_product_attention"
+      ],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": [
+        "local-apple-m5-native"
+      ],
+      "targets": [
+        {
+          "os": [
+            "Darwin"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Finite FP64 CPU tensors with sequence/feature axes and optional causal mask"
+      },
+      "outputs": {
+        "description": "Owned attention output with first-order VJPs through the supplied query/key/value tensors"
+      },
+      "limits": [
+        "Materialized scores are subject to the 100,000-element tensor cap. Causal mode requires equal query/key lengths."
+      ],
+      "evidence": [
+        "nil-sdk/tests/test_native_attention.py",
+        "nil-sdk/examples/native_attention.py",
+        "docs/benchmarks/2026-12-10-fp64-cpu.json"
       ],
       "help": "native"
     },

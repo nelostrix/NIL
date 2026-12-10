@@ -175,6 +175,10 @@ remain opt-in. `nil.models` retains its environment-model meaning; use
 
 ## Validation and remaining work
 
+The [framework audit](FRAMEWORK_AUDIT.md), [engineering checklist](docs/project/TODO.md#nilstacc-engineering-program)
+and [benchmark results](BENCHMARKS.md) record the native engine's verified
+capabilities and the remaining release gates.
+
 NIL is alpha software. Its independent engine is a small dense CPU subset;
 optional integrations do not make it an independent replacement for every AI
 library. GPU, older-PC, full platform/backend and public-production acceptance

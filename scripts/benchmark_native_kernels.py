@@ -23,7 +23,7 @@ def worker(kernel_path):
     start=time.perf_counter();result=a.matmul(b,kernel=kernel);loss=(result**2).mean();loss.backward()
     seconds=time.perf_counter()-start
     print(json.dumps({'seconds':seconds,'loss':loss.item(),'a_gradient_sum':sum(x for row in a.grad for x in row),
-        'b_gradient_sum':sum(x for row in b.grad for x in row),'peak_rss_mib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,
+        'b_gradient_sum':sum(x for row in b.grad for x in row),'peak_rss_mib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/(1024**2 if sys.platform=='darwin' else 1024),
         'optional_backend_loaded':any(name in sys.modules for name in ('torch','numpy','sklearn'))}))
 
 
@@ -35,7 +35,7 @@ def main():
     if args.worker:worker(args.kernel);return 0
     if not args.kernel or not args.output:parser.error('--kernel and --output are required')
     if not 1<=args.repeats<=10:parser.error('--repeats must be 1–10')
-    if sys.platform!='linux':parser.error('RSS/compiler acceptance currently targets Linux')
+    if sys.platform not in ('linux', 'darwin'):parser.error('RSS/compiler acceptance requires Linux or macOS')
     report={'schema_version':1,'platform':platform.platform(),'python':platform.python_version(),
         'scope':'96x64 @64x48 float64 forward and backward on current host; explicit NIL-owned C kernel; no old-PC/GPU certification',
         'kernel_metadata':json.loads(args.kernel.with_suffix(args.kernel.suffix+'.json').read_text()),'cases':{}}

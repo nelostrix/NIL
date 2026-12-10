@@ -1,0 +1,57 @@
+# NIL/Stacc engineering log
+
+## December 10, 2026 — Baseline and native correctness
+
+- Audited NIL and STACC at `f02ba20` and `ac58188`. The NIL baseline passed
+  1,303 tests with 64 skips. The scoped STACC run with MuJoCo and FastAPI
+  installed passed 84 tests and failed five cases using Linux shared-memory
+  fixture paths on macOS. C++ syntax and Rust unit/documentation checks
+  passed. [Audit](FRAMEWORK_AUDIT.md)
+- Repaired division VJPs at extreme magnitudes and finite means that
+  previously overflowed. Added first-order VJP seeds and made native
+  dtype/device metadata read-only. Decimal and randomized Torch
+  comparisons cover the regressions.
+- Reused the existing C extension on Apple Silicon and verified explicit
+  dispatch, parity, invalid input checks and concurrent calls. Native
+  gather, mask and attention primitives train a small dependency-free
+  causal model.
+- The macOS source suite passed 1,329 tests with 53 skips. The focused
+  native suite passed 81 tests. CPU FP64 comparisons ran against
+  PyTorch, TensorFlow, JAX and MLX with numerical validation.
+  [Benchmark methodology and measurements](BENCHMARKS.md)
+- Built the SDK from a clean source snapshot and verified the bundle manifest
+  and byte-for-byte source parity. The wheel installed offline with no
+  runtime dependencies. Outside the checkout, the installed native C kernel
+  returned exact forward and backward results, and the installed example
+  trained to a loss of 6.36e-8 on its synthetic data.
+- Fixed the STACC channel fixture on `codex/stacc-portable-channel-tests`.
+  The tests now use an isolated file on the current OS. All 43 focused
+  channel, runtime and software-safety tests ran successfully on macOS
+  with MuJoCo and FastAPI. The test change leaves runtime transport
+  behavior intact. [STACC channel fixture](../stacc/stacc-sdk/tests/test_rt_channel.py)
+
+### Storage design decision
+
+The bounded FP64 prototype measured roughly 830 KiB for a Python-owned
+array and 781 KiB for an extension-owned buffer at 100,000 values. The
+same input materialized as a tuple took about 3,123 KiB in traced
+allocation. Both typed representations incurred a roughly 4.2× penalty
+in the Python-only sum. [Benchmark methodology and raw evidence](BENCHMARKS.md#fp64-storage-prototype)
+
+- **Recommended option.** Use a private Python-owned typed array for CPU
+  storage, and provide read-only buffer borrows to compiled kernels.
+  This retains the compiler-free install path and provides a buffer
+  boundary that C and C++ code can consume. Keep writable allocation private.
+- **Alternative.** Use extension-owned CPU storage for direct allocation
+  and a native lifetime boundary. This would need supported binary builds
+  or an explicit build step. The representation prototype measures its
+  incremental CPU memory benefit. GPU and device lifetimes require
+  separate evidence.
+
+The first integration should prototype FP64 without changing defaults.
+Require overflow-safe stride and offset checks, shared versioning for
+any aliased writes, and values retained for backward. Carry existing
+constructor and serialization behavior through parity tests. Evaluate
+kernel and reference runtime performance, whole-process RSS, interop
+and failure handling before proposing a default change. Ownership,
+public aliasing and dtype promotion await approval.

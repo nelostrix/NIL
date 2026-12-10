@@ -1,0 +1,105 @@
+# NIL/Stacc performance evidence
+
+## December 10, 2026 CPU FP64 comparison
+
+Apple M5 arm64, 16 GiB unified memory, macOS 27.2.1 (26B131), CPython 3.12.16
+and Apple clang 21.0.0 for the NIL C extension. The reference environments
+used NumPy 2.5.5. Raw samples, versions, compiler metadata, source hashes
+and numerical errors are in the [machine-readable report](docs/benchmarks/2026-12-10-fp64-cpu.json).
+
+Both programs use predetermined inputs from seed 2026. Matmul computes
+mean squared output from 96×64 and 64×48 matrices. The MLP computes mean
+squared output after two matrix products and tanh, with shapes 48×32,
+32×48 and 48×16. Each timed step runs forward and first-order backward
+for all inputs. Input construction and optimizer updates are outside
+the timed step.
+
+Each backend/workload ran in a fresh process with FP64 CPU tensors, one
+reported first step, three warmups and seven timed steps. JAX uses
+`value_and_grad` without explicit whole-function JIT. Its first step
+includes normal primitive setup. MLX and JAX synchronize before the
+timer stops. Thread environment requests are recorded. PyTorch and
+TensorFlow set their exposed CPU thread controls to one. Runtime-internal
+thread pools can differ. The NumPy oracle validates the loss and every
+gradient component after timing and RSS capture.
+
+| Backend | Setup ms | First matmul step ms | Median matmul step ms | Median MLP step ms | Matmul peak RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| NIL Python 0.2.1 | 2.18 | 45.427 | 45.208 | 17.587 | 25.4 |
+| NIL C matmul 0.2.1 | 14.50 | 5.029 | 4.985 | 2.266 | 29.8 |
+| PyTorch 2.15.0 | 612.49 | 19.812 | 0.034 | 0.049 | 207.2 |
+| TensorFlow 2.22.0 | 1781.22 | 6.487 | 0.428 | 0.368 | 366.4 |
+| JAX 0.12.1 | 416.83 | 97.116 | 0.575 | 0.723 | 177.2 |
+| MLX 0.32.5 | 34.85 | 3.946 | 0.095 | 0.074 | 40.5 |
+
+Setup includes import, backend configuration and input construction.
+RSS is peak process memory before the reference comparison. The NIL C
+path improved NIL's median step by **9.07×** for matmul and **7.76×** for
+the MLP. All four external frameworks had lower steady-state step
+times on these workloads. Both NIL paths used less process RSS in this
+measurement. The 12 configurations passed the oracle at rtol 1e-10 and
+atol 1e-12. Larger batches, compiled modes, accelerators and
+time-to-quality require separate comparisons.
+
+The independent five-process NIL benchmark measured **8.96×** for its
+matmul forward/backward workload. The native causal-attention example
+trained for 40 steps with `python -S`. Loss went from 1.3860 to 6.36e-8
+on its deterministic synthetic training set.
+
+## Reproduce
+
+Run each command in an isolated environment with its explicitly installed
+backend and NumPy for the oracle. Use a fresh output directory for the C build.
+
+```sh
+export PYTHONPATH=nil-sdk
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
+python -c 'from nil import native; print(native.build_cpu_kernel("/tmp/nil-cpu-kernel"))'
+python scripts/benchmark_native_reference.py --backend nil --workload matmul --output /tmp/nil.json
+python scripts/benchmark_native_reference.py --backend nil --workload matmul \
+  --kernel /tmp/nil-cpu-kernel/_nil_cpu_kernels.cpython-312-darwin.so --output /tmp/nil-c.json
+python scripts/benchmark_native_reference.py --backend torch --workload matmul --output /tmp/torch.json
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py
+```
+
+Repeat with `--workload mlp` and with `--backend tensorflow`, `jax` or
+`mlx` in their respective environments. Use the path printed by the
+build command when the Python ABI or operating system differs.
+
+## FP64 storage prototype
+
+On the same Apple M5 host, the prototype materialized 256, 8,192 and
+100,000 native-endian doubles from identical contiguous bytes. It compared
+the current tuple representation with a Python `array('d')` and an isolated
+C extension that owns its allocation and exports a read-only CPython
+buffer. Timings are medians of seven repeats. Retained bytes are new
+allocations observed by `tracemalloc` with the input already held outside
+tracing. They exclude RSS, shared floats in existing tensors and allocator
+reservations.
+
+| Owner, 100,000 values | Retained KiB | Ingest µs | Export µs | Python sum µs |
+|---|---:|---:|---:|---:|
+| Tuple of floats | 3,122.7 | 665.8 | 203.4 | 141.0 |
+| Python array | 830.2 | 9.6 | 9.0 | 587.2 |
+| CPython extension | 781.3 | 9.0 | 9.0 | 587.5 |
+
+Both typed owners passed identical byte round trips and strided read-only
+view lifetime checks. Python iteration over the typed buffers boxed
+values and took about 4.2× as long as summing the tuple. The extension
+saved about 49 KiB over the array at 100,000 values. This microbenchmark
+covers raw representation and copies. Tensor construction from Python lists,
+autograd, compiled kernels, end-to-end RSS and cross-platform acceptance
+remain follow-up measurements.
+
+```sh
+python benchmarks/prototypes/measure_fp64_storage.py --output /tmp/nil-storage.json
+```
+
+[Raw measurements and source hashes](docs/benchmarks/2026-12-10-fp64-storage.json)
+
+## Open benchmark gates
+
+CNN/ResNet, representative Transformer and language-model convergence,
+independently reproduced memory results, compiled modes, accelerator
+utilization and older-PC acceptance are tracked in the
+[engineering checklist](docs/project/TODO.md#nilstacc-engineering-program).

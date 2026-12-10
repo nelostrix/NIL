@@ -69,6 +69,12 @@ semantics. `Tensor(flat_data, shape=(B,T,F))`, strides, reshape(*shape),
 permute(*axes), transpose(a,b), integer/slice/ellipsis indexing, sum/mean(axis=...,
 keepdims=...), last-axis softmax/log_softmax and broadcast batched/vector matmul
 are available. Reshape/permutation/slices own their storage and retain gradients.
+Use `backward(gradient=seed)` for an explicit same-shape constant VJP seed.
+Use `take(indices, axis=...)` for repeated-index gather with accumulated
+gradients. `softmax(mask=...)` accepts a flat row-major boolean mask. False
+elements have probability zero. The dtype and device fields are read-only.
+The native `scaled_dot_product_attention(q, k, v, causal=True)` operation
+accepts batch/head axes and equal query/key sequence lengths in causal mode.
 Empty dimensions, fancy indexing, mutable views and arbitrary strides are refused.
 Scalar/vector/ND SGD and Adam state continuation is supported. save_tensor and
 load_tensor preserve tensor values/shape and requires_grad, not its graph/gradients.
@@ -84,7 +90,7 @@ matrices are valid; their values property is None. Sparse×sparse is unsupported
 ## Explicit CPU compilation
 
 `build_cpu_kernel(new_directory)` builds NIL's own float64 matrix kernel using an
-existing Linux C compiler and matching Python headers. It downloads nothing and
+existing Linux or macOS C compiler and matching Python headers. It downloads nothing and
 never runs during import/install. `load_cpu_kernel(path)` checks its ABI/hash and
 loads explicit trusted code. `a.matmul(b, kernel=kernel)` uses it for forward and
 matrix gradients. Python remains the default; other operators remain Python.

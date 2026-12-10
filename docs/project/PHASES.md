@@ -1,5 +1,9 @@
 # NIL remaining development phases
 
+The [NIL/Stacc engineering program](TODO.md#nilstacc-engineering-program)
+tracks the current Phases 0–13. The sections below retain the earlier
+execution and deployment acceptance tracks.
+
 This is the ordered follow-on to TODO.md. A checked implementation task means its
 stated software tests passed. Hardware, OS and deployment acceptance are separate
 checkboxes: writing a runner or encountering a skip does not pass them. Preserve

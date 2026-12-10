@@ -1,4 +1,23 @@
-> Agent subsystem reference. Start with [the shallow public design](SHALLOW_DESIGN.md) and [model development](MODEL_DEVELOPMENT.md).
+> Start with the [framework audit](../FRAMEWORK_AUDIT.md), [public design](SHALLOW_DESIGN.md)
+> and [model development guide](MODEL_DEVELOPMENT.md).
+
+## AI framework architecture
+
+- `nil.native` is the independent bounded FP64 CPU engine. `_native_tensor.py`
+  owns storage, shape/indexing rules and eager reverse-mode. `_native_sparse.py`
+  owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython C kernel.
+  [Native backend contract](NATIVE_ENGINE.md)
+- `nil.nn`, `nil.train`, optional classical estimators and model adapters
+  integrate external compute engines. `runtime.py` handles explicit backend
+  discovery and selection. Preserve adapter compatibility as native coverage grows.
+- `training/checkpoint.py`, `lifecycle.py`, `execution.py`, `serving.py` and
+  `contracts.py` provide training state, process lifecycle, deployment and
+  machine-readable result metadata. These continue to work independently of Studio.
+- STACC owns robotics simulation/control. Its Python, C++ and Rust clients
+  use robotics protocols. Agent skill IR and STACC RSS/RIR stay separate from
+  the planned numerical compiler and future tensor ABI.
+
+The agency-oriented map below retains historical subsystem descriptions.
 
 # Intelligence Layer — Codebase Map
 

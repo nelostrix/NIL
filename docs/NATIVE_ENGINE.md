@@ -10,7 +10,8 @@ No optional package, compiler invocation or native library load occurs on import
 | Dense CPU | Rank0–8, explicit shapes, C-order strides, slicing, owned reshape/permute/transpose, trailing broadcasting, axis reductions, batched/vector matmul | Finite differences, Torch float64 forward/backward, old API compatibility |
 | Losses/optimizers | Stable last-axis softmax/log-softmax/cross entropy, shape-matched BCE/MSE, SGD/Adam over scalar/vector/ND leaves | Real learning, transactional updates, exact same-config optimizer continuation |
 | Sparse CPU | Explicit rank2 COO/CSR, duplicates/coalescing, sparse×dense, values/dense gradients, bounded JSON persistence | Dense/Torch parity, finite differences, empty matrices, bounds and huge logical shapes without allocation |
-| Compiled CPU | Explicit local Linux C kernel for matmul and its VJP, including broadcast batches; no external numerical runtime | Actual compilation, concurrent calls, float64 parity, dimensions/nonfinite/overflow guards and measured workload |
+| Native attention primitives | Integer gather, masked softmax and scaled dot-product attention with leading-dimension broadcasting | Repeated-index gradient accumulation, causal and unmasked Torch FP64 parity, and a dependency-free learning example |
+| Compiled CPU | Explicit local Linux/macOS C kernel for matmul and its VJP, including broadcast batches | Actual compilation on Apple Silicon, concurrent calls, float64 parity, dimensions/nonfinite/overflow guards and prior Linux evidence |
 | GPU | Not accepted on available hardware | Actual devices, kernels, quotas and measured target tests remain open |
 
 ## Shapes and compatibility
@@ -39,6 +40,19 @@ keepdims. Default full reduction on rank2 retains legacy(1,1); explicit axis
 reductions and full reductions on other ranks follow ordinary rank semantics.
 A one-element differentiable tensor can call backward(). Negative axes are valid.
 
+Use `output.backward(gradient=seed)` for a first-order vector-Jacobian
+product. The numeric seed must match the output shape. A scalar seed is
+also accepted for one-element outputs. Leaf gradients accumulate and a
+failed backward leaves previous gradients intact. Seeds are constant.
+`dtype` and `device` describe owned FP64 CPU storage and are read-only.
+FP32, FP16, BF16, INT8/16/32/64, boolean and complex tensor storage and type
+promotion remain open. Python integers used as data are converted to FP64.
+
+Mean reductions keep representable results when their intermediate sum
+exceeds float64. The denominator VJP scales exponents without squaring
+the denominator at its original magnitude. Tests cover underflow,
+overflow, subnormal inputs and scaled upstream gradients.
+
 Matmul implements vector dot, matrix-vector/vector-matrix and broadcast matrix
 batches. Linear supports arbitrary leading batch axes. Tensor gradients preserve
 the original shape. Stale leaf mutation is rejected before backward changes any
@@ -51,6 +65,33 @@ correction and coupled L2 decay; AdamW/AMSGrad are not implemented. JSON tensor
 archives preserve shape/dtype/device/requires_grad, not graphs or accumulated
 gradients: `save_tensor(tensor,path)` and `load_tensor(path)`.
 Existing model/optimizer archives and model save/load remain supported.
+
+## Native attention primitives
+
+`Tensor.take(indices, axis=0)` gathers along one axis. Indices are a
+nonempty list or tuple of built-in integers. Negative indices are
+supported and repeated indices sum their gradients. The result has owned
+contiguous storage.
+
+`Tensor.softmax(mask=...)` takes an optional row-major list or tuple of
+booleans with one entry per element. A true entry participates in the
+distribution. Masked probabilities and gradients are zero. Each
+distribution must have at least one unmasked element.
+
+`nil.native.scaled_dot_product_attention(query, key, value, causal=True)`
+uses standard scaled dot-product attention over the last two axes, with
+leading batch/head broadcasting. Causal mode requires equal query and
+key lengths. The routine accepts the explicit C kernel for the matrix
+products. It materializes attention scores inside the tensor element
+budget. Run the toy two-head causal model with Python alone.
+
+```sh
+PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py
+```
+
+The synthetic example verifies learning and nonzero query gradients.
+Portable native sequence-model checkpoints, normalization, grouped-query
+attention and fused memory-efficient kernels remain separate milestones.
 
 ## Sparse matrices
 
@@ -84,12 +125,16 @@ result = n.Tensor([[1., 2.]]).matmul(n.Tensor([[3.], [4.]]), kernel=kernel)
 print(result.item())  # 11.0
 ```
 
-Builds require an existing Linux C compiler and matching Python development
-headers. Nothing is downloaded, registered globally or compiled at install time.
+Builds require an existing C compiler and matching CPython development
+headers. Linux uses a shared extension; macOS uses a bundle with dynamic
+symbol lookup for the host Python architecture. Nothing is downloaded or
+compiled at install time.
 The ordinary wheel contains only Python/help/C source, with no bundled binary or
 external numerical runtime. Output files live only in the requested directory;
 existing binaries are not overwritten. A build manifest records source/binary
-hashes, ABI and compiler command. Loading verifies the active ABI and binary hash.
+hashes, ABI, platform, architecture and compiler command. Loading verifies
+the build platform, active ABI and binary hash. Existing Linux manifests
+without the architecture field remain readable on the same platform and ABI.
 Rebuild per Python ABI and target platform. The builder supplies no -march=native;
 operator-supplied CC flags remain explicit build configuration.
 
@@ -100,6 +145,10 @@ uses declared tolerances, not cross-backend bitwise equality. Exact optimizer
 continuation requires the same supported execution configuration.
 
 ## Measured current stage
+
+See the [matched Apple M5 benchmark](../BENCHMARKS.md) for native Python,
+the compiled CPU kernel and FP64 CPU references from PyTorch, TensorFlow,
+JAX and MLX.
 
 The [C-kernel report](benchmarks/2026-11-23-native-cpu-kernels.json) records five
 fresh no-site-package processes per backend,96x64 @64x48 forward plus backward,
@@ -112,8 +161,9 @@ The earlier [multiclass report](benchmarks/2026-11-23-native-multiclass.json)
 records the preceding rank2 engine; its timings are historical. The new ND engine
 also converges on that90x2 reference workload without numerical backends.
 
-Native-only scope: bounded dense regression/classification/MLPs, ND autograd,
-SGD/Adam, sparse×dense algebra and JSON persistence. Broader classical estimators,
+Native-only scope includes bounded dense regression/classification/MLPs,
+first-order ND autograd, attention primitives, SGD/Adam, sparse×dense algebra
+and scoped JSON persistence. Broader classical estimators,
 large/deep models, ONNX, environment RL and GPU workflows still use explicit
 optional backends. See module help for usage and the live phase checklist for
 remaining device, large-model and coverage gates.

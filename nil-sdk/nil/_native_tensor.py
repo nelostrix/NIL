@@ -83,6 +83,31 @@ def same_shape_values(data, shape):
     return flat
 
 
+def _mean_values(values):
+    count = len(values)
+    try:
+        return math.fsum(values) / count
+    except OverflowError:
+        # A finite mean may have an unrepresentable intermediate sum.
+        from fractions import Fraction
+
+        return float(sum(map(Fraction, values)) / count)
+
+
+def _divisor_vjp(gradient, numerator, denominator):
+    if not gradient or not numerator:
+        return 0.0
+    grad_fraction, grad_exponent = math.frexp(gradient)
+    num_fraction, num_exponent = math.frexp(numerator)
+    den_fraction, den_exponent = math.frexp(denominator)
+    # Compute -g*a/b² without squaring or inverting b at its original scale.
+    mantissa = -(grad_fraction * num_fraction) / (den_fraction * den_fraction)
+    try:
+        return math.ldexp(mantissa, grad_exponent + num_exponent - 2 * den_exponent)
+    except OverflowError as error:
+        raise ValueError('Division gradient exceeds float64 range') from error
+
+
 class Tensor:
     def __init__(self, data, *, shape=None, requires_grad=False, dtype='float64', device='cpu'):
         if dtype != 'float64' or device != 'cpu':
@@ -98,12 +123,15 @@ class Tensor:
         self._shape = shape
         self._flat = flat
         self._data = nest(flat, shape)
-        self.dtype, self.device = 'float64', 'cpu'
         self.requires_grad, self.grad = requires_grad, None
         self._parents, self._versions, self._vjp, self._version = (), (), None, 0
 
     @property
     def data(self): return self._data
+    @property
+    def dtype(self): return 'float64'
+    @property
+    def device(self): return 'cpu'
     @property
     def shape(self): return self._shape
     @property
@@ -151,7 +179,7 @@ class Tensor:
                                            for p, g in vjp(nest(gradient, result.shape))]
         return result
 
-    def _binary(self, other, function, derivatives):
+    def _binary(self, other, function, left_vjp, right_vjp):
         if not isinstance(other, Tensor):
             shape, values = unpack(other)
             other = Tensor(values, shape=shape)
@@ -159,23 +187,34 @@ class Tensor:
         left, right = broadcast_map(self.shape, shape), broadcast_map(other.shape, shape)
         values = [function(self._flat[a], other._flat[b]) for a, b in zip(left, right)]
         a_values, b_values = self._flat, other._flat
+
+        def accumulate(g, mapping, size, derivative):
+            result = [0.] * size
+            for value, a, b, target in zip(g, left, right, mapping):
+                result[target] += derivative(value, a_values[a], b_values[b])
+            return result
+
         def backward(g):
-            ga, gb = [0.] * self.numel(), [0.] * other.numel()
-            for value, a, b in zip(g, left, right):
-                da, db = derivatives(a_values[a], b_values[b])
-                ga[a] += value * da
-                gb[b] += value * db
-            return [(self, ga), (other, gb)]
+            contributions = []
+            if self.requires_grad:
+                contributions.append((self, accumulate(g, left, self.numel(), left_vjp)))
+            if other.requires_grad:
+                contributions.append((other, accumulate(g, right, other.numel(), right_vjp)))
+            return contributions
         return Tensor._op_flat(values, shape, (self, other), backward)
 
-    def __add__(self, other): return self._binary(other, lambda a, b: a+b, lambda a, b: (1, 1))
+    def __add__(self, other):
+        return self._binary(other, lambda a, b: a + b, lambda g, a, b: g, lambda g, a, b: g)
     __radd__ = __add__
     def __neg__(self): return self * -1
-    def __sub__(self, other): return self._binary(other, lambda a, b: a-b, lambda a, b: (1, -1))
+    def __sub__(self, other):
+        return self._binary(other, lambda a, b: a - b, lambda g, a, b: g, lambda g, a, b: -g)
     def __rsub__(self, other): return -self + other
-    def __mul__(self, other): return self._binary(other, lambda a, b: a*b, lambda a, b: (b, a))
+    def __mul__(self, other):
+        return self._binary(other, lambda a, b: a * b, lambda g, a, b: g * b, lambda g, a, b: g * a)
     __rmul__ = __mul__
-    def __truediv__(self, other): return self._binary(other, lambda a, b: a/b, lambda a, b: (1/b, -a/(b*b)))
+    def __truediv__(self, other):
+        return self._binary(other, lambda a, b: a / b, lambda g, a, b: g / b, _divisor_vjp)
     def __rtruediv__(self, other):
         shape, values = unpack(other)
         return Tensor(values, shape=shape) / self
@@ -224,15 +263,26 @@ class Tensor:
         return Tensor._op_flat(values, shape, (self,), lambda g: [(self, [g[i] for i in mapping])])
 
     def mean(self, axis=None, keepdims=False):
+        if type(keepdims) is not bool: raise TypeError('keepdims must be boolean')
         axes = self._axes(axis)
-        return self.sum(axis=axis, keepdims=keepdims) / math.prod(self.shape[a] for a in axes)
+        shape, mapping = self._reduction(axes, keepdims)
+        if axis is None and self.ndim == 2 and not keepdims: shape = (1, 1)
+        groups = [[] for _ in range(math.prod(shape))]
+        for index, value in zip(mapping, self._flat): groups[index].append(value)
+        count = math.prod(self.shape[a] for a in axes)
+        values = [_mean_values(group) for group in groups]
+        return Tensor._op_flat(values, shape, (self,), lambda g: [(self, [g[i] / count for i in mapping])])
 
-    def log_softmax(self, axis=-1):
+    def _axis_groups(self, axis):
         axes = self._axes(axis)
         if len(axes) != 1: raise ValueError('Softmax requires one axis')
         shape, mapping = self._reduction(axes, False)
         groups = [[] for _ in range(math.prod(shape))]
         for i, group in enumerate(mapping): groups[group].append(i)
+        return groups, mapping
+
+    def log_softmax(self, axis=-1):
+        groups, mapping = self._axis_groups(axis)
         values = [0.] * self.numel()
         for group in groups:
             peak = max(self._flat[i] for i in group)
@@ -244,7 +294,60 @@ class Tensor:
             return [(self, [value-probabilities[i]*totals[mapping[i]] for i, value in enumerate(g)])]
         return Tensor._op_flat(values, self.shape, (self,), backward)
 
-    def softmax(self, axis=-1): return self.log_softmax(axis=axis).exp()
+    def softmax(self, axis=-1, *, mask=None):
+        """Normalize along one axis. A flat row-major bool mask uses True to retain a value."""
+        groups, mapping = self._axis_groups(axis)
+        if mask is not None:
+            if (not isinstance(mask, (list, tuple)) or len(mask) != self.numel()
+                    or any(type(active) is not bool for active in mask)):
+                raise ValueError('Softmax mask must contain one boolean per element')
+            groups = [[i for i in group if mask[i]] for group in groups]
+        probabilities = [0.] * self.numel()
+        for group in groups:
+            if not group:
+                raise ValueError('Every softmax group must retain at least one element')
+            peak = max(self._flat[i] for i in group)
+            exps = [math.exp(self._flat[i] - peak) for i in group]
+            total = sum(exps)
+            for i, exp_value in zip(group, exps):
+                probabilities[i] = exp_value / total
+
+        def backward(gradient):
+            means = [sum(gradient[i] * probabilities[i] for i in group) for group in groups]
+            weighted = []
+            for i, (probability, g) in enumerate(zip(probabilities, gradient)):
+                mean = means[mapping[i]]
+                delta = g - mean
+                weighted.append(probability * delta if math.isfinite(delta)
+                                else probability * g - probability * mean)
+            return [(self, weighted)]
+
+        return Tensor._op_flat(probabilities, self.shape, (self,), backward)
+
+    def take(self, indices, axis=0):
+        """Gather a nonempty list of integer indices along an axis. Duplicate gradients sum."""
+        if type(axis) is not int:
+            raise TypeError('Gather requires one integer axis')
+        (axis,) = self._axes(axis)
+        if not isinstance(indices, (tuple, list)) or not indices:
+            raise ValueError('Gather requires a nonempty list or tuple of indices')
+        shape = checked_shape(self.shape[:axis] + (len(indices),) + self.shape[axis+1:])
+        size = self.shape[axis]
+        if any(type(index) is not int or not -size <= index < size for index in indices):
+            raise IndexError('Gather indices must be integers within the selected axis')
+        width = math.prod(self.shape[axis+1:])
+        outer = math.prod(self.shape[:axis])
+        offsets = [(index % size) * width for index in indices]
+        mapping = [start * size * width + offset + i
+                   for start in range(outer) for offset in offsets for i in range(width)]
+
+        def backward(gradient):
+            values = [0.] * self.numel()
+            for index, value in zip(mapping, gradient):
+                values[index] += value
+            return [(self, values)]
+
+        return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward)
 
     def reshape(self, *shape):
         if len(shape) == 1 and isinstance(shape[0], (tuple, list)): shape = tuple(shape[0])
@@ -344,8 +447,23 @@ class Tensor:
 
     __matmul__ = matmul
 
-    def backward(self):
-        if self.numel() != 1 or not self.requires_grad: raise ValueError('backward requires a differentiable scalar')
+    def backward(self, gradient=None):
+        """Accumulate a first-order VJP in leaves, with an optional output seed."""
+        if not self.requires_grad:
+            raise ValueError('backward requires a differentiable tensor')
+        if gradient is None:
+            if self.numel() != 1:
+                raise ValueError('backward requires an explicit gradient seed for multiple elements')
+            seed = (1.,)
+        else:
+            if isinstance(gradient, Tensor):
+                if gradient.requires_grad:
+                    raise ValueError('The gradient seed must be constant')
+                seed_shape, seed = gradient.shape, gradient._flat
+            else:
+                seed_shape, seed = unpack(gradient)
+            if seed_shape != self.shape and not (seed_shape == () and self.numel() == 1):
+                raise ValueError('The gradient seed shape must match the output')
         order, seen, stack = [], set(), [(self, False)]
         while stack:
             node, visited = stack.pop()
@@ -355,7 +473,7 @@ class Tensor:
         for node in order:
             if tuple(p._version for p in node._parents) != node._versions:
                 raise RuntimeError('A tensor changed after this graph was constructed')
-        gradients = {self: [1.]}
+        gradients = {self: list(seed)}
         for node in reversed(order):
             if node not in gradients or node._vjp is None: continue
             for parent, values in node._vjp(gradients[node]):

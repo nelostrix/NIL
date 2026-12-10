@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "files_sha256": {
+    "measure_fp64_storage.py": "819d627d72690881b6069840d081cfd0c50b5467309f9906f3cdce4a525c5285",
+    "fp64_buffer.c": "21850c7376aee1b918bd49296c4fde9abf5001795b0cd61db8840e9a64ba7a88"
+  },
+  "sizes": {
+    "256": {
+      "tuple": {
+        "retained_traced_bytes": 5832,
+        "ingest_bytes_ns": 1407,
+        "export_bytes_ns": 582,
+        "python_sum_ns": 406
+      },
+      "array": {
+        "retained_traced_bytes": 2280,
+        "ingest_bytes_ns": 91,
+        "export_bytes_ns": 62,
+        "python_sum_ns": 1598
+      },
+      "extension": {
+        "retained_traced_bytes": 2088,
+        "ingest_bytes_ns": 53,
+        "export_bytes_ns": 63,
+        "python_sum_ns": 1594
+      }
+    },
+    "8192": {
+      "tuple": {
+        "retained_traced_bytes": 259784,
+        "ingest_bytes_ns": 53659,
+        "export_bytes_ns": 17191,
+        "python_sum_ns": 11628
+      },
+      "array": {
+        "retained_traced_bytes": 69736,
+        "ingest_bytes_ns": 632,
+        "export_bytes_ns": 609,
+        "python_sum_ns": 48200
+      },
+      "extension": {
+        "retained_traced_bytes": 65576,
+        "ingest_bytes_ns": 654,
+        "export_bytes_ns": 666,
+        "python_sum_ns": 48217
+      }
+    },
+    "100000": {
+      "tuple": {
+        "retained_traced_bytes": 3197640,
+        "ingest_bytes_ns": 665792,
+        "export_bytes_ns": 203425,
+        "python_sum_ns": 140975
+      },
+      "array": {
+        "retained_traced_bytes": 850104,
+        "ingest_bytes_ns": 9555,
+        "export_bytes_ns": 8995,
+        "python_sum_ns": 587170
+      },
+      "extension": {
+        "retained_traced_bytes": 800040,
+        "ingest_bytes_ns": 8957,
+        "export_bytes_ns": 8990,
+        "python_sum_ns": 587482
+      }
+    }
+  }
+}

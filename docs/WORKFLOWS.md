@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.3; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.4; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -16,6 +16,7 @@ or `nil.coverage.matrix()`. All APIs below resolve without optional backend impo
 | native.tensor | native | validated | none |
 | native.sparse | native | validated | none |
 | native.compiled_cpu | native | validated | none |
+| native.attention | native | experimental | none |
 | classical.supervised | integration | validated | scikit-learn |
 | classical.validation | integration | validated | scikit-learn |
 | classical.unsupervised | integration | validated | scikit-learn |
@@ -100,21 +101,21 @@ Independent dense tensors and autograd
 
 Areas: 2, 3, 9. Offline help: `nil help native`.
 
-APIs: `nil.native.Tensor`, `nil.native.fit`, `nil.native.SGD`, `nil.native.Adam`, `nil.native.save_tensor`, `nil.native.load_tensor`
+APIs: `nil.native.Tensor`, `nil.native.fit`, `nil.native.SGD`, `nil.native.Adam`, `nil.native.save_tensor`, `nil.native.load_tensor`, `nil.native.Tensor.backward`, `nil.native.Tensor.take`
 
 Input: Finite built-in numbers, nonempty rectangular lists, optional explicit shape; native model and targets for fit
 
-Output: Rank0–8 float64 CPU Tensor, matching-shape leaf gradients; fit mapping with model/history/steps
+Output: Rank0–8 float64 CPU Tensor and first-order VJPs; fit mapping with model/history/steps
 
 Limits: 100,000 elements per tensor; no zero-size dimensions or GPU operators; legacy scalar/vector normalization retained
 
 Prerequisites: No additional declared prerequisites.
 
-Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}]`
+Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}, {"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
-Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum
+Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum, local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_nd.py](../nil-sdk/tests/test_native_nd.py), [test_native_multiclass.py](../nil-sdk/tests/test_native_multiclass.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_nd.py](../nil-sdk/tests/test_native_nd.py), [test_native_multiclass.py](../nil-sdk/tests/test_native_multiclass.py), [test_native_numerics.py](../nil-sdk/tests/test_native_numerics.py)
 
 ## native.sparse
 
@@ -150,15 +151,37 @@ Input: Fresh output directory, trusted ABI-matching kernel, Tensor.matmul(kernel
 
 Output: Locally built kernel or float64 matmul result with VJPs
 
-Limits: Only explicit opt-in; Linux/CPython target; no automatic compilation or general operator acceleration
+Limits: Explicit CPython extension on verified Linux and Apple Silicon CPU targets. The C kernel covers matmul and its VJPs.
 
-Prerequisites: Linux C compiler; Matching CPython development headers
+Prerequisites: Linux or macOS C compiler; Matching CPython development headers
 
-Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}]`
+Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}, {"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
-Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum
+Recorded profiles: backend-ubuntu-latest-torch-current, backend-ubuntu-latest-torch-minimum, local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [2026-11-23-native-cpu-kernels.json](../docs/benchmarks/2026-11-23-native-cpu-kernels.json)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [2026-11-23-native-cpu-kernels.json](../docs/benchmarks/2026-11-23-native-cpu-kernels.json), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json), [test_native_cpu.py](../nil-sdk/tests/test_native_cpu.py)
+
+## native.attention
+
+CPU FP64 gather and scaled dot-product attention
+
+Areas: 2, 3, 9, 13. Offline help: `nil help native`.
+
+APIs: `nil.native.Tensor.take`, `nil.native.Tensor.softmax`, `nil.native.scaled_dot_product_attention`
+
+Input: Finite FP64 CPU tensors with sequence/feature axes and optional causal mask
+
+Output: Owned attention output with first-order VJPs through the supplied query/key/value tensors
+
+Limits: Materialized scores are subject to the 100,000-element tensor cap. Causal mode requires equal query/key lengths.
+
+Prerequisites: No additional declared prerequisites.
+
+Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
+
+Recorded profiles: local-apple-m5-native
+
+Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
 
 ## classical.supervised
 
@@ -902,3 +925,4 @@ need no numerical backend even when their reference tests ran in a Torch environ
 - **backend-ubuntu-latest-classical-current**: Python 3.12.16; Linux-7.0.0-1016-aws-x86_64-with-glibc2.43; nil-sdk=0.2.1, scikit-learn=1.9.1, numpy=2.5.5, scipy=1.18.1, pandas=3.1.1, pytest=9.2.0. [Evidence](../docs/benchmarks/2026-11-23-phase8-9-backends.json).
 - **backend-windows-latest-classical-current**: Python 3.12.10; Windows-2025Server-10.0.26100-SP0; nil-sdk=0.2.1, scikit-learn=1.9.1, numpy=2.5.5, scipy=1.18.1, pandas=3.1.1, pytest=9.2.0. [Evidence](../docs/benchmarks/2026-11-23-phase8-9-backends.json).
 - **local-vision-cpu-current**: Python 3.12.16; Linux-7.3.5-arch1-1-x86_64-with-glibc2.44; nil-sdk=0.2.1, torch=2.15.0+cpu, numpy=2.5.4, Pillow=13.0.0. [Evidence](../docs/benchmarks/2026-11-24-vision-digits.json).
+- **local-apple-m5-native**: Python 3.12.16; macOS-27.2.1-arm64 Apple M5; nil-sdk=0.2.1, Apple clang=21.0.0, torch reference=2.15.0, numpy reference=2.5.5. [Evidence](../docs/benchmarks/2026-12-10-fp64-cpu.json).
