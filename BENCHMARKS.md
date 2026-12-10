@@ -665,6 +665,33 @@ group examples differently. This benchmark measures execution and
 padding on the same dataset.
 [Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-length-buckets.json)
 
+## Native decoder key/value cache
+
+On Apple M5, a two-layer FP64 decoder processed two 40-token
+prompts and 16 subsequent tokens per stream. Both paths used
+explicit C matmul and disabled autograd. Five fresh Python 3.12.16
+processes on macOS 27.2.1 each alternated the execution order across
+six repetitions. Timing excludes the first warmup and the last
+allocation-traced repetition.
+
+| CPU path | Prefill, ms | Median continuation token, ms | Final score elements per layer | Last-token peak traced bytes |
+|---|---:|---:|---:|---:|
+| Dense prefix recomputation | 35.094 | 46.922 | 25,088 | 4,051,512 |
+| Key/value cache | 35.134 | 2.180 | 448 | 232,272 |
+
+Cached continuation was about 21.5× as fast on this fixture.
+Last-token peak traced allocations fell by 94.3%. The trace began
+after building the prefix cache and excludes its retained storage.
+The final cache held 2,688 FP64 elements across both layers.
+All measured logits matched exactly.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_decoder_cache.py \
+  --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-decoder-cache.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-native-decoder-cache.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

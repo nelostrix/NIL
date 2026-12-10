@@ -500,3 +500,21 @@ public aliasing and dtype promotion await approval.
   The offline wheel passed 186 focused tests and reproduced
   all three sequence checkpoint examples in isolated Python.
   [Benchmark evidence](BENCHMARKS.md#native-decoder-length-bucketing)
+
+## December 10, 2026 — Native cached decoder inference
+
+- Added causal chunk decoding with absolute positions and reusable
+  grouped key/value snapshots. Prefix branches remain independent.
+  Reusing a cache with another model, changed parameters, a different
+  batch size or a different kernel raises an error.
+- Tested dense parity for tied and untied models with one, two and
+  four key/value heads, including multi-token chunks and 30 seeded
+  randomized chunk schedules. A three-stream, 100-token case
+  succeeded in chunks despite exceeding its dense score budget.
+- The full macOS suite passed 1,533 tests with 53 skips. The
+  offline SDK passed 192 focused tests and verified cached logits
+  against dense inference in isolated Python.
+- With the same C matmul path on Apple M5, cached continuation
+  took 2.180 ms per token against 46.922 ms for dense prefix
+  recomputation. All matched logits were exact.
+  [Benchmark evidence](BENCHMARKS.md#native-decoder-keyvalue-cache)

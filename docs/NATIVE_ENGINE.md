@@ -414,8 +414,7 @@ store `kv_heads`. Both formats load through `nil.native.load`.
 `nil.native.save(..., optimizer=...)`
 also stores matching Adam or SGD state. The caller supplies the next
 batch in the same order for exact continuation. Data-loader and
-random-generator state are outside this checkpoint. Incremental
-decoding and a key/value cache remain open. The synthetic
+random-generator state are outside this checkpoint. The synthetic
 example's training accuracy measures its training batch.
 
 `nil.native.Module` provides explicit `register_parameter` and
@@ -426,6 +425,38 @@ supplies its own computation and can transfer weights with
 `parameter_state_dict()` and `load_parameter_state_dict()` on an
 already constructed instance. `nil.native.load()` reconstructs the
 built-in formats.
+
+## Cached native decoder inference
+
+`CausalLM.decode(tokens, cache=None, kernel=None)` returns logits for
+the supplied token chunk and a new key/value cache. Start with a
+prompt, then pass the returned cache and only the new tokens.
+Chunks can contain more than one token. The causal mask and position
+embeddings use the chunk's absolute position. The cache stores
+key/value heads once per group.
+
+```python
+from nil import native as n
+
+model = n.CausalLM(8, 8, 4, kv_heads=2, max_length=16, seed=7)
+prompt_logits, cache = model.decode([[1, 3, 2]])
+next_token = max(range(8), key=prompt_logits.data[0][-1].__getitem__)
+next_logits, cache = model.decode([[next_token]], cache)
+```
+
+Cache snapshots support separate continuations from the same
+prefix. Use the same decoder instance, unchanged parameters,
+batch size, and execution kernel. The output has no autograd
+history. The cache stays in memory and exposes its `length`,
+`batch_size`, and number of stored FP64 `elements`. Synchronize
+parameter changes externally when serving concurrent requests.
+
+The score workspace scales with chunk length times context length.
+The cache copies accumulated keys and values when a chunk extends
+it. It has a 100,000-element aggregate limit in addition to the
+native tensor and configured model length limits. Dense training
+attention, persistent cache serialization and paged cache storage
+remain separate work.
 
 ## Resumable native minibatch training
 

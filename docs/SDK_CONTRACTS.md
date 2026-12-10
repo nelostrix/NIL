@@ -76,6 +76,10 @@ configuration for grouped attention. Both use the existing native
 JSON envelope. Stable dotted names and
 registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
+Experimental `CausalLM.decode` returns inference logits and an
+in-memory cache bound to one model instance and parameter version.
+The native model checkpoint stores the model parameters.
+[Cached decoder contract](NATIVE_ENGINE.md#cached-native-decoder-inference)
 Native model, tensor, and sparse saves exclusively publish a
 complete, synced JSON file. An existing destination raises
 `FileExistsError`. A failure after publication can leave the

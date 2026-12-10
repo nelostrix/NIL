@@ -70,6 +70,8 @@ backends are faster for large arrays. Stale graphs reject mutation before backwa
 `CausalLM(vocab_size, width, heads, max_length=..., layers=...)`
 accepts batches of integer token rows. It supports tied embeddings,
 causal attention and JSON checkpoint continuation with Adam or SGD.
+For inference, use `logits, cache = model.decode(tokens)` and
+pass that cache with only new tokens on the next call.
 Use `SequenceTrainer` for shuffled minibatches and step decay.
 Mixed-length rows are supported when each token row matches its
 target row. The loss averages over real target tokens.

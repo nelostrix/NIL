@@ -4,10 +4,12 @@ import math
 from pathlib import Path
 import random
 from sys import float_info
+from weakref import ref
 
 from ._native_artifact import load_json as _load_json, save_json as _save_json
 from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
+from ._native_decode import _append_cache, _DecoderCache, _inference
 from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
 from ._native_module import Module
@@ -41,32 +43,39 @@ def mse(prediction,target): return ((prediction-target)**2).mean()
 
 def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None):
     """Native CPU attention over the last two axes with broadcast leading dimensions."""
+    return _scaled_attention(query, key, value, causal=causal, kernel=kernel, past=0)
+
+
+def _scaled_attention(query, key, value, *, causal, kernel, past):
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 2 for tensor in (query, key, value)):
         raise ValueError('Attention needs native tensors with sequence and feature axes')
     if type(causal) is not bool:
         raise TypeError('causal must be boolean')
     if query.shape[-1] != key.shape[-1] or key.shape[-2] != value.shape[-2]:
         raise ValueError('Attention query/key depth and key/value length must match')
-    if causal and query.shape[-2] != key.shape[-2]:
+    if causal and past + query.shape[-2] != key.shape[-2]:
         raise ValueError('Native causal attention requires equal query and key lengths')
     scores = query.matmul(key.transpose(-2, -1), kernel=kernel) / math.sqrt(query.shape[-1])
     mask = None
-    if causal:
-        length = query.shape[-2]
-        mask = [key_index <= query_index for query_index in range(length)
-                for key_index in range(length)] * math.prod(scores.shape[:-2])
+    if causal and (past == 0 or query.shape[-2] > 1):
+        mask = [key_index <= past + query_index for query_index in range(query.shape[-2])
+                for key_index in range(key.shape[-2])] * math.prod(scores.shape[:-2])
     return scores.softmax(mask=mask).matmul(value, kernel=kernel)
 
 
 def grouped_query_attention(query, key, value, *, causal=False, kernel=None):
     """Attention over contiguous groups of query heads sharing one key/value head."""
+    return _grouped_attention(query, key, value, causal=causal, kernel=kernel, past=0)
+
+
+def _grouped_attention(query, key, value, *, causal, kernel, past):
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 3 for tensor in (query, key, value)):
         raise ValueError('Grouped attention needs native tensors with head, sequence and feature axes')
     heads, kv_heads = query.shape[-3], key.shape[-3]
     if kv_heads != value.shape[-3] or heads % kv_heads:
         raise ValueError('Grouped attention needs matching key/value heads that divide the query heads')
     if heads == kv_heads:
-        return scaled_dot_product_attention(query, key, value, causal=causal, kernel=kernel)
+        return _scaled_attention(query, key, value, causal=causal, kernel=kernel, past=past)
 
     leading = broadcast_shape(broadcast_shape(query.shape[:-3], key.shape[:-3]), value.shape[:-3])
     if len(leading) + 4 > 8:
@@ -81,7 +90,7 @@ def grouped_query_attention(query, key, value, *, causal=False, kernel=None):
     q = query.reshape(*query.shape[:-3], kv_heads, heads // kv_heads, *query.shape[-2:])
     k = key.reshape(*key.shape[:-2], 1, *key.shape[-2:])
     v = value.reshape(*value.shape[:-2], 1, *value.shape[-2:])
-    attended = scaled_dot_product_attention(q, k, v, causal=causal, kernel=kernel)
+    attended = _scaled_attention(q, k, v, causal=causal, kernel=kernel, past=past)
     return attended.reshape(*leading, heads, *attended.shape[-2:])
 
 
@@ -436,18 +445,31 @@ class _CausalBlock(Module):
         self.register_module('expand', Linear(width, hidden_width, seed=rng.getrandbits(64)))
         self.register_module('contract', Linear(hidden_width, width, seed=rng.getrandbits(64)))
 
-    def __call__(self, values, *, kernel):
+    def _project_attention(self, values, kernel):
         batch, length, width = values.shape
         head_width = width // self.heads
         normalized = self.attention_norm(values)
-        q, k, v = [project(normalized, kernel=kernel).reshape(batch, length, heads, head_width)
-                   .permute(0, 2, 1, 3) for project, heads in
-                   ((self.query, self.heads), (self.key, self.kv_heads), (self.value, self.kv_heads))]
-        attention = grouped_query_attention(q, k, v, causal=True, kernel=kernel)
+        return tuple(project(normalized, kernel=kernel).reshape(batch, length, heads, head_width).permute(0, 2, 1, 3)
+                     for project, heads in
+                     ((self.query, self.heads), (self.key, self.kv_heads), (self.value, self.kv_heads)))
+
+    def _finish(self, values, attention, kernel):
+        batch, length, width = values.shape
         merged = attention.permute(0, 2, 1, 3).reshape(batch, length, width)
         residual = values + self.projection(merged, kernel=kernel)
         hidden = self.expand(self.feedforward_norm(residual), kernel=kernel).tanh()
         return residual + self.contract(hidden, kernel=kernel)
+
+    def __call__(self, values, *, kernel):
+        q, k, v = self._project_attention(values, kernel)
+        return self._finish(values, grouped_query_attention(q, k, v, causal=True, kernel=kernel), kernel)
+
+    def _decode(self, values, cached, past, kernel):
+        q, k, v = self._project_attention(values, kernel)
+        if cached is not None:
+            k, v = _append_cache(cached[0], k), _append_cache(cached[1], v)
+        attention = _grouped_attention(q, k, v, causal=True, kernel=kernel, past=past)
+        return self._finish(values, attention, kernel), (k, v)
 
 
 class CausalLM(Module):
@@ -510,14 +532,22 @@ class CausalLM(Module):
                                 config['heads'] * length) > _MAX_ELEMENTS:
             raise ValueError('Token batch exceeds the native activation budget')
 
-    def _prepare_tokens(self, tokens):
+    def _prepare_tokens(self, tokens, *, cache_length=None):
         if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
             raise ValueError('CausalLM expects a nonempty batch of token rows')
         batch, length = len(tokens), len(tokens[0])
         config = self._config
         if not 0 < length <= config['max_length']:
             raise ValueError('Token row length must be within the configured maximum')
-        self._check_activation_budget(batch, length)
+        if cache_length is None:
+            self._check_activation_budget(batch, length)
+        else:
+            total = cache_length + length
+            if total > config['max_length']:
+                raise ValueError('Decoder cache exceeds the configured maximum sequence length')
+            if batch * length * max(config['vocab_size'], config['width'], config['hidden_width'],
+                                    config['heads'] * total) > _MAX_ELEMENTS:
+                raise ValueError('Decoder chunk exceeds the native activation budget')
         flat = []
         for row in tokens:
             if not isinstance(row, (tuple, list)) or len(row) != length:
@@ -531,10 +561,48 @@ class CausalLM(Module):
         values = self.embedding.take(flat).reshape(batch, length, self._config['width']) + self.position[:length]
         for name in self._blocks:
             values = getattr(self, name)(values, kernel=kernel)
+        return self._project_logits(values, kernel)
+
+    def _project_logits(self, values, kernel):
         normalized = self.final_norm(values)
         if self._config['tie_weights']:
             return normalized.matmul(self.embedding.T, kernel=kernel) + self.output_bias
         return self.output(normalized, kernel=kernel)
+
+    def _parameter_versions(self):
+        return tuple((ref(tensor), tensor._version) for tensor in self.parameters())
+
+    def decode(self, tokens, cache=None, *, kernel=None):
+        """Return inference logits and a reusable cache for the supplied token chunk."""
+        versions = self._parameter_versions()
+        if cache is not None:
+            if not isinstance(cache, _DecoderCache) or cache._model() is not self:
+                raise ValueError('Expected a cache from this native decoder instance')
+            if cache._versions != versions:
+                raise ValueError('Decoder parameters changed since the cache was created')
+            if cache._kernel is not kernel:
+                raise ValueError('Decoder cache requires the same execution kernel')
+        past = 0 if cache is None else cache.length
+        batch, length, flat = self._prepare_tokens(tokens, cache_length=past)
+        if cache is not None and cache.batch_size != batch:
+            raise ValueError('Decoder cache batch size differs from the new token chunk')
+        config = self._config
+        elements = (2 * len(self._blocks) * batch * (past + length)
+                    * (config['width'] // config['heads']) * config.get('kv_heads', config['heads']))
+        if elements > _MAX_ELEMENTS:
+            raise ValueError('Decoder cache exceeds the native 100,000-element budget')
+        blocks = []
+        with _inference():
+            values = self.embedding.take(flat).reshape(batch, length, config['width'])
+            values = values + self.position[past:past + length]
+            for index, name in enumerate(self._blocks):
+                previous = None if cache is None else cache._blocks[index]
+                values, state = getattr(self, name)._decode(values, previous, past, kernel)
+                blocks.append(state)
+            logits = self._project_logits(values, kernel)
+        if self._parameter_versions() != versions:
+            raise RuntimeError('Decoder parameters changed during cached inference')
+        return logits, _DecoderCache(past + length, batch, elements, ref(self), versions, kernel, tuple(blocks))
 
     def state_dict(self):
         return {'format': self._checkpoint_format, 'dtype': 'float64', 'device': 'cpu',

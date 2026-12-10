@@ -62,6 +62,7 @@ acceptance gates pass on the stated targets.
 - [ ] Extend checkpoint resume to streaming datasets and additional schedulers. Validate power-loss behavior and publication on additional filesystems and Windows.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
 - [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
+- [x] Add cached causal decoder inference with exact chunk offsets, reusable prefix branches and explicit cache budgets.
 - [x] Build native grouped and depthwise 2D convolution, verify gradients and checkpoints, and train a dependency-free synthetic CNN.
 - [x] Stream convolution patches through bounded tiles, recompute tiles in backward and verify execution beyond the old patch cap.
 - [x] Add native GRU and LSTM steps and scans. Verify explicit state handoff, first-order derivatives, checkpoint continuation and a dependency-free sequence classifier.
@@ -84,6 +85,7 @@ acceptance gates pass on the stated targets.
 
 ### Phase 6 — Memory
 
+- [x] Bound the cached decoder score workspace by chunk length times context length. Measure retained cache and decode workspace separately.
 - [x] Bound native convolution's patch workspace and recompute patches in backward. Measure retained and peak allocations against the previous native implementation.
 - [ ] Expose native storage and transfer statistics. Prioritize lifetime/reuse, pooling and fragmentation measurements.
 - [ ] Validate activation checkpointing, accumulation, precision, quantization, efficient attention and optimizer-state compression as distinct numerical contracts.

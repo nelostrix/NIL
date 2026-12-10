@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.25",
+  "matrix_version": "2026.12.10.26",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -760,6 +760,29 @@
                    "nil-sdk/tests/test_native_artifact.py",
                    "nil-sdk/tests/test_native_grouped_attention.py",
                    "nil-sdk/examples/native_attention.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.cached_decoder",
+      "title": "Native causal decoder with reusable key/value cache",
+      "area_ids": [3, 6, 9, 13],
+      "api": ["nil.native.CausalLM.decode"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Rectangular token chunks and optional cache from the same model and execution kernel"
+      },
+      "outputs": {
+        "description": "Inference-only logits and a reusable prefix cache"
+      },
+      "limits": [
+        "CPU FP64. Configured model length, decoder chunk and aggregate cache budgets apply."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_decode.py"],
       "help": "native"
     },
     {
