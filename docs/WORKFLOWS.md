@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.9; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.10; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -250,7 +250,7 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
 Recorded profiles: local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jvp.py](../nil-sdk/tests/test_native_jvp.py), [test_native_softmax_tails.py](../nil-sdk/tests/test_native_softmax_tails.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_jvp.py](../nil-sdk/tests/test_native_jvp.py), [test_native_softmax_tails.py](../nil-sdk/tests/test_native_softmax_tails.py), [test_native_log_softmax_tails.py](../nil-sdk/tests/test_native_log_softmax_tails.py)
 
 ## classical.supervised
 

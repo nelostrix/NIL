@@ -243,6 +243,35 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_softmax.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-softmax.json)
 
+## Log-softmax derivative stability
+
+This Apple M5 benchmark uses the same 64×128 normal-range FP64
+fixture as softmax. Each step evaluates log-softmax and either its
+seeded backward pass or its complete native JVP. Each mode ran in
+five fresh `python -S` processes, with three warmups and 11 timed
+runs per process. The table reports the median of the process
+medians. Every process checked the result against an independent
+scalar reference. The baseline was commit `b7ce1c1`.
+
+| Path | Before, ms | After, ms |
+|---|---:|---:|
+| Log-softmax VJP | 3.121 | 3.501 |
+| Log-softmax JVP | 4.899 | 5.194 |
+
+The finite-range and cancellation checks add about 12% to this VJP
+step and 6% to the JVP step. An initial implementation measured
+4.122 ms and 5.892 ms. The normal-range path and contiguous slices
+reduced that overhead while keeping the extreme-case checks.
+The existing 128×128 categorical cross-entropy fixture measured
+4.218 ms before sharing the normalizer and 4.187 ms afterward.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_softmax.py \
+  --operation log-softmax --mode jvp --output /tmp/nil-log-softmax.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-log-softmax.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

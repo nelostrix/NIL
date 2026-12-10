@@ -159,3 +159,15 @@ At a margin of 40 the dominant log probability rounds to zero.
 Equal logits with seed [1.7e308, 1.7e308] also overflow the VJP's
 intermediate sum even though the correct result is zero.
 [Softmax regression tests](nil-sdk/tests/test_native_softmax_tails.py)
+
+### Log-softmax follow-up
+
+The three reproduced log-softmax failures now pass on Apple Silicon.
+Log-softmax and categorical cross-entropy share a shifted log
+normalizer that retains the dominant log-probability tail. Log-softmax
+scales the VJP sum before multiplication and uses the complementary
+mass at a dominant class. Both derivative modes preserve weighted
+tails and raise for genuinely unrepresentable derivatives. Independent
+Decimal checks cover both adjoints, shaped axis groups and an
+unchanged gradient after failed accumulation.
+[Log-softmax regressions](nil-sdk/tests/test_native_log_softmax_tails.py)

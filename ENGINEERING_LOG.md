@@ -179,3 +179,28 @@ public aliasing and dtype promotion await approval.
   Python. All 32 softmax, attention and forward-mode tests passed
   against that installed wheel. The full macOS SDK suite passed
   1,417 tests with 53 skips.
+
+## December 10, 2026 — Stable log-softmax normalization
+
+- Unified categorical cross-entropy and log-softmax normalization.
+  In the original margin-40 case, the largest log probability is now
+  about -4.248e-18. The margin-800 seeded derivatives recover the
+  approximately 3.668e-40 terms, and the equal-logit VJP returns zeros
+  for two equal 1.7e308 seed entries.
+- Added range-aware seed scaling, direct complementary derivatives and
+  an isolated Decimal fallback for severe cancellation. Log-softmax
+  keeps shifted row state for differentiation and computes its
+  probabilities when used. The pure forward path retains no derivative
+  state. Last-axis reads and writes use contiguous slices.
+- The Decimal regression suite covers arbitrary axis groups, exact and
+  subnormal results and atomic failure. A separate 480-direction
+  stress run stayed within the stated tolerance on the verified cases.
+- On the matched 64×128 workload, the VJP ran in 3.501 ms against
+  3.121 ms before, and the JVP ran in 5.194 ms against 4.899 ms.
+  [Timing and correctness evidence](BENCHMARKS.md#log-softmax-derivative-stability)
+- An offline wheel install verified the three original failures in
+  isolated Python. All 64 focused installed tests passed, and the
+  full macOS SDK suite passed 1,432 tests with 53 skips.
+- A Jacobian preflight matched forward columns and reverse rows for a
+  broadcast model with 2×4 and 2×2 input blocks, preserving both
+  original leaf gradients. Public Jacobian assembly remains open.

@@ -7,7 +7,8 @@ from sys import float_info
 
 from ._native_einsum import einsum
 from ._native_tensor import (
-    Tensor, _has_tangent, _mean_values, _weighted_exp, custom_vjp, jvp, nest, same_shape_values, unpack,
+    Tensor, _has_tangent, _log_normalizer, _mean_values, _weighted_exp,
+    custom_vjp, jvp, nest, same_shape_values, unpack,
 )
 
 _MAX_ELEMENTS=100000
@@ -117,22 +118,14 @@ def cross_entropy(logits,targets):
     rows = []
     for start, label in zip(range(0, logits.numel(), classes), labels):
         scores = logits._flat[start:start + classes]
-        peak_index = max(range(classes), key=scores.__getitem__)
-        peak = scores[peak_index]
-        shifts = [score - peak for score in scores]
-        competitors = shifts[:peak_index] + shifts[peak_index + 1:]
-        tail_peak = max(competitors, default=-math.inf)
-        # Keep the tail scaled until its contribution to the loss or VJP is needed.
-        tail_mass = (math.fsum(math.exp(shift - tail_peak) for shift in competitors)
-                     if tail_peak != -math.inf else 1.)
-        tail = _weighted_exp(1., tail_peak, tail_mass)
+        shifts, peak_index, tail_peak, tail_mass, tail = _log_normalizer(scores)
         normalizer = math.log1p(tail)
         gap = -shifts[label]
         if math.isinf(gap):
             # An oversized row can still have a representable batch mean.
             from fractions import Fraction
 
-            gap = Fraction(peak) - Fraction(scores[label])
+            gap = Fraction(scores[peak_index]) - Fraction(scores[label])
             normalizer = Fraction(normalizer)
         terms.append(gap + normalizer)
         if logits.requires_grad or _has_tangent(logits):

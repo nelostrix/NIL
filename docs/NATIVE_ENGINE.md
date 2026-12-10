@@ -142,10 +142,13 @@ operations inside it. Reading active values with `data`, `item()` or
 value. Nested differentiation, Jacobian materialization and higher-order
 gradients remain open.
 
-The standalone softmax JVP and VJP preserve representable derivatives
-when a probability rounds to zero, including masked softmax. The
-log-softmax tangent and pullback still have this underflow limit at
-extreme margins.
+Standalone softmax and log-softmax preserve representable seeded
+derivatives when a probability rounds to zero. Softmax also handles
+masked rows. Log-softmax and categorical cross-entropy share a
+shifted normalization that retains small log-probability corrections.
+Log-softmax scales extreme directions before its reductions and uses
+local high precision for severe cancellation. Outputs outside FP64
+range still raise an error.
 
 To compose a custom operator with `jvp`, supply
 `pushforward(directions, inputs, output)` to `custom_vjp`. It receives

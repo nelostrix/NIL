@@ -158,17 +158,39 @@ def _activation_vjp(gradient, exponent, scale):
     return gradient * (scale * tail / (1 + tail) ** 2)
 
 
-def _softmax_decimal_derivative(seeds, indexes, pivot, logits, output):
+def _log_normalizer(scores):
+    pivot = max(range(len(scores)), key=scores.__getitem__)
+    peak = scores[pivot]
+    shifts = [score - peak for score in scores]
+    competitors = shifts[:pivot] + shifts[pivot + 1:]
+    tail_peak = max(competitors, default=-math.inf)
+    if tail_peak >= -700.:
+        tail = math.fsum(math.exp(shift) for shift in competitors)
+        return shifts, pivot, 0., tail, tail
+    tail_mass = (math.fsum(math.exp(shift - tail_peak) for shift in competitors)
+                 if tail_peak != -math.inf else 1.)
+    tail = _weighted_exp(1., tail_peak, tail_mass)
+    return shifts, pivot, tail_peak, tail_mass, tail
+
+
+@contextmanager
+def _decimal_normalization(seeds, scores, peak):
     # The full FP64 range spans 632 decimal digits. Keep both ends when
     # restoring a shared scale would discard the smallest directions.
     from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
 
     with localcontext(Context(prec=800, rounding=ROUND_HALF_EVEN, Emin=-999999,
                               Emax=999999, traps=[])):
-        peak = Decimal.from_float(logits[pivot])
-        weights = [(Decimal.from_float(logits[i]) - peak).exp() for i in indexes]
+        peak = Decimal.from_float(peak)
+        weights = [(Decimal.from_float(score) - peak).exp() for score in scores]
         total = sum(weights)
         directions = list(map(Decimal.from_float, seeds))
+        yield directions, weights, total
+
+
+def _softmax_decimal_derivative(seeds, indexes, pivot, logits, output):
+    with _decimal_normalization(seeds, (logits[i] for i in indexes), logits[pivot]) as row:
+        directions, weights, total = row
         mean = sum(value * weight for value, weight in zip(directions, weights)) / total
         for i, direction, weight in zip(indexes, directions, weights):
             output[i] = float((direction - mean) * (weight / total))
@@ -241,6 +263,113 @@ def _softmax_row_derivative(gradient, indexes, pivot, logits, probabilities, inv
             output[pivot] = math.ldexp(-lifted * inverse, -64 - exponent)
         else:
             output[pivot] = weighted(pivot, -math.fsum(terms), restore)
+
+
+def _log_softmax_decimal_derivative(seeds, scores, pivot, transpose):
+    with _decimal_normalization(seeds, scores, scores[pivot]) as row:
+        directions, weights, total = row
+        if transpose:
+            direction_sum = sum(directions)
+            return [float(g - direction_sum * (w / total)) for g, w in zip(directions, weights)]
+        mean = sum(g * w for g, w in zip(directions, weights)) / total
+        return [float(g - mean) for g in directions]
+
+
+def _log_softmax_row_derivative(seeds, indexes, logits, normalization, transpose):
+    shifts, pivot, tail_peak, tail_mass, tail = normalization
+    width = len(seeds)
+    low, high = min(seeds), max(seeds)
+    magnitude = max(abs(low), abs(high))
+    if not math.isfinite(magnitude):
+        raise ValueError('Log-softmax derivative requires a finite direction')
+    if width == 1 or not magnitude or (not transpose and low == high):
+        return [0.] * width
+
+    def precise():
+        return _log_softmax_decimal_derivative(seeds, [logits[i] for i in indexes], pivot, transpose)
+
+    # Reserve space for the unweighted reverse sum or the centered forward
+    # differences. Lift tiny seeds so the final scaling does the rounding.
+    limit = float_info.max / (4 * width if transpose else 4)
+    exponent = 0
+    if magnitude > limit:
+        exponent = -2 - ((width - 1).bit_length() if transpose else 0)
+        if any(0 < abs(seed) < math.ldexp(float_info.min, -exponent) for seed in seeds):
+            return precise()
+    elif magnitude < 2**-958:
+        exponent = 64
+    scaled = [math.ldexp(seed, exponent) for seed in seeds] if exponent else seeds
+    inverse = 1 / (1 + tail)
+    restore = math.ldexp(1., -exponent)
+    probabilities = [math.exp(shift) * inverse for shift in shifts]
+    centered = None
+    if not transpose:
+        # Sterbenz subtraction removes a large common offset in close seeds.
+        anchor = scaled[pivot] if low >= high * .5 or high <= low * .5 else 0.
+        centered = [direction - anchor for direction in scaled] if anchor else scaled
+
+    if not exponent and tail > 1. and min(shifts) >= -680.:
+        if transpose:
+            total = math.fsum(scaled)
+            expected = [p * total for p in probabilities]
+            residual = [g - weight for g, weight in zip(scaled, expected)]
+            cancelled = any(weight and abs(delta) <= abs(weight) * 2.**-40
+                            for delta, weight in zip(residual, expected))
+        else:
+            mean = math.fsum(direction * p for direction, p in zip(centered, probabilities))
+            residual = [direction - mean for direction in centered]
+            threshold = abs(mean) * 2.**-40
+            cancelled = threshold and any(abs(delta) <= threshold for delta in residual)
+        return precise() if cancelled else residual
+
+    def weighted(i, value, scale=1.):
+        p = probabilities[i]
+        if p >= float_info.min:
+            return value * (p * scale)
+        return _weighted_exp(value, shifts[i], inverse * scale)
+
+    if transpose:
+        total = math.fsum(scaled)
+        result = []
+        for i, value in enumerate(scaled):
+            if i == pivot:
+                # (1 - p_max) * g_max - p_max * sum(other g), retaining
+                # the first term even when the dominant p rounds to one.
+                others = math.fsum(scaled[:pivot] + scaled[pivot + 1:])
+                if not others:
+                    result.append(_weighted_exp(value, tail_peak, tail_mass * inverse * restore))
+                    continue
+                left = _weighted_exp(value, tail_peak, tail_mass * inverse)
+                right = inverse * others
+            elif not value:
+                result.append(-weighted(i, total, restore))
+                continue
+            else:
+                left, right = value, weighted(i, total)
+            delta = left - right
+            if ((right and abs(delta) <= abs(right) * 2.**-40)
+                    or (exponent < 0 and abs(left) < float_info.min and abs(right) < float_info.min)):
+                return precise()
+            result.append(math.ldexp(delta, -exponent))
+        return result
+
+    mean = math.fsum(weighted(i, direction) for i, direction in enumerate(centered))
+    threshold = abs(mean) * 2.**-40
+    deltas = [direction - mean for direction in centered]
+    if ((threshold and any(abs(delta) <= threshold for delta in deltas))
+            or (abs(mean) < float_info.min and min(shifts) < -700)):
+        return precise()
+    if inverse >= .5:
+        # The peak's direction can be close to the weighted mean even
+        # when the remaining directions span a wide range.
+        anchor = scaled[pivot]
+        terms = [weighted(i, anchor - direction) for i, direction in enumerate(scaled) if i != pivot]
+        complement = math.fsum(terms)
+        low, high = min(terms), max(terms)
+        if low < 0. < high and abs(complement) <= max(-low, high) * 2.**-40:
+            return precise()
+        deltas[pivot] = complement
+    return [math.ldexp(delta, -exponent) for delta in deltas]
 
 
 def _check_saved_versions(nodes):
@@ -574,38 +703,54 @@ class Tensor:
         return Tensor._op_flat(reduce(self._flat), shape, (self,),
                                lambda g: [(self, [g[i] / count for i in mapping])], jvp=reduce)
 
-    def _axis_groups(self, axis, *, include_mapping=True):
+    def _axis_groups(self, axis):
         axes = self._axes(axis)
         if len(axes) != 1: raise ValueError('Softmax requires one axis')
         if axes[0] == self.ndim - 1:
             width = self.shape[-1]
-            groups = [range(start, start + width) for start in range(0, self.numel(), width)]
-            mapping = [i // width for i in range(self.numel())] if include_mapping else None
-            return groups, mapping
+            return [range(start, start + width) for start in range(0, self.numel(), width)]
         shape, mapping = self._reduction(axes, False)
         groups = [[] for _ in range(math.prod(shape))]
         for i, group in enumerate(mapping): groups[group].append(i)
-        return groups, mapping if include_mapping else None
+        return groups
 
     def log_softmax(self, axis=-1):
-        groups, mapping = self._axis_groups(axis)
-        values = [0.] * self.numel()
+        groups = self._axis_groups(axis)
+        logits = self._flat
+        values = [0.] * len(logits)
+        needs_derivative = self.requires_grad or _has_tangent(self)
+        rows = []
         for group in groups:
-            peak = max(self._flat[i] for i in group)
-            normalizer = math.log(sum(math.exp(self._flat[i]-peak) for i in group))
-            for i in group: values[i] = self._flat[i]-peak-normalizer
-        probabilities = [math.exp(value) for value in values]
-        def backward(g):
-            totals = [sum(g[i] for i in group) for group in groups]
-            return [(self, [value-probabilities[i]*totals[mapping[i]] for i, value in enumerate(g)])]
-        def propagate(direction):
-            means = [math.fsum(direction[i] * probabilities[i] for i in group) for group in groups]
-            return [value - means[mapping[i]] for i, value in enumerate(direction)]
-        return Tensor._op_flat(values, self.shape, (self,), backward, jvp=propagate)
+            scores = logits[group.start:group.stop] if isinstance(group, range) else [logits[i] for i in group]
+            normalization = _log_normalizer(scores)
+            shifts, _, _, _, tail = normalization
+            normalizer = math.log1p(tail)
+            if isinstance(group, range):
+                values[group.start:group.stop] = [shift - normalizer for shift in shifts]
+            else:
+                for i, shift in zip(group, shifts):
+                    values[i] = shift - normalizer
+            if needs_derivative:
+                rows.append(normalization)
+
+        def propagate(gradient, *, transpose=False):
+            output = [0.] * len(values)
+            for group, normalization in zip(groups, rows):
+                seeds = gradient[group.start:group.stop] if isinstance(group, range) else [gradient[i] for i in group]
+                row = _log_softmax_row_derivative(seeds, group, logits, normalization, transpose)
+                if isinstance(group, range):
+                    output[group.start:group.stop] = row
+                else:
+                    for i, value in zip(group, row):
+                        output[i] = value
+            return output
+
+        return Tensor._op_flat(values, self.shape, (self,),
+                               lambda g: [(self, propagate(g, transpose=True))], jvp=propagate)
 
     def softmax(self, axis=-1, *, mask=None):
         """Normalize along one axis. A flat row-major bool mask uses True to retain a value."""
-        groups, _ = self._axis_groups(axis, include_mapping=False)
+        groups = self._axis_groups(axis)
         if mask is not None:
             if (not isinstance(mask, (list, tuple)) or len(mask) != self.numel()
                     or any(type(active) is not bool for active in mask)):

@@ -1,4 +1,4 @@
-"""Measure normal-range FP64 softmax VJPs and JVPs on the host CPU."""
+"""Measure normal-range FP64 normalization and derivatives on the host CPU."""
 
 import argparse
 import json
@@ -15,9 +15,13 @@ from nil import native as n
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("jvp", "vjp"), required=True)
+    parser.add_argument("--operation", choices=("softmax", "log-softmax"), default="softmax")
     parser.add_argument("--masked", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    logarithmic = args.operation == "log-softmax"
+    if logarithmic and args.masked:
+        parser.error("--masked applies only to softmax")
     shape = (64, 128)
     rng = Random(2026)
     size = math.prod(shape)
@@ -28,7 +32,7 @@ def main():
     gradient = n.Tensor(seeds, shape=shape)
 
     def normalize(x):
-        return x.softmax(mask=mask)
+        return x.log_softmax() if logarithmic else x.softmax(mask=mask)
 
     def step():
         if args.mode == "jvp":
@@ -55,13 +59,22 @@ def main():
         total = math.fsum(exps)
         probabilities = [value / total for value in exps]
         weighted = math.fsum(p * seeds[i] for p, i in zip(probabilities, positions))
-        expected = [p * (seeds[i] - weighted) for p, i in zip(probabilities, positions)]
-        error = max(error, *(abs(a - b) for a, b in zip(output[row], probabilities)),
+        if logarithmic:
+            normalized = [raw[i] - math.log(total) for i in positions]
+            if args.mode == "vjp":
+                seed_sum = math.fsum(seeds[i] for i in positions)
+                expected = [seeds[i] - p * seed_sum for p, i in zip(probabilities, positions)]
+            else:
+                expected = [seeds[i] - weighted for i in positions]
+        else:
+            normalized = probabilities
+            expected = [p * (seeds[i] - weighted) for p, i in zip(probabilities, positions)]
+        error = max(error, *(abs(a - b) for a, b in zip(output[row], normalized)),
                     *(abs(a - b) for a, b in zip(derivative[row], expected)))
     if error > 1e-12:
         raise ValueError("Softmax or its directional derivative differs from the scalar reference")
     result = {
-        "schema_version": 1, "mode": args.mode, "shape": shape, "masked": args.masked,
+        "schema_version": 1, "mode": args.mode, "operation": args.operation, "shape": shape, "masked": args.masked,
         "dtype": "float64", "device": "cpu", "platform": platform.platform(),
         "python": platform.python_version(), "max_abs_error": error,
         "median_ns": median(samples), "samples_ns": samples,
