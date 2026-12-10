@@ -23,12 +23,13 @@ def _variable_data():
             [row[:length] for row, length in zip(targets, lengths)])
 
 
-def _trainer(optimizer_type, *, kernel=None, data=None, bucket_by_length=False):
+def _trainer(optimizer_type, *, kernel=None, data=None, bucket_by_length=False, attention_tile_rows=None):
     tokens, targets = _batch_data() if data is None else data
     model = n.CausalLM(6, 8, 4, kv_heads=2, max_length=4, tie_weights=True, seed=7)
     optimizer = optimizer_type(model.parameters(), lr=.04)
     return n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=2, seed=13,
-                             decay_every=2, decay_factor=.5, bucket_by_length=bucket_by_length, kernel=kernel)
+                             decay_every=2, decay_factor=.5, bucket_by_length=bucket_by_length,
+                             attention_tile_rows=attention_tile_rows, kernel=kernel)
 
 
 @pytest.mark.parametrize('optimizer_type', [n.Adam, n.SGD])
@@ -194,12 +195,49 @@ def test_sorted_buckets_can_fit_when_worst_case_padding_exceeds_budget():
     assert trainer.step() > 0
 
 
+def test_tiled_training_checkpoint_restores_execution_and_bucketing(tmp_path):
+    data = _variable_data()
+    trainer = _trainer(n.Adam, data=data, bucket_by_length=True, attention_tile_rows=2)
+    for _ in range(4):
+        trainer.step()
+    checkpoint = trainer.save(tmp_path / 'partial.json')
+    record = json.loads(checkpoint.read_text())
+    assert record['format'] == 'nil-native-sequence-training-v3'
+    assert record['configuration']['attention_tile_rows'] == 2
+    assert record['configuration']['bucket_by_length'] is True
+    resumed = n.SequenceTrainer.load(checkpoint, *data)
+    assert [resumed.step() for _ in range(5)] == [trainer.step() for _ in range(5)]
+    assert resumed.save(tmp_path / 'resumed.json').read_bytes() == trainer.save(tmp_path / 'whole.json').read_bytes()
+    record['configuration']['attention_tile_rows'] = None
+    invalid = tmp_path / 'invalid.json'
+    invalid.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match='positive integer'):
+        n.SequenceTrainer.load(invalid, *data)
+
+
+def test_tiled_trainer_preflight_allows_batches_above_dense_score_limit(tmp_path):
+    model = n.CausalLM(4, 4, 4, max_length=100, kv_heads=1, seed=9)
+    optimizer = n.SGD(model.parameters(), lr=.03)
+    tokens = [[(index + stream) % 4 for index in range(100)] for stream in range(3)]
+    targets = [[(token + 1) % 4 for token in row] for row in tokens]
+    with pytest.raises(ValueError, match='activation budget'):
+        n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=3)
+    trainer = n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=3, attention_tile_rows=8)
+    first = trainer.step()
+    checkpoint = trainer.save(tmp_path / 'wide.json')
+    resumed = n.SequenceTrainer.load(checkpoint, tokens, targets)
+    second = resumed.step()
+    assert second < first
+    assert resumed.steps == 2
+
+
 @pytest.mark.skipif(sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')),
                     reason='requires a supported native C compiler')
-def test_native_sequence_checkpoint_requires_explicit_saved_kernel(tmp_path):
+@pytest.mark.parametrize('tile_rows', [None, 2])
+def test_native_sequence_checkpoint_requires_explicit_saved_kernel(tmp_path, tile_rows):
     kernel = n.load_cpu_kernel(n.build_cpu_kernel(tmp_path / 'kernel'))
     tokens, targets = _variable_data()
-    trainer = _trainer(n.SGD, kernel=kernel, data=(tokens, targets))
+    trainer = _trainer(n.SGD, kernel=kernel, data=(tokens, targets), attention_tile_rows=tile_rows)
     trainer.step()
     checkpoint = trainer.save(tmp_path / 'compiled.json')
     with pytest.raises(ValueError, match='saved execution kernel'):

@@ -11,6 +11,16 @@ from ._native_tensor import (
 _MAX_FORWARD_MACS = 64_000_000
 
 
+def _check_tile_rows(tile_rows):
+    if type(tile_rows) is not int or tile_rows <= 0:
+        raise ValueError('Attention tile_rows must be a positive integer')
+
+
+def _check_attention_work(batches, heads, queries, sources, depth, value_width):
+    if batches * heads * queries * sources * (depth + value_width) > _MAX_FORWARD_MACS:
+        raise ValueError('Attention tile execution exceeds the 64-million multiply-accumulate reference limit')
+
+
 def _tile_attention(query, key, value, start, causal, kernel):
     rows, depth = query.shape
     sources = key.shape[0]
@@ -46,8 +56,7 @@ def _tile_jvp(tile, operands, seeds):
 
 def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
     """Execute GQA in independent row tiles and retain only the operands."""
-    if type(tile_rows) is not int or tile_rows <= 0:
-        raise ValueError('Attention tile_rows must be a positive integer')
+    _check_tile_rows(tile_rows)
     if type(causal) is not bool:
         raise TypeError('causal must be boolean')
     heads, queries, depth = query.shape[-3:]
@@ -59,8 +68,7 @@ def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
         raise ValueError('Native causal attention requires equal query and key lengths')
     leading = broadcast_shape(broadcast_shape(query.shape[:-3], key.shape[:-3]), value.shape[:-3])
     shape = checked_shape((*leading, heads, queries, value_width))
-    if prod(leading) * heads * queries * sources * (depth + value_width) > _MAX_FORWARD_MACS:
-        raise ValueError('Attention tile execution exceeds the 64-million multiply-accumulate reference limit')
+    _check_attention_work(prod(leading), heads, queries, sources, depth, value_width)
     parents = (query, key, value)
     arrays = tuple(operand._flat for operand in parents)
     batches = [broadcast_map(operand.shape[:-3], leading) for operand in parents]

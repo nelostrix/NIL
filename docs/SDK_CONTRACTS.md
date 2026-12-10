@@ -93,8 +93,10 @@ complete destination visible.
 [Native artifact publication](NATIVE_ENGINE.md#native-artifact-publication)
 Experimental `SequenceTrainer.save` and `SequenceTrainer.load`
 use `nil-native-sequence-training-v1` for globally shuffled batches.
-Length-bucketed runs use `nil-native-sequence-training-v2`.
-Both are readable by the current trainer. Each archive records the
+Length-bucketed dense runs use `nil-native-sequence-training-v2`.
+Runs with tiled attention use `nil-native-sequence-training-v3`
+and store the tile size and batching policy. All three versions
+are readable by the current trainer. Each archive records the
 minibatch cursor, step-decay configuration, data fingerprint and
 execution kernel identity with the model and optimizer.
 [Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)

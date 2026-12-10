@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.28; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.29; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -357,7 +357,7 @@ APIs: `nil.native.SequenceTrainer`, `nil.native.CausalLM`
 
 Input: Native CausalLM, Adam or SGD, paired in-memory token and target rows of uniform or mixed lengths, and an optional explicit CPU kernel
 
-Output: Minibatch loss and a checkpoint with model, optimizer, cursor, batching policy and step-decay state
+Output: Minibatch loss and a checkpoint with model, optimizer, cursor, batching policy, attention mode and step-decay state
 
 Limits: At most 100,000 tokens per input array. Exact continuation requires the original token order and targets and the same execution configuration.
 

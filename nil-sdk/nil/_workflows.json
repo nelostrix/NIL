@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.28",
+  "matrix_version": "2026.12.10.29",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -801,7 +801,7 @@
         "description": "Native CausalLM, Adam or SGD, paired in-memory token and target rows of uniform or mixed lengths, and an optional explicit CPU kernel"
       },
       "outputs": {
-        "description": "Minibatch loss and a checkpoint with model, optimizer, cursor, batching policy and step-decay state"
+        "description": "Minibatch loss and a checkpoint with model, optimizer, cursor, batching policy, attention mode and step-decay state"
       },
       "limits": [
         "At most 100,000 tokens per input array. Exact continuation requires the original token order and targets and the same execution configuration."

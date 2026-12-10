@@ -8,10 +8,12 @@ from random import Random
 from types import ModuleType
 
 from ._native_artifact import load_json, save_json
+from ._native_attention import _check_tile_rows
 from ._native_tensor import MAX_ELEMENTS
 
 _FORMAT = 'nil-native-sequence-training-v1'
 _BUCKET_FORMAT = 'nil-native-sequence-training-v2'
+_TILED_FORMAT = 'nil-native-sequence-training-v3'
 
 
 def _kernel_digest(kernel):
@@ -47,17 +49,17 @@ def _freeze_dataset(model, tokens, targets):
     return tuple(inputs), tuple(labels)
 
 
-def _check_batch_budget(model, tokens, size, bucket_by_length):
+def _check_batch_budget(model, tokens, size, bucket_by_length, attention_tile_rows):
     lengths = [len(row) for row in tokens]
     if not bucket_by_length:
-        model._check_activation_budget(min(size, len(tokens)), max(lengths))
+        model._check_activation_budget(min(size, len(tokens)), max(lengths), attention_tile_rows=attention_tile_rows)
         return
     # Every epoch has the same sorted length groups, even if examples
     # within ties and the order of completed batches change.
     lengths.sort()
     for start in range(0, len(lengths), size):
         stop = min(start + size, len(lengths))
-        model._check_activation_budget(stop - start, lengths[stop - 1])
+        model._check_activation_budget(stop - start, lengths[stop - 1], attention_tile_rows=attention_tile_rows)
 
 
 class SequenceTrainer:
@@ -65,12 +67,12 @@ class SequenceTrainer:
 
     def __init__(self, model, optimizer, tokens, targets, *, batch_size: int, seed: int = 0,
                  decay_every: int = 1, decay_factor: float = 1., bucket_by_length: bool = False,
-                 kernel: ModuleType | None = None):
+                 attention_tile_rows: int | None = None, kernel: ModuleType | None = None):
         self._initialize(model, optimizer, tokens, targets, batch_size, seed, decay_every,
-                         decay_factor, getattr(optimizer, 'lr', None), 0, bucket_by_length, kernel)
+                         decay_factor, getattr(optimizer, 'lr', None), 0, bucket_by_length, attention_tile_rows, kernel)
 
     def _initialize(self, model, optimizer, tokens, targets, batch_size, seed,
-                    decay_every, decay_factor, base_lr, steps, bucket_by_length, kernel):
+                    decay_every, decay_factor, base_lr, steps, bucket_by_length, attention_tile_rows, kernel):
         from . import native as n
 
         if not isinstance(model, n.CausalLM) or type(optimizer) not in (n.Adam, n.SGD):
@@ -86,14 +88,18 @@ class SequenceTrainer:
         if type(steps) is not int or steps < 0:
             raise ValueError('Invalid native sequence update count')
         self._tokens, self._targets = _freeze_dataset(model, tokens, targets)
-        _check_batch_budget(model, self._tokens, batch_size, bucket_by_length)
+        _check_batch_budget(model, self._tokens, batch_size, bucket_by_length, attention_tile_rows)
         self._dataset = sha256(json.dumps([self._tokens, self._targets], separators=(',', ':')).encode()).hexdigest()
         self._config = dict(batch_size=batch_size, seed=seed, decay_every=decay_every,
                             decay_factor=decay_factor, base_lr=base_lr)
         self._bucket_by_length = bucket_by_length
         if bucket_by_length:
             self._config['bucket_by_length'] = True
-        self._kernel = kernel
+        self._forward_options = {'kernel': kernel}
+        if attention_tile_rows is not None:
+            self._config['bucket_by_length'] = bucket_by_length
+            self._config['attention_tile_rows'] = attention_tile_rows
+            self._forward_options['attention_tile_rows'] = attention_tile_rows
         self._kernel_digest = _kernel_digest(kernel)
         self.model, self.optimizer = model, optimizer
         self._batches = (len(self._tokens) + batch_size - 1) // batch_size
@@ -148,12 +154,12 @@ class SequenceTrainer:
         targets = [self._targets[index] for index in indices]
         length = max(map(len, tokens))
         if all(len(row) == length for row in tokens):
-            return cross_entropy(self.model(tokens, kernel=self._kernel), targets)
+            return cross_entropy(self.model(tokens, **self._forward_options), targets)
         # Right padding is in the future of every real token under the causal mask.
         padded = [row + (0,) * (length - len(row)) for row in tokens]
         positions = [index * length + position for index, row in enumerate(tokens) for position in range(len(row))]
         flat_targets = [target for row in targets for target in row]
-        logits = self.model(padded, kernel=self._kernel)
+        logits = self.model(padded, **self._forward_options)
         selected = logits.reshape(-1, logits.shape[-1]).take(positions)
         return cross_entropy(selected, flat_targets)
 
@@ -181,6 +187,8 @@ class SequenceTrainer:
 
         self._check_boundary()
         format_name = _BUCKET_FORMAT if self._bucket_by_length else _FORMAT
+        if 'attention_tile_rows' in self._config:
+            format_name = _TILED_FORMAT
         return save_json(path, {'format': format_name, 'checkpoint': _model_payload(self.model, self.optimizer),
                                 'data_sha256': self._dataset, 'kernel_sha256': self._kernel_digest,
                                 'steps': self._steps, 'configuration': self._config}, label='Sequence training')
@@ -191,22 +199,30 @@ class SequenceTrainer:
         from .native import _restore_model
 
         state = load_json(path, label='sequence training')
-        if (not isinstance(state, dict) or state.get('format') not in (_FORMAT, _BUCKET_FORMAT)
+        if (not isinstance(state, dict) or state.get('format') not in (_FORMAT, _BUCKET_FORMAT, _TILED_FORMAT)
                 or state.keys() != {'format', 'checkpoint', 'data_sha256', 'kernel_sha256', 'steps', 'configuration'}):
             raise ValueError('Unsupported native sequence training artifact')
         config = state['configuration']
         bucket_by_length = state['format'] == _BUCKET_FORMAT
+        tiled = state['format'] == _TILED_FORMAT
         fields = {'batch_size', 'seed', 'decay_every', 'decay_factor', 'base_lr'}
-        if bucket_by_length:
+        if bucket_by_length or tiled:
             fields.add('bucket_by_length')
+        if tiled:
+            fields.add('attention_tile_rows')
         if (not isinstance(config, dict) or config.keys() != fields
                 or (bucket_by_length and config['bucket_by_length'] is not True)):
             raise ValueError('Invalid native sequence training configuration')
+        attention_tile_rows = None
+        if tiled:
+            bucket_by_length = config['bucket_by_length']
+            attention_tile_rows = config['attention_tile_rows']
+            _check_tile_rows(attention_tile_rows)
         model, optimizer = _restore_model(state['checkpoint'])
         trainer = cls.__new__(cls)
         trainer._initialize(model, optimizer, tokens, targets, config['batch_size'], config['seed'],
                             config['decay_every'], config['decay_factor'], config['base_lr'], state['steps'],
-                            bucket_by_length, kernel)
+                            bucket_by_length, attention_tile_rows, kernel)
         if trainer._dataset != state['data_sha256']:
             raise ValueError('Native sequence training data differs from the saved token and target rows')
         if trainer._kernel_digest != state['kernel_sha256']:

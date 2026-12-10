@@ -551,3 +551,21 @@ public aliasing and dtype promotion await approval.
   on the matched Apple M5 attention fixture. Forward and backward
   took 64.006 ms with tiling and 32.144 ms in the dense path.
   [Benchmark evidence](BENCHMARKS.md#native-query-tiled-training-attention)
+
+## December 10, 2026 — Tiled attention in the native sequence trainer
+
+- Added opt-in `attention_tile_rows` to `SequenceTrainer`. Batch
+  preflight uses the selected attention mode and the padded shape
+  of each length group. A tiled three-stream batch trained and
+  resumed above the dense score limit.
+- Version 3 checkpoints preserve tile size and batching mode with
+  the existing dataset, optimizer, cursor, rate and kernel checks.
+  Fresh-process restarts matched uninterrupted checkpoint bytes
+  for both earlier dense formats and for the tiled format.
+- On Apple M5, the full tiled training update used 1,893,004 peak
+  traced bytes versus 5,411,376 for dense and took 34.459 ms
+  versus 23.179 ms. The matched loss traces were identical.
+  The full macOS suite passed 1,542 tests with 53 skips. The
+  offline wheel passed 201 focused tests and reproduced all
+  four training restart examples in isolated Python.
+  [Benchmark evidence](BENCHMARKS.md#native-sequence-trainer-with-tiled-attention)

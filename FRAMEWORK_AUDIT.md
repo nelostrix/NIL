@@ -251,9 +251,10 @@ native matmul and softmax kernels. Tests verify causal and
 noncausal first-order derivatives, broadcasts, aliases, and
 training batches whose dense scores exceed the tensor cap.
 The work bound preserves predictable CPU execution. The current
-path still attends across the full key sequence per tile. Tiled
-key reductions, fused accelerator kernels and trainer checkpoint
-configuration remain open.
+path still attends across the full key sequence per tile.
+The native sequence trainer records tile size and batching policy
+in its training checkpoint. Tiled key reductions and fused
+accelerator kernels remain open.
 [Tiled attention tests](nil-sdk/tests/test_native_tiled_attention.py)
 
 ### Native grouped-query attention

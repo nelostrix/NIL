@@ -7,7 +7,7 @@ from sys import float_info
 from weakref import ref
 
 from ._native_artifact import load_json as _load_json, save_json as _save_json
-from ._native_attention import tiled_grouped_attention as _tiled_grouped_attention
+from ._native_attention import _check_attention_work, _check_tile_rows, tiled_grouped_attention as _tiled_grouped_attention
 from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
 from ._native_decode import _append_pages, _DecoderCache, _inference, _paged_attention
@@ -525,10 +525,16 @@ class CausalLM(Module):
         if any(type(token) is not int or not 0 <= token < vocab for token in row):
             raise ValueError('CausalLM token IDs must be integers within vocabulary')
 
-    def _check_activation_budget(self, batch, length):
+    def _check_activation_budget(self, batch, length, *, attention_tile_rows=None):
         config = self._config
-        if batch * length * max(config['vocab_size'], config['width'], config['hidden_width'],
-                                config['heads'] * length) > _MAX_ELEMENTS:
+        width = max(config['vocab_size'], config['width'], config['hidden_width'])
+        if attention_tile_rows is None:
+            width = max(width, config['heads'] * length)
+        else:
+            _check_tile_rows(attention_tile_rows)
+            head_width = config['width'] // config['heads']
+            _check_attention_work(batch, config['heads'], length, length, head_width, head_width)
+        if batch * length * width > _MAX_ELEMENTS:
             raise ValueError('Token batch exceeds the native activation budget')
 
     def _prepare_tokens(self, tokens, *, cache_length=None, attention_tile_rows=None):
@@ -538,11 +544,8 @@ class CausalLM(Module):
         config = self._config
         if not 0 < length <= config['max_length']:
             raise ValueError('Token row length must be within the configured maximum')
-        if attention_tile_rows is not None:
-            if batch * length * max(config['vocab_size'], config['width'], config['hidden_width']) > _MAX_ELEMENTS:
-                raise ValueError('Token batch exceeds the native activation budget')
-        elif cache_length is None:
-            self._check_activation_budget(batch, length)
+        if cache_length is None:
+            self._check_activation_budget(batch, length, attention_tile_rows=attention_tile_rows)
         else:
             total = cache_length + length
             if total > config['max_length']:

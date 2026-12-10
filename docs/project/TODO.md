@@ -59,6 +59,7 @@ acceptance gates pass on the stated targets.
 - [x] Resume a native decoder's deterministic shuffled minibatch cursor and step-decay state across processes, with dataset and execution checks.
 - [x] Train and resume mixed-length decoder batches using causal right padding and a token-weighted loss.
 - [x] Add opt-in deterministic length bucketing with batch-specific budget checks and exact restart.
+- [x] Support tiled attention in `SequenceTrainer`, with tile-aware batch checks and exact resume of the execution configuration.
 - [ ] Extend checkpoint resume to streaming datasets and additional schedulers. Validate power-loss behavior and publication on additional filesystems and Windows.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
 - [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.

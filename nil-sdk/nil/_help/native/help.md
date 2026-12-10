@@ -78,6 +78,8 @@ Use `SequenceTrainer` for shuffled minibatches and step decay.
 Mixed-length rows are supported when each token row matches its
 target row. The loss averages over real target tokens.
 Use `bucket_by_length=True` to group similar lengths and reduce padding.
+Set `attention_tile_rows=8` to train with bounded attention
+workspace. The training checkpoint records the tile size.
 `SequenceTrainer.load(path, tokens, targets)` restores the
 model, optimizer, minibatch cursor and learning-rate schedule.
 Set `kv_heads` to a divisor of `heads` to share key/value projections.

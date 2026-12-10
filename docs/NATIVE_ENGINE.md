@@ -446,8 +446,9 @@ multiply-accumulate forward limit per attention call.
 Tiling trades recomputation for lower memory. Shared key and
 value gradients can round differently when combined across tiles.
 Model checkpoint schemas stay the same. Select the tile size at
-each model call when resuming a custom loop. The built-in
-`SequenceTrainer` currently uses the dense training path.
+each model call when resuming a custom loop. `SequenceTrainer`
+accepts `attention_tile_rows` and restores that choice from its
+training checkpoint.
 
 ## Cached native decoder inference
 
@@ -529,6 +530,10 @@ token-budget batching and other schedulers remain open.
 Pass `--variable-length` to both example commands to try mixed-length
 minibatches. Add `--bucket-by-length` to the initial command to
 enable bucketing. Resume restores the batching mode from the checkpoint.
+Add `--attention-tile-rows 8` to the initial command to use
+query-tiled attention. Resume restores the saved tile size.
+Batch checks use the chosen attention mode, including when
+length bucketing sets different padded lengths per batch.
 
 ## Native artifact publication
 

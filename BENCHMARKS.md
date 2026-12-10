@@ -748,6 +748,28 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_tiled_attention.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-native-tiled-attention.json)
 
+## Native sequence trainer with tiled attention
+
+On Apple M5, matched dense and tiled runs trained a single-layer
+FP64 grouped-query decoder with Adam, two 40-token sequences per
+batch and the same explicit C matmul kernel. The tiled trainer
+used eight query rows per tile. Five fresh processes per mode
+alternated order. Each ran two warmups, five timed training
+updates and three separately traced updates.
+
+| Attention policy | Median training update, ms | Peak traced bytes |
+|---|---:|---:|
+| Dense | 23.179 | 5,411,376 |
+| Query tiles | 34.459 | 1,893,004 |
+
+Tiling reduced peak traced allocation by 65.0% on this fixture.
+Median update time increased by 48.7%. Loss traces were identical.
+The largest final parameter difference was 7.71e-12 in a
+near-zero key bias. The benchmark checks final parameters with
+an absolute tolerance of 2e-11 and relative tolerance of 1e-11.
+Same-mode checkpoint resumes are tested separately for byte equality.
+[Fixture, raw samples and source hashes](docs/benchmarks/2026-12-10-native-tiled-trainer.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,
