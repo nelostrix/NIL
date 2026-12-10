@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.11; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.12; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -211,17 +211,17 @@ Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_einsum.py](
 
 ## native.custom_vjp
 
-Custom CPU FP64 operators and detached copies
+Custom CPU FP64 operators and graph lifetime
 
 Areas: 2, 3, 9. Offline help: `nil help native`.
 
-APIs: `nil.native.custom_vjp`, `nil.native.Tensor.detach`
+APIs: `nil.native.custom_vjp`, `nil.native.Tensor.detach`, `nil.native.Tensor.release_graph`
 
 Input: Native FP64 CPU tensors and pure forward and first-order pullback callbacks
 
 Output: Owned tensor connected to declared inputs or an independent constant copy
 
-Limits: Python reference implementation with finite, exact-shape contributions; higher-order gradients, nested backward and explicit graph release are unsupported.
+Limits: Python reference implementation with finite, exact-shape contributions. Explicit release drops this result's edges. Higher-order and nested differentiation are unsupported.
 
 Prerequisites: No additional declared prerequisites.
 
@@ -229,7 +229,7 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
 Recorded profiles: local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_custom_vjp.py](../nil-sdk/tests/test_native_custom_vjp.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_custom_vjp.py](../nil-sdk/tests/test_native_custom_vjp.py), [test_native_graph_release.py](../nil-sdk/tests/test_native_graph_release.py)
 
 ## native.jvp
 

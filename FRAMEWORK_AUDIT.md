@@ -183,3 +183,14 @@ tested CPU FP64 case. Shape, storage and nested differentiation
 limits remain explicit. Hessians, arbitrary nested value trees and
 graph-preserving higher derivatives remain open.
 [Functional derivative tests](nil-sdk/tests/test_native_jacobian.py)
+
+### Explicit graph lifetime
+
+Native backward retains its graph by default. `Tensor.release_graph()`
+and `backward(..., retain_graph=False)` now release the result's saved
+edges. A released intermediate remains distinct from an optimizer
+leaf. Shared-branch tests cover a sibling surviving release of a
+different root, dependent backward rejecting a released intermediate,
+and retry after a failed accumulation. User-defined saved-state
+protocols and higher-order graph ownership remain open.
+[Graph release tests](nil-sdk/tests/test_native_graph_release.py)

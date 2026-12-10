@@ -12,6 +12,7 @@ _custom_callback_active = ContextVar('nil_native_custom_callback', default=False
 _forward_tangents = ContextVar('nil_native_forward_tangents', default=None)
 _reverse_activity = ContextVar('nil_native_reverse_activity', default=None)
 _assignment_marker = object()
+_released_vjp = object()
 
 
 def checked_shape(shape):
@@ -375,6 +376,8 @@ def _log_softmax_row_derivative(seeds, indexes, logits, normalization, transpose
 
 def _check_saved_versions(nodes):
     for node in nodes:
+        if node._vjp is _released_vjp:
+            raise RuntimeError('A tensor in this graph has released its backward history')
         if tuple(parent._version for parent in node._parents) != node._versions:
             raise RuntimeError('A tensor changed after this graph was constructed')
 
@@ -416,6 +419,8 @@ def _reverse_gradients(output, seed, order, active=None):
     for node in reversed(order):
         if node not in gradients or node._vjp is None:
             continue
+        if node._vjp is _released_vjp:
+            raise RuntimeError('A tensor in this graph has released its backward history')
         for parent, values in node._vjp(gradients[node]):
             if parent not in node._parents:
                 raise ValueError('Backward contribution must target a declared parent')
@@ -597,7 +602,7 @@ class Tensor:
         global _assignment_marker
         if _forward_tangents.get() is not None or _reverse_activity.get() is not None:
             raise RuntimeError('Native differentiation requires a function without tensor mutations')
-        if self._parents:
+        if not self._is_leaf():
             raise RuntimeError('Assign requires a leaf tensor; intermediate graph values are immutable')
         flat = same_shape_values(data, self.shape)
         self._flat, self._data = flat, nest(flat, self.shape)
@@ -612,6 +617,23 @@ class Tensor:
     def detach(self):
         """Return an independent constant copy without gradient history."""
         return Tensor(self._flat, shape=self.shape)
+
+    def _is_leaf(self):
+        return not self._parents and self._vjp is not _released_vjp
+
+    def release_graph(self):
+        """Drop this tensor's saved backward edges, retaining its value."""
+        if (_forward_tangents.get() is not None or _reverse_activity.get() is not None
+                or _custom_callback_active.get()):
+            raise RuntimeError('Native differentiation requires a function without graph mutations')
+        self._release_graph()
+
+    def _release_graph(self):
+        global _assignment_marker
+        if self._parents:
+            self._parents, self._versions, self._vjp = (), (), _released_vjp
+            self._version += 1
+            _assignment_marker = object()
 
     @classmethod
     def _op_flat(cls, values, shape, parents, vjp, *, jvp=None):
@@ -991,14 +1013,16 @@ class Tensor:
 
     __matmul__ = matmul
 
-    def backward(self, gradient=None):
-        """Accumulate a first-order VJP in leaves, with an optional output seed."""
+    def backward(self, gradient=None, *, retain_graph=True):
+        """Accumulate a first-order VJP and optionally release this result's graph."""
         if _custom_callback_active.get():
             raise RuntimeError('Custom operator callbacks cannot run backward')
         if _forward_tangents.get() is not None:
             raise RuntimeError('Native JVP does not support nested differentiation')
         if _reverse_activity.get() is not None:
             raise RuntimeError('Native differentiation does not support nested backward')
+        if type(retain_graph) is not bool:
+            raise TypeError('retain_graph must be boolean')
         if not self.requires_grad:
             raise ValueError('backward requires a differentiable tensor')
         seed = _backward_seed(self, gradient)
@@ -1008,7 +1032,7 @@ class Tensor:
         gradients = _reverse_gradients(self, seed, order)
         updates = []
         for node, values in gradients.items():
-            if node._parents or not node.requires_grad: continue
+            if not node._is_leaf() or not node.requires_grad: continue
             previous = same_shape_values(node.grad, node.shape) if node.grad is not None else [0.] * node.numel()
             combined = [a+b for a, b in zip(values, previous)]
             # Validate every accumulated leaf before committing any gradients.
@@ -1018,3 +1042,5 @@ class Tensor:
         if _assignment_marker is not assignment_marker:
             _check_saved_versions(order)
         for node, values in updates: node.grad = values
+        if not retain_graph:
+            self._release_graph()

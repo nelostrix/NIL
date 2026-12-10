@@ -226,3 +226,26 @@ public aliasing and dtype promotion await approval.
 - The macOS source suite passed 1,445 tests with 53 skips. The clean
   offline wheel verified both transforms in isolated Python and
   passed another 42 focused tests.
+
+## December 10, 2026 — Explicit native graph release
+
+- Added root-local `release_graph()` and opt-in
+  `backward(retain_graph=False)`. Results keep their values. A
+  successful backward releases its root only after gradient commit,
+  and a failed backward can retry. Leaves and default retention
+  keep their previous behavior.
+- Tested shared intermediates, reinsertion with `detach()`,
+  released-tensor rejection by optimizers and graph collection.
+  Another 60 randomized shared-branch graphs matched analytic gradients
+  and rejected dependent backward after their shared intermediate was released.
+  A 512-operation chain released from 1,028,128 to 896 bytes in
+  median traced allocations while its output remained live.
+  [Memory benchmark](BENCHMARKS.md#explicit-graph-release)
+- The full macOS suite passed 1,452 tests with 53 skips. A clean
+  offline wheel ran the shared-branch example in isolated Python
+  and passed 49 focused tests.
+- Reproduced variance overflow when composing layer normalization
+  for the input [1e308, -1e308]. A scale-aware forward probe returned
+  the expected [1, -1]. The scaled formulas also matched PyTorch
+  values and JVPs to 1e-12 for two normalized trailing axes.
+  Native normalization and its derivative rules remain open in Phase 3.

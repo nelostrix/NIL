@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.11",
+  "matrix_version": "2026.12.10.12",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -636,9 +636,9 @@
     },
     {
       "id": "native.custom_vjp",
-      "title": "Custom CPU FP64 operators and detached copies",
+      "title": "Custom CPU FP64 operators and graph lifetime",
       "area_ids": [2, 3, 9],
-      "api": ["nil.native.custom_vjp", "nil.native.Tensor.detach"],
+      "api": ["nil.native.custom_vjp", "nil.native.Tensor.detach", "nil.native.Tensor.release_graph"],
       "implementation": "native",
       "validation": "experimental",
       "requires": [],
@@ -652,9 +652,10 @@
         "description": "Owned tensor connected to declared inputs or an independent constant copy"
       },
       "limits": [
-        "Python reference implementation with finite, exact-shape contributions; higher-order gradients, nested backward and explicit graph release are unsupported."
+        "Python reference implementation with finite, exact-shape contributions. Explicit release drops this result's edges. Higher-order and nested differentiation are unsupported."
       ],
-      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_custom_vjp.py"],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_custom_vjp.py",
+                   "nil-sdk/tests/test_native_graph_release.py"],
       "help": "native"
     },
     {

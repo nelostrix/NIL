@@ -187,7 +187,7 @@ class Linear:
 class SGD:
     def __init__(self,parameters,*,lr=.01,momentum=0,weight_decay=0):
         self.parameters=list(parameters)
-        if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or p._parents for p in self.parameters): raise ValueError('Optimizer needs unique differentiable leaf tensors')
+        if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or not p._is_leaf() for p in self.parameters): raise ValueError('Optimizer needs unique differentiable leaf tensors')
         if not all(type(v) in (int,float) and math.isfinite(v) for v in (lr,momentum,weight_decay)) or lr<=0 or not 0<=momentum<1 or weight_decay<0: raise ValueError('Invalid optimizer configuration')
         self.lr,self.momentum,self.weight_decay=lr,momentum,weight_decay; self.steps=0
         self.velocity=[_zeros(p.shape) for p in self.parameters]
@@ -216,7 +216,7 @@ class Adam:
     """Float64 CPU Adam with coupled L2 decay and transactional parameter updates."""
     def __init__(self, parameters, *, lr=.001, betas=(.9,.999), eps=1e-8, weight_decay=0):
         self.parameters=list(parameters)
-        if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or p._parents for p in self.parameters):
+        if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or not p._is_leaf() for p in self.parameters):
             raise ValueError('Optimizer needs unique differentiable leaf tensors')
         if not isinstance(betas,(list,tuple)) or len(betas)!=2:
             raise ValueError('Provide two Adam decay coefficients')

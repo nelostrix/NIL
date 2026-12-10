@@ -110,8 +110,17 @@ Callbacks run on CPU and nested backward calls raise an error.
 original shape and values. Retaining only the detached copy allows the
 source graph to be collected. Ordinary backward retains its existing
 graph reuse behavior. Synchronize writes externally when sharing
-tensors across threads. Higher-order differentiation and explicit
-release of saved graphs remain open.
+tensors across threads. Higher-order differentiation remains open.
+
+`Tensor.backward(..., retain_graph=False)` releases this result's
+saved edges after a successful gradient commit. `Tensor.release_graph()`
+releases the same edges without computing gradients. This keeps the
+result's value available for inspection and `detach()`. A later
+backward through the released result raises. Release acts on the
+selected result. A different root referencing the same intermediate
+remains usable. Releasing that intermediate itself
+invalidates any later backward through it. Release is idempotent
+and has no effect on leaves. The default is `retain_graph=True`.
 
 ## Forward-mode differentiation
 

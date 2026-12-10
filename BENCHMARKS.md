@@ -281,6 +281,7 @@ five fresh processes with three warmups and 11 measured steps
 per process. The table reports medians of process medians. All
 paths include the primal and validate each Jacobian entry against
 the analytic derivative.
+The measured NIL implementation is recorded in commit `94b6691`.
 
 | Backend and mode | Wide, ms | Tall, ms |
 |---|---:|---:|
@@ -301,6 +302,23 @@ PYTHONPATH=nil-sdk python scripts/benchmark_native_jacobian.py \
 ```
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-jacobian.json)
+
+## Explicit graph release
+
+In five Apple M5 runs, a retained 512-operation FP64 chain held a
+median of 1,028,128 bytes in Python allocations after backward. With
+the output still held, releasing its saved graph reduced the median
+to 896 bytes. Both the output and leaf gradient stayed identical.
+These measurements cover the chain's reachable Python allocations
+reported by `tracemalloc` after collection. Separately retained
+roots keep their shared graph allocations.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_graph.py \
+  --mode release --output /tmp/nil-graph-release.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-native-graph-release.json)
 
 ## Open benchmark gates
 
