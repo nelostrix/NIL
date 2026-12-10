@@ -218,3 +218,17 @@ The JSON format publishes to a new path and stores model plus optimizer.
 Crash-safe publication, dataset cursors, long-context decoding caches,
 accelerator execution and held-out model quality remain open.
 [Native decoder tests](nil-sdk/tests/test_native_causal_lm.py)
+
+### Native grouped-query attention
+
+**Fully implemented and verified for bounded CPU FP64 tensors.**
+`nil.native.grouped_query_attention` shares key/value heads through
+broadcast matmul. PyTorch expanded-head comparisons cover causal and
+noncausal forward results and first-order derivatives. The decoder's
+narrower key/value projections reduce parameters. Equal-head checkpoints
+preserve their existing format and continuation behavior. Grouped
+checkpoints use a second version with explicit head metadata.
+Dense score allocation still limits context length. Fused attention
+and incremental key/value caching require separate memory and execution
+work.
+[Grouped attention tests](nil-sdk/tests/test_native_grouped_attention.py)

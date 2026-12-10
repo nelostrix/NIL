@@ -55,7 +55,8 @@ acceptance gates pass on the stated targets.
 - [x] Add explicit native module/parameter ownership and deterministic CausalLM checkpoint continuation with Adam and SGD.
 - [ ] Extend sequence checkpoint acceptance to data-loader progress, scheduler state and crash-safe publication.
 - [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
-- [ ] Build native convolution, recurrent cells, cross-attention blocks and grouped-query attention.
+- [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
+- [ ] Build native convolution, recurrent cells and cross-attention blocks.
 - [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
 
 ### Phase 4 — Hardware and kernels
@@ -103,6 +104,7 @@ acceptance gates pass on the stated targets.
 ### Phase 11 — Competitive benchmarking
 
 - [x] Publish a matched CPU FP64 matmul/MLP baseline with PyTorch, TensorFlow, JAX and MLX.
+- [x] Measure native decoder training with explicit C matmul and compare full, two-head and single-head key/value projections on the same CPU fixture.
 - [ ] Add repeated-host convergence, CNN/ResNet/Transformer and research workloads with accuracy and peak memory.
 - [ ] Measure JIT/AOT and steady-state separately, then collect CPU/GPU utilization on real targets.
 

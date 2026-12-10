@@ -299,3 +299,19 @@ public aliasing and dtype promotion await approval.
 - A clean offline install exercised training and checkpoint load
   in isolated Python and passed 26 focused tests. The full macOS SDK
   suite passed 1,473 tests with 53 skips.
+
+## December 10, 2026 — Native grouped-query attention
+
+- Added grouped-query attention through broadcast matmul, with causal
+  and noncausal PyTorch value, VJP and JVP comparisons.
+- Reduced key/value projection width in grouped CausalLM blocks.
+  Verified exact Adam continuation from a version 2 grouped checkpoint.
+  A version 1 checkpoint from `8c5757a` produced byte-identical
+  parameters and optimizer state after resuming on the new code.
+- One key/value head reduced parameters from 10,384 to 8,584 and
+  median step time from 27.089 ms to 23.737 ms on the Apple M5
+  synthetic decoder fixture.
+  [Benchmark evidence](BENCHMARKS.md#native-grouped-query-decoder-training)
+- The full macOS SDK suite passed 1,479 tests with 53 skips.
+  A clean offline install trained and restored a grouped decoder
+  in isolated Python and passed 32 focused tests.

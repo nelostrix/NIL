@@ -11,6 +11,7 @@ from ._native_module import Module
 from ._native_normalization import _normalization_config, layer_norm
 from ._native_tensor import (
     Tensor, _has_tangent, _log_normalizer, _mean_values, _tracks_grad, _weighted_exp,
+    broadcast_map, broadcast_shape,
     custom_vjp, jvp, nest, same_shape_values, unpack,
 )
 
@@ -51,6 +52,33 @@ def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None
         mask = [key_index <= query_index for query_index in range(length)
                 for key_index in range(length)] * math.prod(scores.shape[:-2])
     return scores.softmax(mask=mask).matmul(value, kernel=kernel)
+
+
+def grouped_query_attention(query, key, value, *, causal=False, kernel=None):
+    """Attention over contiguous groups of query heads sharing one key/value head."""
+    if not all(isinstance(tensor, Tensor) and tensor.ndim >= 3 for tensor in (query, key, value)):
+        raise ValueError('Grouped attention needs native tensors with head, sequence and feature axes')
+    heads, kv_heads = query.shape[-3], key.shape[-3]
+    if kv_heads != value.shape[-3] or heads % kv_heads:
+        raise ValueError('Grouped attention needs matching key/value heads that divide the query heads')
+    if heads == kv_heads:
+        return scaled_dot_product_attention(query, key, value, causal=causal, kernel=kernel)
+
+    leading = broadcast_shape(broadcast_shape(query.shape[:-3], key.shape[:-3]), value.shape[:-3])
+    if len(leading) + 4 > 8:
+        # Fit the additional group axis inside the native rank cap.
+        def collapse(tensor):
+            batch = tensor.shape[:-3]
+            flat = tensor.reshape(math.prod(batch), *tensor.shape[-3:])
+            return flat if batch == leading else flat.take(broadcast_map(batch, leading))
+
+        query, key, value = (collapse(tensor) for tensor in (query, key, value))
+
+    q = query.reshape(*query.shape[:-3], kv_heads, heads // kv_heads, *query.shape[-2:])
+    k = key.reshape(*key.shape[:-2], 1, *key.shape[-2:])
+    v = value.reshape(*value.shape[:-2], 1, *value.shape[-2:])
+    attended = scaled_dot_product_attention(q, k, v, causal=causal, kernel=kernel)
+    return attended.reshape(*leading, heads, *attended.shape[-2:])
 
 
 def _binary_loss_vjp(logit, label, seed, count):
@@ -390,12 +418,15 @@ class Sequential:
 
 
 class _CausalBlock(Module):
-    def __init__(self, width, heads, hidden_width, rng):
+    def __init__(self, width, heads, kv_heads, hidden_width, rng):
         super().__init__()
         self.heads = heads
+        self.kv_heads = kv_heads
         self.register_module('attention_norm', LayerNorm(width))
+        kv_width = width // heads * kv_heads
         for name in ('query', 'key', 'value', 'projection'):
-            self.register_module(name, Linear(width, width, seed=rng.getrandbits(64)))
+            projected_width = kv_width if name in ('key', 'value') else width
+            self.register_module(name, Linear(width, projected_width, seed=rng.getrandbits(64)))
         self.register_module('feedforward_norm', LayerNorm(width))
         self.register_module('expand', Linear(width, hidden_width, seed=rng.getrandbits(64)))
         self.register_module('contract', Linear(hidden_width, width, seed=rng.getrandbits(64)))
@@ -404,9 +435,10 @@ class _CausalBlock(Module):
         batch, length, width = values.shape
         head_width = width // self.heads
         normalized = self.attention_norm(values)
-        q, k, v = [project(normalized, kernel=kernel).reshape(batch, length, self.heads, head_width)
-                   .permute(0, 2, 1, 3) for project in (self.query, self.key, self.value)]
-        attention = scaled_dot_product_attention(q, k, v, causal=True, kernel=kernel)
+        q, k, v = [project(normalized, kernel=kernel).reshape(batch, length, heads, head_width)
+                   .permute(0, 2, 1, 3) for project, heads in
+                   ((self.query, self.heads), (self.key, self.kv_heads), (self.value, self.kv_heads))]
+        attention = grouped_query_attention(q, k, v, causal=True, kernel=kernel)
         merged = attention.permute(0, 2, 1, 3).reshape(batch, length, width)
         residual = values + self.projection(merged, kernel=kernel)
         hidden = self.expand(self.feedforward_norm(residual), kernel=kernel).tanh()
@@ -417,19 +449,23 @@ class CausalLM(Module):
     """Bounded native decoder-only language model with resumable optimizer state."""
 
     def __init__(self, vocab_size, width, heads, *, max_length=32, layers=1,
-                 hidden_width=None, tie_weights=False, seed=0):
+                 hidden_width=None, tie_weights=False, seed=0, kv_heads=None):
         super().__init__()
         if any(type(value) is not int or value <= 0
                for value in (vocab_size, width, heads, max_length, layers)):
             raise ValueError('CausalLM dimensions must be positive integers')
         if width % heads or layers > 16:
             raise ValueError('CausalLM width must divide into heads and layers must be at most 16')
+        kv_heads = heads if kv_heads is None else kv_heads
+        if type(kv_heads) is not int or kv_heads <= 0 or heads % kv_heads:
+            raise ValueError('CausalLM kv_heads must be a positive divisor of heads')
         hidden_width = 2 * width if hidden_width is None else hidden_width
         if type(hidden_width) is not int or hidden_width <= 0:
             raise ValueError('CausalLM hidden_width must be a positive integer')
         if type(tie_weights) is not bool or type(seed) is not int:
             raise TypeError('CausalLM requires a boolean tie_weights and integer seed')
-        block_size = (4 * (width * width + width) + 4 * width
+        kv_width = width // heads * kv_heads
+        block_size = (2 * (width + kv_width) * (width + 1) + 4 * width
                       + 2 * width * hidden_width + hidden_width + width)
         head_size = vocab_size if tie_weights else width * vocab_size + vocab_size
         total = (vocab_size + max_length) * width + layers * block_size + 2 * width + head_size
@@ -439,6 +475,10 @@ class CausalLM(Module):
             raise ValueError('CausalLM max_length exceeds the native activation budget')
         self._config = dict(vocab_size=vocab_size, width=width, heads=heads, max_length=max_length,
                             layers=layers, hidden_width=hidden_width, tie_weights=tie_weights)
+        self._checkpoint_format = 'nil-native-causal-lm-v1'
+        if kv_heads != heads:
+            self._checkpoint_format = 'nil-native-causal-lm-v2'
+            self._config['kv_heads'] = kv_heads
         rng = random.Random(seed)
         scale = 1 / math.sqrt(width)
         for name, count in (('embedding', vocab_size), ('position', max_length)):
@@ -446,7 +486,7 @@ class CausalLM(Module):
             self.register_parameter(name, Tensor(data, shape=(count, width), requires_grad=True))
         self._blocks = tuple(f'block{index}' for index in range(layers))
         for name in self._blocks:
-            self.register_module(name, _CausalBlock(width, heads, hidden_width, rng))
+            self.register_module(name, _CausalBlock(width, heads, kv_heads, hidden_width, rng))
         self.register_module('final_norm', LayerNorm(width))
         if tie_weights:
             self.register_parameter('output_bias', Tensor([0.] * vocab_size, shape=(vocab_size,),
@@ -480,11 +520,11 @@ class CausalLM(Module):
         return self.output(normalized, kernel=kernel)
 
     def state_dict(self):
-        return {'format': 'nil-native-causal-lm-v1', 'dtype': 'float64', 'device': 'cpu',
+        return {'format': self._checkpoint_format, 'dtype': 'float64', 'device': 'cpu',
                 'config': dict(self._config), 'parameters': self.parameter_state_dict()}
 
     def load_state_dict(self, state):
-        if (not isinstance(state, dict) or state.get('format') != 'nil-native-causal-lm-v1'
+        if (not isinstance(state, dict) or state.get('format') != self._checkpoint_format
                 or state.get('dtype') != 'float64' or state.get('device') != 'cpu'):
             raise ValueError('Unsupported native CausalLM format, dtype or device')
         config = state.get('config')
@@ -499,11 +539,14 @@ def _from_state(state):
         weights=_matrix(state['weight']); model=Linear(len(weights),len(weights[0])); model.load_state_dict(state); return model
     if state.get('format')=='nil-native-tanh-v1': return Tanh()
     if state.get('format')=='nil-native-relu-v1': return ReLU()
-    if state.get('format') == 'nil-native-causal-lm-v1':
+    if state.get('format') in ('nil-native-causal-lm-v1', 'nil-native-causal-lm-v2'):
         config = state.get('config')
-        if not isinstance(config, dict) or config.keys() != {
+        fields = {
             'vocab_size', 'width', 'heads', 'max_length', 'layers', 'hidden_width', 'tie_weights',
-        }:
+        }
+        if state['format'] == 'nil-native-causal-lm-v2':
+            fields.add('kv_heads')
+        if not isinstance(config, dict) or config.keys() != fields:
             raise ValueError('Invalid native CausalLM checkpoint configuration')
         model = CausalLM(**config)
         model.load_state_dict(state)

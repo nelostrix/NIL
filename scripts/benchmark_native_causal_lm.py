@@ -14,6 +14,7 @@ from nil import native as n
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kv-heads", type=int, help="Number of key/value heads (default: all query heads)")
     parser.add_argument("--kernel", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -22,7 +23,10 @@ def main():
     sequences = [[rng.randrange(vocab) for _ in range(length + 1)] for _ in range(batch)]
     tokens = [row[:-1] for row in sequences]
     targets = [row[1:] for row in sequences]
-    model = n.CausalLM(vocab, width, heads, max_length=length, layers=layers, tie_weights=True, seed=7)
+    kv_heads = heads if args.kv_heads is None else args.kv_heads
+    model = n.CausalLM(
+        vocab, width, heads, kv_heads=kv_heads, max_length=length, layers=layers, tie_weights=True, seed=7,
+    )
     solver = n.Adam(model.parameters(), lr=.008)
     kernel = n.load_cpu_kernel(args.kernel) if args.kernel else None
     initial = n.cross_entropy(model(tokens, kernel=kernel), targets).item()
@@ -45,8 +49,8 @@ def main():
     if not math.isfinite(final) or final >= initial or solver.steps != 14:
         raise ValueError("The decoder failed the finite learning check")
     report = {
-        "schema_version": 1, "kernel": "c-matmul" if kernel else "python",
-        "vocab": vocab, "width": width, "length": length, "heads": heads, "layers": layers,
+        "schema_version": 2, "kernel": "c-matmul" if kernel else "python",
+        "vocab": vocab, "width": width, "length": length, "heads": heads, "kv_heads": kv_heads, "layers": layers,
         "batch": batch, "parameters": sum(tensor.numel() for tensor in model.parameters()),
         "dtype": "float64", "device": "cpu", "platform": platform.platform(),
         "python": platform.python_version(), "initial_loss": initial, "final_loss": final,

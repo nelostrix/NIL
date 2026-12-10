@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.14; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.15; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -169,15 +169,15 @@ Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [2026-11-23-native-cpu-k
 
 ## native.attention
 
-CPU FP64 gather and scaled dot-product attention
+CPU FP64 gather, scaled dot-product and grouped-query attention
 
 Areas: 2, 3, 9, 13. Offline help: `nil help native`.
 
-APIs: `nil.native.Tensor.take`, `nil.native.Tensor.softmax`, `nil.native.scaled_dot_product_attention`
+APIs: `nil.native.Tensor.take`, `nil.native.Tensor.softmax`, `nil.native.scaled_dot_product_attention`, `nil.native.grouped_query_attention`
 
 Input: Finite FP64 CPU tensors with sequence/feature axes and optional causal mask
 
-Output: Owned attention output with first-order VJPs through the supplied query/key/value tensors
+Output: Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors
 
 Limits: Materialized scores are subject to the 100,000-element tensor cap. Causal mode requires equal query/key lengths.
 
@@ -187,7 +187,7 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
 Recorded profiles: local-apple-m5-native
 
-Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
+Evidence: [test_native_attention.py](../nil-sdk/tests/test_native_attention.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py), [2026-12-10-fp64-cpu.json](../docs/benchmarks/2026-12-10-fp64-cpu.json)
 
 ## native.einsum
 
@@ -307,7 +307,7 @@ Areas: 3, 9, 13. Offline help: `nil help native`.
 
 APIs: `nil.native.CausalLM`, `nil.native.Module`, `nil.native.save`, `nil.native.load`
 
-Input: Rectangular token ID batches, bounded decoder configuration and optional explicit CPU C kernel
+Input: Rectangular token ID batches, bounded decoder configuration with optional grouped key/value heads and explicit CPU C kernel
 
 Output: Causal logits, trainable native parameters and JSON checkpoint with optional optimizer state
 
@@ -319,7 +319,7 @@ Targets: `[{"device": "cpu", "os": ["Darwin"], "python": ["3.12"]}]`
 
 Recorded profiles: local-apple-m5-native
 
-Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_causal_lm.py](../nil-sdk/tests/test_native_causal_lm.py), [native_attention.py](../nil-sdk/examples/native_attention.py)
+Evidence: [NATIVE_ENGINE.md](../docs/NATIVE_ENGINE.md), [test_native_causal_lm.py](../nil-sdk/tests/test_native_causal_lm.py), [test_native_grouped_attention.py](../nil-sdk/tests/test_native_grouped_attention.py), [native_attention.py](../nil-sdk/examples/native_attention.py)
 
 ## classical.supervised
 

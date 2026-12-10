@@ -374,6 +374,34 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py \
 Pass `--kernel` with a locally built CPU extension for the C run.
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-causal-lm.json)
 
+## Native grouped-query decoder training
+
+The same Apple M5 FP64 decoder workload ran with four query heads and
+either four, two or one key/value heads. All cases used explicit C
+matmul, the same batch and seed, and the same optimizer settings.
+Six fresh Python 3.12 processes per case each ran three warmups and
+11 timed steps. The run order rotated across cases. The table reports
+the median of process medians.
+
+| Key/value heads | Parameters | Median step, ms | Initial loss | Loss after 14 steps |
+|---:|---:|---:|---:|---:|
+| 4 | 10,384 | 27.089 | 2.91208 | 0.23223 |
+| 2 | 9,184 | 25.068 | 3.04389 | 0.29717 |
+| 1 | 8,584 | 23.737 | 2.91136 | 0.32990 |
+
+One key/value head reduced parameter count by 17.3% and median step
+time by 12.4% on this fixture. The layouts implement different models
+and achieved different training losses. Sequence length eight leaves
+the quadratic score allocation small. Peak memory and held-out model
+quality were outside this measurement.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_causal_lm.py \
+  --kv-heads 1 --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-grouped.json
+```
+
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-fp64-grouped-attention.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

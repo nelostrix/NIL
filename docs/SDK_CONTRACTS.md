@@ -71,7 +71,9 @@ JSON state with an explicit normalized shape, epsilon and affine
 configuration. Existing native Sequential archives remain readable.
 [Normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
 Experimental `CausalLM` checkpoints use `nil-native-causal-lm-v1`
-within the existing native JSON envelope. Stable dotted names and
+for equal head counts and `nil-native-causal-lm-v2` with a `kv_heads`
+configuration for grouped attention. Both use the existing native
+JSON envelope. Stable dotted names and
 registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
 Future changes to storage ownership, alias semantics or promotion require

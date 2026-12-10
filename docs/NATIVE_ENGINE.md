@@ -283,7 +283,16 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py
 ```
 
 The synthetic example verifies learning and nonzero query gradients.
-Grouped-query attention and fused memory-efficient attention remain open.
+`nil.native.grouped_query_attention(q, k, v, causal=False, kernel=None)`
+expects `(..., heads, sequence, features)` tensors. The number of
+key/value heads must divide the query head count. Each contiguous
+query head group shares one key/value head through broadcast matmul.
+Leading batch axes broadcast, and noncausal attention permits different
+query and key lengths. First-order JVPs and VJPs follow the native
+operations. Attention scores are still materialized.
+At maximum input rank, batch axes are collapsed to fit the head group
+axis. The collapse can allocate broadcasted batch copies within the
+ordinary tensor cap.
 
 ## Native causal decoder and checkpoints
 
@@ -292,7 +301,9 @@ takes a rectangular batch of integer token rows and returns
 `(batch, length, vocab_size)` logits. The decoder uses learned token
 and position embeddings, masked self-attention, pre-normalization and
 residual feed-forward blocks. Use `tie_weights=True` to share the token
-embedding with the output projection. Pass an explicitly loaded
+embedding with the output projection. Set `kv_heads` to a divisor of
+`heads` to reduce the width of the key/value projections. It defaults
+to `heads`. Pass an explicitly loaded
 `kernel` to use native C matmul for projections and attention. Parameter
 and activation sizes are checked against the FP64 tensor budgets.
 
@@ -304,10 +315,14 @@ PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_attention.py \
 ```
 
 The built-in model format `nil-native-causal-lm-v1` stores the decoder
-configuration and named parameters. `nil.native.save(..., optimizer=...)`
+configuration and named parameters for equal query and key/value head
+counts. Grouped configurations use `nil-native-causal-lm-v2` and also
+store `kv_heads`. Both formats load through `nil.native.load`.
+`nil.native.save(..., optimizer=...)`
 also stores matching Adam or SGD state. The caller supplies the next
 batch in the same order for exact continuation. Data-loader and
-random-generator state are outside this checkpoint. The synthetic
+random-generator state are outside this checkpoint. Incremental
+decoding and a key/value cache remain open. The synthetic
 example's training accuracy measures its training batch.
 
 `nil.native.Module` provides explicit `register_parameter` and

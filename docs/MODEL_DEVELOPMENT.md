@@ -107,6 +107,25 @@ parameters are present. A bias-free affine source can use the
 functional `nil.native.layer_norm` with a copied scale and the default
 bias. [Native normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
 
+For already projected CPU FP64 query, key and value tensors, preserve the
+`(..., heads, sequence, features)` layout used by PyTorch attention.
+PyTorch code can expand each key/value head into contiguous copies
+with `repeat_interleave` along axis `-3`. Give NIL the original
+unexpanded tensors and keep the same causal setting.
+
+```python
+from nil import native as n
+
+q, k, v = (n.Tensor(t.detach().tolist()) for t in (torch_q, torch_k, torch_v))
+output = n.grouped_query_attention(q, k, v, causal=True)
+```
+
+To build a new NIL decoder with the same head grouping, set `heads`
+and `kv_heads` on `n.CausalLM`. This example transfers projected
+values. Full decoder parameter migration also requires matching
+embeddings, position handling, normalization and feed-forward layers.
+[Native attention contract](NATIVE_ENGINE.md#native-attention-primitives)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

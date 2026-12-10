@@ -68,6 +68,7 @@ backends are faster for large arrays. Stale graphs reject mutation before backwa
 `CausalLM(vocab_size, width, heads, max_length=..., layers=...)`
 accepts batches of integer token rows. It supports tied embeddings,
 causal attention and JSON checkpoint continuation with Adam or SGD.
+Set `kv_heads` to a divisor of `heads` to share key/value projections.
 `Module.named_parameters()` lists unique parameters with dotted names.
 
 ## Layer normalization
@@ -113,6 +114,8 @@ Log-softmax preserves small log-probability tails and scales large
 directions before its derivative reductions.
 The native `scaled_dot_product_attention(q, k, v, causal=True)` operation
 accepts batch/head axes and equal query/key sequence lengths in causal mode.
+`grouped_query_attention(q, k, v, causal=False)` shares each key/value
+head across a contiguous group of query heads.
 Empty dimensions, fancy indexing, mutable views and arbitrary strides are refused.
 Scalar/vector/ND SGD and Adam state continuation is supported. save_tensor and
 load_tensor preserve tensor values/shape and requires_grad, not its graph/gradients.

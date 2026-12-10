@@ -9,8 +9,9 @@
   `_native_autodiff.py` builds functional VJPs and Jacobians on that engine.
   `_native_normalization.py` implements trailing-axis layer normalization.
   `_native_module.py` manages named parameter ownership, including
-  shared leaves. `nil.native.CausalLM` composes the native decoder and
-  persists model and optimizer state through native JSON.
+  shared leaves. `nil.native.CausalLM` composes the native decoder with
+  optional shared key/value heads and persists model and optimizer state
+  through versioned native JSON.
   `_native_sparse.py`
   owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython C kernel.
   [Native backend contract](NATIVE_ENGINE.md)

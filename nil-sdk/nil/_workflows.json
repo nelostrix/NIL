@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.14",
+  "matrix_version": "2026.12.10.15",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -565,7 +565,7 @@
     },
     {
       "id": "native.attention",
-      "title": "CPU FP64 gather and scaled dot-product attention",
+      "title": "CPU FP64 gather, scaled dot-product and grouped-query attention",
       "area_ids": [
         2,
         3,
@@ -575,7 +575,8 @@
       "api": [
         "nil.native.Tensor.take",
         "nil.native.Tensor.softmax",
-        "nil.native.scaled_dot_product_attention"
+        "nil.native.scaled_dot_product_attention",
+        "nil.native.grouped_query_attention"
       ],
       "implementation": "native",
       "validation": "experimental",
@@ -599,13 +600,14 @@
         "description": "Finite FP64 CPU tensors with sequence/feature axes and optional causal mask"
       },
       "outputs": {
-        "description": "Owned attention output with first-order VJPs through the supplied query/key/value tensors"
+        "description": "Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors"
       },
       "limits": [
         "Materialized scores are subject to the 100,000-element tensor cap. Causal mode requires equal query/key lengths."
       ],
       "evidence": [
         "nil-sdk/tests/test_native_attention.py",
+        "nil-sdk/tests/test_native_grouped_attention.py",
         "nil-sdk/examples/native_attention.py",
         "docs/benchmarks/2026-12-10-fp64-cpu.json"
       ],
@@ -744,7 +746,7 @@
       "tested_profiles": ["local-apple-m5-native"],
       "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
       "inputs": {
-        "description": "Rectangular token ID batches, bounded decoder configuration and optional explicit CPU C kernel"
+        "description": "Rectangular token ID batches, bounded decoder configuration with optional grouped key/value heads and explicit CPU C kernel"
       },
       "outputs": {
         "description": "Causal logits, trainable native parameters and JSON checkpoint with optional optimizer state"
@@ -753,6 +755,7 @@
         "CPU FP64, quadratic masked attention, at most 16 blocks and bounded parameters and activations. Checkpoints omit data-loader progress."
       ],
       "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_causal_lm.py",
+                   "nil-sdk/tests/test_native_grouped_attention.py",
                    "nil-sdk/examples/native_attention.py"],
       "help": "native"
     },
