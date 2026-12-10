@@ -52,6 +52,24 @@ def test_cache_invalidation_limits_and_no_nested_differentiation():
     assert model.embedding.grad is not None
 
 
+def test_immutable_pages_share_completed_prefixes_between_branches():
+    model = n.CausalLM(5, 8, 4, max_length=36, kv_heads=2, layers=2, seed=21)
+    prefix = [i % 5 for i in range(19)]
+    _, original = model.decode([prefix])
+    branch_a, cache_a = model.decode([[1] * 14], original)
+    branch_b, cache_b = model.decode([[2] * 14], original)
+    for prefix_pages, a, b in zip(original._blocks, cache_a._blocks, cache_b._blocks, strict=True):
+        assert [page.length for page in prefix_pages] == [16, 3]
+        assert [page.length for page in a] == [16, 16, 1]
+        assert a[0] is b[0] is prefix_pages[0]
+        assert a[1] is not b[1] and a[1] is not prefix_pages[1]
+        assert a[2] is not b[2]
+        assert len(a[0].keys) == len(a[0].values) == 2
+    for token, logits in ((1, branch_a), (2, branch_b)):
+        reference = model([prefix + [token] * 14])[:, 19:]
+        assert logits._flat == pytest.approx(reference._flat, rel=1e-12, abs=1e-12)
+
+
 def test_cached_chunks_can_fit_when_dense_score_workspace_exceeds_budget():
     model = n.CausalLM(4, 4, 4, max_length=100, kv_heads=1, seed=21)
     row = [i % 4 for i in range(100)]

@@ -518,3 +518,18 @@ public aliasing and dtype promotion await approval.
   took 2.180 ms per token against 46.922 ms for dense prefix
   recomputation. All matched logits were exact.
   [Benchmark evidence](BENCHMARKS.md#native-decoder-keyvalue-cache)
+
+## December 10, 2026 — Shared key/value cache pages
+
+- Completed cache pages are immutable and shared across continuation
+  branches. Appending copies at most one incomplete prefix page.
+  Continuation scores transposed keys by page and packs one value
+  matrix per key/value stream.
+- On Apple M5, continuation fell from 2.153 to 1.002 ms per token.
+  Retaining 24 branches used 246,064 traced bytes compared with
+  1,705,264 bytes previously. This trace excludes the prompt cache.
+  Output digests matched exactly.
+  [Benchmark evidence](BENCHMARKS.md#native-decoder-shared-cache-pages)
+- The full macOS SDK suite passed 1,534 tests with 53 skips.
+  The offline SDK passed 193 focused tests and verified cached
+  logits against dense inference.

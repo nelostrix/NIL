@@ -9,7 +9,7 @@ from weakref import ref
 from ._native_artifact import load_json as _load_json, save_json as _save_json
 from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
-from ._native_decode import _append_cache, _DecoderCache, _inference
+from ._native_decode import _append_pages, _DecoderCache, _inference, _paged_attention
 from ._native_convolution import Conv2d, conv2d
 from ._native_einsum import einsum
 from ._native_module import Module
@@ -43,39 +43,31 @@ def mse(prediction,target): return ((prediction-target)**2).mean()
 
 def scaled_dot_product_attention(query, key, value, *, causal=False, kernel=None):
     """Native CPU attention over the last two axes with broadcast leading dimensions."""
-    return _scaled_attention(query, key, value, causal=causal, kernel=kernel, past=0)
-
-
-def _scaled_attention(query, key, value, *, causal, kernel, past):
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 2 for tensor in (query, key, value)):
         raise ValueError('Attention needs native tensors with sequence and feature axes')
     if type(causal) is not bool:
         raise TypeError('causal must be boolean')
     if query.shape[-1] != key.shape[-1] or key.shape[-2] != value.shape[-2]:
         raise ValueError('Attention query/key depth and key/value length must match')
-    if causal and past + query.shape[-2] != key.shape[-2]:
+    if causal and query.shape[-2] != key.shape[-2]:
         raise ValueError('Native causal attention requires equal query and key lengths')
     scores = query.matmul(key.transpose(-2, -1), kernel=kernel) / math.sqrt(query.shape[-1])
     mask = None
-    if causal and (past == 0 or query.shape[-2] > 1):
-        mask = [key_index <= past + query_index for query_index in range(query.shape[-2])
+    if causal:
+        mask = [key_index <= query_index for query_index in range(query.shape[-2])
                 for key_index in range(key.shape[-2])] * math.prod(scores.shape[:-2])
     return scores.softmax(mask=mask).matmul(value, kernel=kernel)
 
 
 def grouped_query_attention(query, key, value, *, causal=False, kernel=None):
     """Attention over contiguous groups of query heads sharing one key/value head."""
-    return _grouped_attention(query, key, value, causal=causal, kernel=kernel, past=0)
-
-
-def _grouped_attention(query, key, value, *, causal, kernel, past):
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 3 for tensor in (query, key, value)):
         raise ValueError('Grouped attention needs native tensors with head, sequence and feature axes')
     heads, kv_heads = query.shape[-3], key.shape[-3]
     if kv_heads != value.shape[-3] or heads % kv_heads:
         raise ValueError('Grouped attention needs matching key/value heads that divide the query heads')
     if heads == kv_heads:
-        return _scaled_attention(query, key, value, causal=causal, kernel=kernel, past=past)
+        return scaled_dot_product_attention(query, key, value, causal=causal, kernel=kernel)
 
     leading = broadcast_shape(broadcast_shape(query.shape[:-3], key.shape[:-3]), value.shape[:-3])
     if len(leading) + 4 > 8:
@@ -90,7 +82,7 @@ def _grouped_attention(query, key, value, *, causal, kernel, past):
     q = query.reshape(*query.shape[:-3], kv_heads, heads // kv_heads, *query.shape[-2:])
     k = key.reshape(*key.shape[:-2], 1, *key.shape[-2:])
     v = value.reshape(*value.shape[:-2], 1, *value.shape[-2:])
-    attended = _scaled_attention(q, k, v, causal=causal, kernel=kernel, past=past)
+    attended = scaled_dot_product_attention(q, k, v, causal=causal, kernel=kernel)
     return attended.reshape(*leading, heads, *attended.shape[-2:])
 
 
@@ -466,10 +458,13 @@ class _CausalBlock(Module):
 
     def _decode(self, values, cached, past, kernel):
         q, k, v = self._project_attention(values, kernel)
-        if cached is not None:
-            k, v = _append_cache(cached[0], k), _append_cache(cached[1], v)
-        attention = _grouped_attention(q, k, v, causal=True, kernel=kernel, past=past)
-        return self._finish(values, attention, kernel), (k, v)
+        if cached is None:
+            attention = grouped_query_attention(q, k, v, causal=True, kernel=kernel)
+            pages = _append_pages((), k, v)
+        else:
+            pages = _append_pages(cached, k, v)
+            attention = _paged_attention(q, pages, past, self.kv_heads, kernel)
+        return self._finish(values, attention, kernel), pages
 
 
 class CausalLM(Module):

@@ -692,6 +692,33 @@ PYTHONPATH=nil-sdk python -S scripts/benchmark_native_decoder_cache.py \
 
 [Raw samples and source hashes](docs/benchmarks/2026-12-10-native-decoder-cache.json)
 
+## Native decoder shared cache pages
+
+On Apple M5, both revisions used the same explicit C matmul binary,
+an FP64 two-layer grouped-query decoder, and two 40-token prompts.
+Each of five fresh Python processes per revision warmed up twice,
+then measured prefill and 12 one-token continuations. Separate
+traces measured retaining 24 one-token branches from a shared
+prompt. The trace began after allocating the prefix cache.
+
+| Cache storage | Prefill, ms | Continuation token, ms | Retained traced bytes for branches | Peak traced bytes |
+|---|---:|---:|---:|---:|
+| Contiguous at `a4ffde6` | 35.085 | 2.153 | 1,705,264 | 2,109,432 |
+| Shared 16-token pages | 35.135 | 1.002 | 246,064 | 718,404 |
+
+On this fixture, paging cut continuation latency by 53.5% and
+retained traced branch allocations by 85.6%. The measured
+logits were byte-identical. This allocation measure excludes the
+shared prompt and records traced Python allocations.
+
+```sh
+PYTHONPATH=nil-sdk python -S scripts/benchmark_native_paged_cache.py \
+  --kernel /path/to/_nil_cpu_kernels.so --output /tmp/nil-paged-cache.json
+```
+
+Use the SDK from `a4ffde6` on `PYTHONPATH` for the baseline.
+[Raw samples and source hashes](docs/benchmarks/2026-12-10-native-paged-cache.json)
+
 ## Open benchmark gates
 
 CNN/ResNet, representative Transformer and language-model convergence,

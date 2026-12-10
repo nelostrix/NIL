@@ -21,7 +21,7 @@
   optional shared key/value heads and persists model and optimizer state
   through versioned native JSON. `_native_sequence.py` adds resumable
   minibatch and rate state for the native decoder. `_native_decode.py`
-  owns its branchable key/value cache and inference scope.
+  owns its shared key/value pages and inference scope.
   `_native_sparse.py`
   owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython
   C kernel. `_kernels/cpu.c` packs FP64 operands and computes matmul

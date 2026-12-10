@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.26; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.27; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -335,7 +335,7 @@ APIs: `nil.native.CausalLM.decode`
 
 Input: Rectangular token chunks and optional cache from the same model and execution kernel
 
-Output: Inference-only logits and a reusable prefix cache
+Output: Inference-only logits and a reusable prefix cache with shared immutable pages
 
 Limits: CPU FP64. Configured model length, decoder chunk and aggregate cache budgets apply.
 

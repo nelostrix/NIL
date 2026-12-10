@@ -86,6 +86,7 @@ acceptance gates pass on the stated targets.
 ### Phase 6 — Memory
 
 - [x] Bound the cached decoder score workspace by chunk length times context length. Measure retained cache and decode workspace separately.
+- [x] Share immutable key/value pages across decoder branches. Measure branch memory and continuation latency.
 - [x] Bound native convolution's patch workspace and recompute patches in backward. Measure retained and peak allocations against the previous native implementation.
 - [ ] Expose native storage and transfer statistics. Prioritize lifetime/reuse, pooling and fragmentation measurements.
 - [ ] Validate activation checkpointing, accumulation, precision, quantization, efficient attention and optimizer-state compression as distinct numerical contracts.

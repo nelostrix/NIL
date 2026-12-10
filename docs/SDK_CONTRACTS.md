@@ -78,6 +78,8 @@ registration order restore optimizer slots in the same parameter order.
 [Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
 Experimental `CausalLM.decode` returns inference logits and an
 in-memory cache bound to one model instance and parameter version.
+Completed pages are shared across cache snapshots while their
+logical element counts include the whole context.
 The native model checkpoint stores the model parameters.
 [Cached decoder contract](NATIVE_ENGINE.md#cached-native-decoder-inference)
 Native model, tensor, and sparse saves exclusively publish a

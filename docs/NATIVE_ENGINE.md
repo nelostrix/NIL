@@ -452,11 +452,13 @@ history. The cache stays in memory and exposes its `length`,
 parameter changes externally when serving concurrent requests.
 
 The score workspace scales with chunk length times context length.
-The cache copies accumulated keys and values when a chunk extends
-it. It has a 100,000-element aggregate limit in addition to the
-native tensor and configured model length limits. Dense training
-attention, persistent cache serialization and paged cache storage
-remain separate work.
+Completed 16-token key/value pages are immutable and shared across
+continuations. Extending a partial page copies that page. Keys
+are stored transposed and scored by page. The value multiplication
+temporarily packs one key/value stream at a time.
+Each snapshot has a 100,000-element logical cache limit in addition
+to the native tensor and configured model length limits. Dense
+training attention and persistent cache serialization remain open.
 
 ## Resumable native minibatch training
 

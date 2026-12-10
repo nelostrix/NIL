@@ -226,7 +226,7 @@ Length bucketing reduces that cost by grouping rows with similar
 lengths. Exact restart and the legacy shuffled checkpoint path
 are verified. Token-budget batching remains open.
 Streaming data cursors, further schedulers, filesystem-specific power-loss
-validation, paged decoding caches, accelerator execution and
+validation, persistent decoding caches, accelerator execution and
 held-out model quality remain open.
 [Native decoder tests](nil-sdk/tests/test_native_causal_lm.py)
 
@@ -237,9 +237,10 @@ Chunked output matches dense decoding within the FP64 test
 tolerance. Model ownership, weight changes, batch size and kernel
 identity are checked before reuse. The score tensor grows with
 the chunk times the context, enabling some batches beyond the
-dense score budget. The configured length and aggregate cache
-budgets still apply. Paged buffers, cache export and training
-attention optimizations remain open.
+dense score budget. Completed key/value pages now share storage
+across prefix branches. The configured length and aggregate cache
+budgets still apply. Cache export and training attention
+optimizations remain open.
 [Cached decoding tests](nil-sdk/tests/test_native_decode.py)
 
 ### Native grouped-query attention

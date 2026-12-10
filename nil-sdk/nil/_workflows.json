@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.26",
+  "matrix_version": "2026.12.10.27",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -777,7 +777,7 @@
         "description": "Rectangular token chunks and optional cache from the same model and execution kernel"
       },
       "outputs": {
-        "description": "Inference-only logits and a reusable prefix cache"
+        "description": "Inference-only logits and a reusable prefix cache with shared immutable pages"
       },
       "limits": [
         "CPU FP64. Configured model length, decoder chunk and aggregate cache budgets apply."
