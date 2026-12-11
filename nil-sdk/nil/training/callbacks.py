@@ -1,6 +1,7 @@
 """Small native callbacks; snapshots and stop decisions use real epoch metrics."""
 
 import math
+from typing import Any
 
 from nil.training.checkpoint import save
 
@@ -13,7 +14,13 @@ class EarlyStopping:
     State is intentionally reset when starting a resumed run as well.
     """
 
-    def __init__(self, patience=3, monitor="val_loss", mode="min", min_delta=0.0):
+    def __init__(
+        self,
+        patience: int = 3,
+        monitor: str = "val_loss",
+        mode: str = "min",
+        min_delta: float = 0.0,
+    ) -> None:
         if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
             raise ValueError("patience must be a positive integer")
         if mode not in {"min", "max"}:
@@ -26,7 +33,7 @@ class EarlyStopping:
         self.best_checkpoint = None
         self.bad_epochs = 0
 
-    def __call__(self, trainer, run, metrics):
+    def __call__(self, trainer: Any, run: Any, metrics: dict[str, Any]) -> None:
         if self._run_id != run.id:
             self._run_id = run.id
             self.best_value, self.best_checkpoint, self.bad_epochs = None, None, 0

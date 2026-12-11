@@ -141,6 +141,11 @@ def train(model, *, total_timesteps, output_dir='./nil_runs', cancel_event=None,
     np = require('numpy', 'rl')
     if cancel_event is not None and not callable(getattr(cancel_event, 'is_set', None)):
         raise TypeError('cancel_event must provide is_set()')
+    if isinstance(callback, (str, bytes)):
+        raise TypeError('RL callbacks must be callable or stable_baselines3 BaseCallback instances')
+    supplied = list(callback) if isinstance(callback, (list, tuple)) else [callback] if callback is not None else []
+    if any(not isinstance(item, callbacks.BaseCallback) and not callable(item) for item in supplied):
+        raise TypeError('RL callbacks must be callable or stable_baselines3 BaseCallback instances')
     options.setdefault('progress_bar', False)
     on_policy = require('stable_baselines3.common.on_policy_algorithm', 'rl').OnPolicyAlgorithm
     chunk = model.n_steps if isinstance(model, on_policy) else None
@@ -174,7 +179,6 @@ def train(model, *, total_timesteps, output_dir='./nil_runs', cancel_event=None,
             return True
 
     guard = Guard()
-    supplied = callback if isinstance(callback, list) else [callback] if callback is not None else []
     combined = [guard, *[item if isinstance(item, callbacks.BaseCallback) else callbacks.ConvertCallback(item)
                          for item in supplied]]
     run.status('running')

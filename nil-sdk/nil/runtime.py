@@ -3,13 +3,14 @@
 import platform
 import random
 from importlib import import_module, metadata, util
+from typing import Any
 
 
 class MissingDependencyError(ImportError):
     """An optional backend has not been installed."""
 
 
-def require(module: str, extra: str):
+def require(module: str, extra: str) -> Any:
     try:
         return import_module(module)
     except ModuleNotFoundError as exc:
@@ -36,7 +37,9 @@ def capabilities() -> dict:
         "imblearn": "imbalanced-learn",
         "optuna": "optuna",
         "stable_baselines3": "stable-baselines3",
+        "sb3_contrib": "sb3-contrib",
         "gymnasium": "gymnasium",
+        "PIL": "Pillow",
         "xgboost": "xgboost",
         "lightgbm": "lightgbm",
         "catboost": "catboost",
@@ -66,7 +69,7 @@ def capabilities() -> dict:
     }
 
 
-def device(name="auto"):
+def device(name: str = "auto") -> Any:
     torch = require("torch", "torch")
     if name == "auto":
         if torch.cuda.is_available():
@@ -87,7 +90,9 @@ def device(name="auto"):
     return selected
 
 
-def seed(value: int):
+def seed(value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("seed must be an integer")
     random.seed(value)
     torch = require("torch", "torch")
     torch.manual_seed(value)
@@ -95,7 +100,7 @@ def seed(value: int):
         torch.cuda.manual_seed_all(value)
 
 
-def move(value, target, *, non_blocking=False):
+def move(value: Any, target: Any, *, non_blocking: bool = False) -> Any:
     """Move nested tensors without changing non-tensor user metadata."""
     torch = require("torch", "torch")
     if isinstance(value, torch.Tensor):

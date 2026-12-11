@@ -1,13 +1,22 @@
 """Real CPU dynamic INT8 quantization and ONNX export, with explicit limits."""
 
 import copy
-import time
+import os
 from pathlib import Path
+import tempfile
+import time
+from typing import Any
 
 from nil.runtime import require
 
 
-def quantize(model, method="dynamic_int8", *, exclude=(), weight_scheme=None):
+def quantize(
+    model: Any,
+    method: str = "dynamic_int8",
+    *,
+    exclude: tuple[str, ...] | list[str] = (),
+    weight_scheme: str | None = None,
+) -> Any:
     """Return a separate CPU eval model; supports PyTorch Linear/LSTM/GRU.
 
     This is not INT4/GPTQ/AWQ, QAT or a general transformer quantizer. Advanced
@@ -57,37 +66,52 @@ def quantize(model, method="dynamic_int8", *, exclude=(), weight_scheme=None):
 
 
 def export_onnx(
-    model,
-    example_inputs,
-    path,
-    input_names=None,
-    output_names=None,
-    dynamic_axes=None,
-    opset_version=17,
-):
+    model: Any,
+    example_inputs: Any,
+    path: str | Path,
+    input_names: list[str] | tuple[str, ...] | None = None,
+    output_names: list[str] | tuple[str, ...] | None = None,
+    dynamic_axes: dict[str, Any] | None = None,
+    opset_version: int = 17,
+) -> Path:
+    from nil._classical_common import unwrap
+
     torch = require("torch", "torch")
     onnx = require("onnx", "onnx")
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    model = unwrap(model)
+    if not isinstance(model, torch.nn.Module):
+        raise TypeError("export_onnx requires a torch.nn.Module or TrainingResult")
+    if isinstance(opset_version, bool) or not isinstance(opset_version, int) or opset_version < 9:
+        raise ValueError("opset_version must be an integer >= 9")
+    destination = Path(path)
+    if destination.is_symlink():
+        raise ValueError("ONNX export path must not be a symlink")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     # Export a clone: do not change the user's device/training mode.
     native = copy.deepcopy(model).cpu().eval()
     from nil.runtime import move
 
-    torch.onnx.export(
-        native,
-        move(example_inputs, "cpu"),
-        str(path),
-        input_names=input_names,
-        output_names=output_names,
-        dynamic_axes=dynamic_axes,
-        opset_version=opset_version,
-        dynamo=False,
-    )
-    onnx.checker.check_model(onnx.load(str(path)))
-    return path
+    fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=f".{destination.name}-", suffix=".onnx")
+    os.close(fd)
+    try:
+        torch.onnx.export(
+            native,
+            move(example_inputs, "cpu"),
+            temporary,
+            input_names=input_names,
+            output_names=output_names,
+            dynamic_axes=dynamic_axes,
+            opset_version=opset_version,
+            dynamo=False,
+        )
+        onnx.checker.check_model(onnx.load(temporary))
+        os.replace(temporary, destination)
+        return destination
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
-def benchmark(model, example_inputs, iterations=50, warmup=5):
+def benchmark(model: Any, example_inputs: Any, iterations: int = 50, warmup: int = 5) -> dict[str, Any]:
     """Measure CPU inference, never extrapolate throughput from token counts."""
     if iterations < 1 or warmup < 0:
         raise ValueError("iterations must be positive and warmup nonnegative")

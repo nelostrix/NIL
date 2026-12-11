@@ -1,10 +1,23 @@
 """Inference helpers that preserve native model state and framework access."""
 
+from typing import Any
+
 from nil.runtime import device, move, require
 
 
-def predict(model, inputs, device_name="auto", **options):
+def _is_native_object(value: Any) -> bool:
+    if isinstance(value, dict) and {'model', 'history', 'steps'} <= set(value):
+        value = value['model']
+    from nil._native_module import Module
+    return isinstance(value, Module) or type(value).__module__ == 'nil.native'
+
+
+def predict(model: Any, inputs: Any, device_name: str = "auto", **options: Any) -> Any:
     from nil._classical_common import is_classical, is_rl, unwrap
+    if getattr(model, '_nil_centralized_result', False):
+        raise TypeError("Centralized RL results use explicit policy mapping result.policies[name].predict(...)")
+    if _is_native_object(model):
+        raise TypeError("Native models use direct calls model(inputs) rather than nil.predict")
     model = unwrap(model)
     if is_rl(model):
         if device_name != 'auto':
@@ -49,7 +62,7 @@ def predict(model, inputs, device_name="auto", **options):
         model.train(previous)
 
 
-def transform(model, inputs):
+def transform(model: Any, inputs: Any) -> Any:
     """Transform features through a fitted native classical transformer/pipeline."""
     from nil._classical_common import is_classical, unwrap
     model = unwrap(model)
@@ -59,7 +72,7 @@ def transform(model, inputs):
 
 
 class OnnxModel:
-    def __init__(self, path, providers=None):
+    def __init__(self, path: Any, providers: list[str] | tuple[str, ...] | None = None) -> None:
         ort = require("onnxruntime", "onnx")
         ort.disable_telemetry_events()
         providers = providers or ["CPUExecutionProvider"]
@@ -68,7 +81,7 @@ class OnnxModel:
             raise ValueError(f"ONNX execution providers unavailable: {sorted(unavailable)}")
         self.session = ort.InferenceSession(str(path), providers=providers)
 
-    def predict(self, inputs):
+    def predict(self, inputs: Any) -> list[Any]:
         numpy = require("numpy", "onnx")
         names = [item.name for item in self.session.get_inputs()]
         if not isinstance(inputs, dict):

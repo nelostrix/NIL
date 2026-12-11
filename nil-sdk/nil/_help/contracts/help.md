@@ -27,12 +27,15 @@ never model weights or live backend objects. Unsupported outcomes raise TypeErro
 ## Limitations
 
 Classical fit accepts feature/target arrays; neural train accepts map datasets or
-loaders; RL train accepts environments. Shared prediction unwraps single-model
-classical, neural and online RL outcomes; native and centralized policies keep
-explicit APIs. Neural prediction preserves training mode but may move devices.
-Persistence remains family-specific: nil.save/load for classical; neural
-training.checkpoint; RL save/load; native save_tensor/load_tensor and model JSON.
-See docs/SDK_CONTRACTS.md for the release boundary and callback/error semantics.
+loaders; RL train accepts environments. Shared prediction and evaluation unwrap
+classical, neural, online RL and offline RL outcomes; native models use direct
+calls and centralized RL policies keep explicit per-policy APIs. Neural
+prediction preserves training mode but may move devices. Persistence remains
+family-specific: nil.save/load for classical; neural training.checkpoint; RL
+save/load (including OfflineResult.save); native save_tensor/load_tensor and
+model JSON. result_info also accepts native Conv2d, GRUCell, LSTMCell and custom
+nil.native.Module outcomes. See docs/SDK_CONTRACTS.md for the release boundary
+and callback/error/extension semantics.
 
 ## Requirements
 

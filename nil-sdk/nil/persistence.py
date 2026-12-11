@@ -6,13 +6,14 @@ from pathlib import Path
 import platform
 import shutil
 import tempfile
+from typing import Any
 
 from nil._classical_common import is_classical, unwrap
 from nil.lifecycle import sha256
 from nil.runtime import require
 
 
-def save(model, path):
+def save(model: Any, path: str | os.PathLike[str]) -> Path:
     """Save a fitted pipeline to a new directory; existing bundles are preserved."""
     model = unwrap(model)
     if not is_classical(model):
@@ -71,7 +72,12 @@ def save(model, path):
             shutil.rmtree(temporary)
 
 
-def load(path, *, trusted=False, allow_version_mismatch=False):
+def load(
+    path: str | os.PathLike[str],
+    *,
+    trusted: bool = False,
+    allow_version_mismatch: bool = False,
+) -> Any:
     """Load trusted joblib artifacts. Hashes check integrity, not authenticity."""
     if not trusted:
         raise ValueError("Loading native Python artifacts requires trusted=True for a source you trust")

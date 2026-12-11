@@ -85,3 +85,85 @@ def test_native_result_metadata():
     assert info.family=='native' and info.actual_steps==2 and info.model_count==1
     assert 'model' not in info.to_dict()
     json.dumps(info.to_dict())
+
+
+def test_native_result_metadata_covers_conv2d_recurrent_and_custom_module():
+    class CustomNativeModel(nil.native.Module):
+        def __init__(self, width):
+            super().__init__()
+            self.register_module('linear', nil.native.Linear(width, 1))
+
+        def __call__(self, x):
+            return self.linear(x)
+
+    conv = nil.native.Conv2d(1, 1, 1)
+    gru = nil.native.GRUCell(2, 2)
+    lstm = nil.native.LSTMCell(2, 2)
+    custom = CustomNativeModel(2)
+    for model in (conv, gru, lstm, custom):
+        info = nil.contracts.result_info({'model': model, 'history': [0.5], 'steps': 1})
+        assert info.family == 'native' and info.actual_steps == 1 and info.model_count == 1
+    fitted = nil.native.fit(custom, [[0.0, 1.0], [1.0, 0.0]], [[1.0], [2.0]], epochs=2)
+    assert nil.contracts.result_info(fitted).history_length == 2
+    with pytest.raises(ValueError, match='history'):
+        nil.contracts.result_info({'model': custom, 'history': 'bad', 'steps': 1})
+    with pytest.raises(ValueError, match='steps'):
+        nil.contracts.result_info({'model': custom, 'history': [], 'steps': True})
+
+
+def test_native_models_reject_incompatible_shared_entrypoints():
+    model = nil.native.Linear(1, 1)
+    fitted = nil.native.fit(model, [[0.0], [1.0]], [[0.0], [2.0]], epochs=1)
+    for target in (model, fitted):
+        with pytest.raises(TypeError, match='Native models use direct calls'):
+            nil.predict(target, [[1.0]])
+        with pytest.raises(TypeError, match='Native models evaluate directly'):
+            nil.evaluate(target, [[1.0]], [[2.0]])
+    with pytest.raises(TypeError, match='classical'):
+        nil.save(model, 'unused-path')
+    with pytest.raises(TypeError, match='parameters'):
+        nil.native.fit(object(), [[1.0]], [[1.0]], epochs=1)
+    with pytest.raises(TypeError, match='state_dict'):
+        nil.native.save(object(), 'unused-path')
+
+
+def test_capabilities_reporting_is_passive_and_consistent():
+    report = nil.runtime.capabilities()
+    assert report['hardware_verified'] is False
+    assert {'torch', 'numpy', 'sklearn', 'PIL', 'sb3_contrib'} <= set(report['packages'])
+    exec_report = nil.execution.capabilities()
+    assert exec_report['aggregate_rss_limit'] is False and exec_report['gpu_memory_limit'] is False
+    assert issubclass(nil.runtime.MissingDependencyError, ImportError)
+
+
+def test_extension_registration_native_lifecycle_and_help_validation(tmp_path, monkeypatch):
+    monkeypatch.setattr(nil.catalog, '_EXTENSIONS', {})
+    with pytest.raises(ValueError, match='help_path'):
+        nil.register_model('missing_help_model', dict, group='native', help_path=tmp_path / 'absent.md')
+    with pytest.raises(TypeError):
+        nil.register_model('bad_help_type', dict, group='native', help_path=123)
+
+    help_file = tmp_path / 'help.md'
+    help_file.write_text('# custom_native_linear\n\n## Usage\n\n## Parameters\n\n## Output\n\n## Requirements\n\n## Limitations\n', encoding='utf-8')
+    created = []
+
+    class CustomNativeRegressor(nil.native.Module):
+        def __init__(self, width=1):
+            super().__init__()
+            self.register_module('layer', nil.native.Linear(width, 1))
+            created.append(width)
+
+        def __call__(self, x):
+            return self.layer(x)
+
+    nil.register_model('custom_native_linear', CustomNativeRegressor, group='native', help_path=help_file)
+    assert not created
+    assert 'custom_native_linear' in nil.list_models('native')
+    assert 'custom_native_linear' in nil.catalog.tree()['native']
+    assert 'custom_native_linear' in nil.help('custom_native_linear')
+
+    model = nil.model('custom_native_linear', width=2)
+    assert created == [2]
+    result = nil.native.fit(model, [[0.0, 1.0], [1.0, 2.0]], [[1.0], [2.0]], epochs=2)
+    info = nil.contracts.result_info(result)
+    assert info.family == 'native' and info.status == 'completed' and info.history_length == 2

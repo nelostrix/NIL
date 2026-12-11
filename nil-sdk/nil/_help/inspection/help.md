@@ -24,7 +24,10 @@ feature_importance method=auto/native/coefficients/permutation, repeats, scoring
 grid_resolution=30, max_samples=200, max_evaluations=100000)` computes PDP/ICE
 on raw input columns using the complete fitted model. `compare({name: model},
 features, targets, cv=5, scoring=None, max_fits=100)` compares candidates on
-identical fold plans under a shared fit budget.
+identical fold plans under a shared fit budget. `subgroup_report(model, features,
+targets, groups)` summarizes held-out metrics per group; `drift_report(ref, cur)`
+reports numeric covariate shifts; `multi_seed_report(fn, seeds)` aggregates
+multi-seed distributions with raw per-seed scores.
 
 ## Output
 

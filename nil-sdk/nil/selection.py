@@ -1,6 +1,7 @@
 """Optional bounded, resumable Bayesian search with fold-isolated preprocessing."""
 
 import math
+from typing import Any, Iterable
 
 from nil._classical_common import positive_int, unwrap
 from nil.runtime import require
@@ -33,9 +34,137 @@ def _space(space):
             raise ValueError("Each parameter needs categorical choices or a numeric specification")
 
 
-def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
-             scoring=None, groups=None, sample_weight=None, seed=0, split_method=None,
-             gap=0, max_fits=100, output_dir="./nil_runs", storage=None, study_name="nil-search"):
+def pareto_front(records: Iterable[dict[str, Any]], objectives: dict[str, str]) -> list[dict[str, Any]]:
+    """Return non-dominated records for declared {'metric': 'max'|'min'} objectives."""
+    if not isinstance(objectives, dict) or not objectives:
+        raise ValueError("Provide a nonempty mapping of objective names to 'max' or 'min'")
+    for metric, direction in objectives.items():
+        if not isinstance(metric, str) or not metric or direction not in {"max", "min"}:
+            raise ValueError("Objective directions must be 'max' or 'min'")
+    items = list(records)
+    if not items:
+        raise ValueError("Provide at least one candidate record")
+    vectors: list[tuple[float, ...]] = []
+    for item in items:
+        scores = item.get("scores", item)
+        if not isinstance(scores, dict):
+            raise TypeError("Each candidate record must be a mapping or contain a 'scores' mapping")
+        vector = []
+        for metric, direction in objectives.items():
+            if metric not in scores:
+                raise ValueError(f"Candidate missing objective {metric!r}")
+            value = scores[metric]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"Objective {metric!r} must be finite")
+            vector.append(float(value) if direction == "max" else -float(value))
+        vectors.append(tuple(vector))
+    front = []
+    for index, candidate in enumerate(vectors):
+        dominated = any(
+            other_index != index
+            and all(other >= current for other, current in zip(other_vec, candidate))
+            and any(other > current for other, current in zip(other_vec, candidate))
+            for other_index, other_vec in enumerate(vectors)
+        )
+        if not dominated:
+            front.append(items[index])
+    return front
+
+
+def multi_objective(
+    estimator: Any,
+    features: Any,
+    targets: Any,
+    space: dict[str, Any],
+    *,
+    scoring: dict[str, Any] | list[str] | tuple[str, ...],
+    directions: dict[str, str] | None = None,
+    method: str = "random",
+    max_trials: int = 10,
+    cv: Any = 3,
+    groups: Any = None,
+    sample_weight: Any = None,
+    seed: int = 0,
+    split_method: str | None = None,
+    gap: int = 0,
+    n_jobs: int = 1,
+    max_fits: int = 100,
+) -> dict[str, Any]:
+    """Budgeted multi-objective candidate search returning the non-dominated Pareto front."""
+    from nil.validation import SearchFailed, _plan, _scorers, cross_validate
+
+    estimator = unwrap(estimator)
+    positive_int(max_trials, "max_trials")
+    positive_int(max_fits, "max_fits")
+    plan = _plan(estimator, features, targets, cv, groups, split_method, seed, gap, max_fits)
+    scorers = _scorers(estimator, scoring, targets)
+    if len(scorers) < 2:
+        raise ValueError("multi_objective requires at least two scoring metrics")
+    objectives = {name: "max" for name in scorers} if directions is None else dict(directions)
+    if set(objectives) != set(scorers) or any(v not in {"max", "min"} for v in objectives.values()):
+        raise ValueError("directions must map every scorer name to 'max' or 'min'")
+
+    selection = require("sklearn.model_selection", "classical")
+    base = require("sklearn.base", "classical")
+    if method == "grid":
+        candidates = list(selection.ParameterGrid(space))
+        if len(candidates) > max_trials:
+            raise ValueError("Grid exceeds max_trials; narrow it or raise the explicit budget")
+    elif method == "random":
+        candidates = list(selection.ParameterSampler(space, n_iter=max_trials, random_state=seed))
+    else:
+        raise ValueError("Choose grid or random for multi_objective search")
+    if len(candidates) * len(plan) > max_fits:
+        raise ValueError("Multi-objective search exceeds max_fits")
+
+    trials = []
+    completed = []
+    for number, parameters in enumerate(candidates):
+        try:
+            model = base.clone(estimator).set_params(**parameters)
+            result = cross_validate(
+                model, features, targets, cv=plan, groups=groups,
+                sample_weight=sample_weight, scoring=scorers, seed=seed,
+                n_jobs=n_jobs, max_fits=max_fits,
+            )
+            scores = {name: result.summary[name]["mean"] for name in scorers}
+            record = {"number": number, "params": parameters, "status": "completed", "scores": scores, "folds": result.folds}
+            trials.append(record)
+            completed.append(record)
+        except Exception as error:
+            if isinstance(error, (MemoryError, RecursionError)):
+                raise
+            trials.append({"number": number, "params": parameters, "status": "failed", "error": str(error)})
+    if not completed:
+        raise SearchFailed(trials)
+    return {
+        "objectives": objectives,
+        "trials": trials,
+        "pareto": pareto_front(completed, objectives),
+        "fit_count": len(candidates) * len(plan),
+    }
+
+
+def bayesian(
+    estimator: Any,
+    features: Any,
+    targets: Any,
+    space: dict[str, Any],
+    *,
+    max_trials: int = 10,
+    cv: Any = 3,
+    scoring: Any = None,
+    groups: Any = None,
+    sample_weight: Any = None,
+    seed: int = 0,
+    split_method: str | None = None,
+    gap: int = 0,
+    max_fits: int = 100,
+    output_dir: str | Any = "./nil_runs",
+    storage: str | None = None,
+    study_name: str = "nil-search",
+    pruner: str | None = None,
+) -> Any:
     """TPE search; max_trials is a total persisted attempt budget, including failures.
 
     One caller owns a study's trial budget. Database persistence supports restart;
@@ -45,6 +174,8 @@ def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
     estimator = unwrap(estimator)
     positive_int(max_trials, "max_trials")
     positive_int(max_fits, "max_fits")
+    if pruner not in {None, "median"}:
+        raise ValueError("pruner must be None or 'median'")
     _space(space)
     plan = _plan(estimator, features, targets, cv, groups, split_method, seed, gap, max_fits)
     if max_trials * len(plan) + 1 > max_fits:
@@ -64,8 +195,10 @@ def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
     fingerprint = joblib.hash(("nil-tpe-v1", __version__, estimator, features, targets, groups,
                               sample_weight, plan, space, scorers, seed, versions))
     name = study_name + "-" + fingerprint
+    optuna_pruner = optuna.pruners.MedianPruner(n_startup_trials=2) if pruner == "median" else optuna.pruners.NopPruner()
     study = optuna.create_study(storage=storage, study_name=name, direction="maximize",
-                               sampler=optuna.samplers.TPESampler(seed=seed, n_startup_trials=2), load_if_exists=storage is not None)
+                              sampler=optuna.samplers.TPESampler(seed=seed, n_startup_trials=2),
+                              pruner=optuna_pruner, load_if_exists=storage is not None)
     base = require("sklearn.base", "classical")
     metric = next(iter(scorers))
 
@@ -83,10 +216,25 @@ def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
                 parameters[key] = suggest(key, **options)
         try:
             model = base.clone(estimator).set_params(**parameters)
-            result = cross_validate(model, features, targets, cv=plan, groups=groups,
-                sample_weight=sample_weight, scoring=scorers, n_jobs=1, max_fits=max_fits)
-            trial.set_user_attr("folds", result.folds)
-            return result.summary[metric]["mean"]
+            if pruner is None:
+                result = cross_validate(model, features, targets, cv=plan, groups=groups,
+                    sample_weight=sample_weight, scoring=scorers, n_jobs=1, max_fits=max_fits)
+                trial.set_user_attr("folds", result.folds)
+                return result.summary[metric]["mean"]
+            fold_records, fold_scores = [], []
+            for step, fold in enumerate(plan):
+                partial = cross_validate(model, features, targets, cv=[fold], groups=groups,
+                    sample_weight=sample_weight, scoring=scorers, n_jobs=1, max_fits=max_fits)
+                fold_records.extend(partial.folds)
+                fold_scores.append(partial.summary[metric]["mean"])
+                trial.report(sum(fold_scores) / len(fold_scores), step)
+                if step + 1 < len(plan) and trial.should_prune():
+                    trial.set_user_attr("folds", fold_records)
+                    raise optuna.TrialPruned()
+            trial.set_user_attr("folds", fold_records)
+            return sum(fold_scores) / len(fold_scores)
+        except optuna.TrialPruned:
+            raise
         except Exception as error:
             if isinstance(error, (MemoryError, RecursionError)):
                 raise
@@ -100,7 +248,7 @@ def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
     if remaining:
         study.optimize(objective, n_trials=remaining, n_jobs=1, catch=(TrialFailed,))
     trials = [{"number": trial.number, "params": trial.params,
-               "status": {"COMPLETE": "completed", "FAIL": "failed"}.get(trial.state.name, trial.state.name.lower()),
+               "status": {"COMPLETE": "completed", "FAIL": "failed", "PRUNED": "pruned"}.get(trial.state.name, trial.state.name.lower()),
                "score": trial.value, **trial.user_attrs} for trial in study.get_trials(deepcopy=False)]
     if not any(item["status"] == "completed" for item in trials):
         raise SearchFailed(trials)
@@ -113,9 +261,23 @@ def bayesian(estimator, features, targets, space, *, max_trials=10, cv=3,
     return SearchResult(fitted, study.best_params, study.best_value, metric, trials, name)
 
 
-def distributed_search(estimator, features, targets, space, *, storage, max_trials=10,
-                       cv=3, scoring=None, groups=None, sample_weight=None, seed=0,
-                       split_method=None, gap=0, max_fits=100):
+def distributed_search(
+    estimator: Any,
+    features: Any,
+    targets: Any,
+    space: dict[str, Any],
+    *,
+    storage: str | Any,
+    max_trials: int = 10,
+    cv: Any = 3,
+    scoring: Any = None,
+    groups: Any = None,
+    sample_weight: Any = None,
+    seed: int = 0,
+    split_method: str | None = None,
+    gap: int = 0,
+    max_fits: int = 100,
+) -> Any:
     """A shared SQLite random-search ledger; every worker must supply the same workload.
 
     Use search.run(...cv_plan=search.cv_plan, scoring=search.scoring) in each

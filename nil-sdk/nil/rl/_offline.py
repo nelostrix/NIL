@@ -71,6 +71,7 @@ class OfflineResult:
     status: str
     _nil_rl_result=True
     def predict(self,*args,**kwargs): return self.model.predict(*args,**kwargs)
+    def save(self,path): return save(self.model,path)
 
 
 def _dataset(data,algorithm,action_count,max_bytes):
@@ -123,6 +124,7 @@ def fit(data,*,algorithm='behavior_cloning',action_count=None,steps=500,batch_si
     if type(conservative_weight) not in (int,float) or not math.isfinite(conservative_weight) or not 0<=conservative_weight<=100:raise ValueError('conservative_weight must be finite in [0,100]')
     for name,value in [('steps',steps),('batch_size',batch_size),('target_update',target_update),('max_dataset_bytes',max_dataset_bytes)]: positive_int(value,name)
     if type(seed) is not int or not 0<=seed<2**32 or not math.isfinite(lr) or lr<=0 or not math.isfinite(gamma) or not 0<=gamma<=1: raise ValueError('Invalid offline optimizer/seed/discount')
+    if cancel_event is not None and not callable(getattr(cancel_event,'is_set',None)): raise TypeError('cancel_event must provide is_set()')
     values,continuous,outputs,digest=_dataset(data,algorithm,action_count,max_dataset_bytes)
     if action_bounds is not None:
         low,high=[torch.as_tensor(item,dtype=torch.float32) for item in action_bounds]

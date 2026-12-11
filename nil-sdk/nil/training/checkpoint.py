@@ -6,12 +6,19 @@ import platform
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from nil.lifecycle import atomic_json, sha256
 from nil.runtime import require
 
 
-def save(path, model, optimizer=None, scheduler=None, **state):
+def save(
+    path: str | Path,
+    model: Any,
+    optimizer: Any = None,
+    scheduler: Any = None,
+    **state: Any,
+) -> Path:
     torch = require("torch", "torch")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -126,7 +133,7 @@ def _prune_generations(path, manifest):
             candidate.unlink()
 
 
-def recover(path, *, previous=False):
+def recover(path: str | Path, *, previous: bool = False) -> Path:
     """Restore the committed generation, or explicitly fall back one generation.
 
     Does not deserialize tensors. Use a single writer/recoverer for each path.
@@ -166,7 +173,7 @@ def _optimizer_names(model, optimizer):
     return [[names[id(parameter)] for parameter in group['params']] for group in optimizer.param_groups]
 
 
-def read(path, *, allow_version_mismatch=False):
+def read(path: str | Path, *, allow_version_mismatch: bool = False) -> dict[str, Any]:
     """Validate and deserialize without mutating model, optimizer or RNG state."""
     torch = require("torch", "torch")
     path = Path(path)
@@ -185,7 +192,13 @@ def read(path, *, allow_version_mismatch=False):
     return payload
 
 
-def restore(payload, model, optimizer=None, scheduler=None, restore_rng=False):
+def restore(
+    payload: dict[str, Any],
+    model: Any,
+    optimizer: Any = None,
+    scheduler: Any = None,
+    restore_rng: bool = False,
+) -> dict[str, Any]:
     """Preflight standard state compatibility before loading any model weights."""
     torch = require("torch", "torch")
     current = model.state_dict()
@@ -236,6 +249,14 @@ def restore(payload, model, optimizer=None, scheduler=None, restore_rng=False):
     return payload["state"]
 
 
-def load(path, model, optimizer=None, scheduler=None, restore_rng=False, *, allow_version_mismatch=False):
+def load(
+    path: str | Path,
+    model: Any,
+    optimizer: Any = None,
+    scheduler: Any = None,
+    restore_rng: bool = False,
+    *,
+    allow_version_mismatch: bool = False,
+) -> dict[str, Any]:
     payload = read(path, allow_version_mismatch=allow_version_mismatch)
     return restore(payload, model, optimizer, scheduler, restore_rng)

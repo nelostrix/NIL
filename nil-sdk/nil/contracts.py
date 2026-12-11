@@ -2,6 +2,8 @@
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol, runtime_checkable
 
+from nil._native_module import Module as _NativeModule
+
 
 @runtime_checkable
 class MapDataset(Protocol):
@@ -33,12 +35,16 @@ class ResultInfo:
     actual_steps: int | None = None
     schema_version: int = 1
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         """Independent JSON-compatible metadata; never serialize model weights."""
         return asdict(self)
 
 
-def result_info(result):
+def _is_native_model(model: Any) -> bool:
+    return isinstance(model, _NativeModule) or type(model).__module__ == 'nil.native'
+
+
+def result_info(result: Any) -> ResultInfo:
     """Describe a supported NIL outcome without loading its backend or changing it.
 
     Numerical payloads remain on the original result. Native fit keeps its mapping
@@ -46,8 +52,10 @@ def result_info(result):
     their training, persistence or prediction APIs interchangeable.
     """
     if isinstance(result, dict) and {'model','history','steps'} <= set(result):
-        if type(result['model']).__module__ != 'nil.native':
+        if not _is_native_model(result['model']):
             raise TypeError('Expected a NIL training result, not an arbitrary mapping')
+        if not isinstance(result['history'], (list, tuple)) or type(result['steps']) is not int or result['steps'] < 0:
+            raise ValueError('Native training result requires a sequence history and nonnegative integer steps')
         return ResultInfo('native', 'completed', 1, history_length=len(result['history']), actual_steps=result['steps'])
     if getattr(result, '_nil_classical_result', False): family = 'classical'
     elif getattr(result, '_nil_training_result', False): family = 'neural'

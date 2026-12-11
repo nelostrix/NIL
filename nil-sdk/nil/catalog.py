@@ -1,5 +1,9 @@
 """A shallow model catalog. Listing models never imports a compute backend."""
 
+import os
+from pathlib import Path
+from typing import Any, Callable
+
 from nil.runtime import require
 
 # name: (group, module, constructor, optional dependency extra)
@@ -63,7 +67,13 @@ _MODELS = {
 _EXTENSIONS = {}
 
 
-def register(name, factory, *, group, help_path=None):
+def register(
+    name: str,
+    factory: Callable[..., Any],
+    *,
+    group: str,
+    help_path: str | os.PathLike[str] | None = None,
+) -> None:
     """Register a custom model constructor without calling it or loading its backend.
 
     Registration is process-local and explicit. Existing model names cannot be
@@ -77,10 +87,18 @@ def register(name, factory, *, group, help_path=None):
         raise TypeError("Model factory must be callable")
     if name in _MODELS or name in _EXTENSIONS:
         raise ValueError(f"Model {name!r} is already registered")
-    _EXTENSIONS[name] = (group, factory, help_path)
+    resolved_help: Path | None = None
+    if help_path is not None:
+        raw_path = os.fspath(help_path)
+        if not isinstance(raw_path, str):
+            raise TypeError("help_path must resolve to a filesystem path string")
+        resolved_help = Path(raw_path).resolve()
+        if resolved_help.is_symlink() or not resolved_help.is_file():
+            raise ValueError("help_path must reference an existing regular Markdown file")
+    _EXTENSIONS[name] = (group, factory, resolved_help)
 
 
-def list_models(group=None):
+def list_models(group: str | None = None) -> list[str]:
     """Return supported constructor names, optionally filtered by their shallow group."""
     groups = {entry[0] for entry in _MODELS.values()} | {entry[0] for entry in _EXTENSIONS.values()}
     if group is not None and group not in groups:
@@ -89,7 +107,7 @@ def list_models(group=None):
             for name, entry in registry.items() if group is None or entry[0] == group]
 
 
-def tree():
+def tree() -> dict[str, list[str]]:
     """Return group -> model names. This is metadata, not a backend readiness check."""
     result = {}
     for name, (group, *_rest) in _MODELS.items():
@@ -99,7 +117,7 @@ def tree():
     return result
 
 
-def create(name, **parameters):
+def create(name: str, **parameters: Any) -> Any:
     """Construct the native model directly; backend parameters and errors remain explicit.
 
     Classical/boosting models expose their native fit/predict methods. Neural

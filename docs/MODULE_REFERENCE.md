@@ -120,8 +120,12 @@ combinations: [CPU_COMPLETION.md](CPU_COMPLETION.md).
 
 - `nil.coverage`: passive, versioned workflow inventory and metadata-only availability; `nil help coverage`.
 - `nil.contracts`: structural dataset/predictor/result protocols and result_info metadata; `nil help contracts`.
+- `nil.datasets`: logical scalar schemas, typed snapshots and transactional SQLite `StreamStore`; `nil help datasets`.
 - `nil.vision`: lazy bounded local image classification and saved preprocessing/labels; `nil help vision`.
 - `nil.model("nelo_vision_mini", ...)`: compact trainable CNN baseline; `nil help nelo_vision_mini`.
+- `nil.remote`: bounded SSH worker execution and experiment submission; `nil help remote`.
+- `nil.serving`: CPU loopback serving, isolated worker serving and TLS/mTLS gateway; `nil help serving`.
+- Preview domain modules (`nil.audio`, `nil.graphs`, `nil.multimodal`, `nil.planning`, `nil.probabilistic`, `nil.rag`, `nil.learning`): each has bundled `help.md`.
 
 See [SDK contracts](SDK_CONTRACTS.md), [workflow inventory](WORKFLOWS.md) and [image acceptance](VISION.md).
 

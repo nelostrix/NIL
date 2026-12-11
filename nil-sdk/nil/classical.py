@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 import math
+from typing import Any
 import warnings
 
 from nil._classical_common import is_classical, task_for, unwrap, warning_records, weighted_fit_params, weights_for
@@ -31,24 +32,33 @@ class ClassicalResult(Mapping):
     def __len__(self):
         return 6
 
-    def predict(self, features):
+    def predict(self, features: Any) -> Any:
         return self.model.predict(features)
 
-    def predict_proba(self, features):
+    def predict_proba(self, features: Any) -> Any:
         return self.model.predict_proba(features)
 
-    def transform(self, features):
+    def transform(self, features: Any) -> Any:
         return self.model.transform(features)
 
-    def evaluate(self, features, targets=None, **options):
+    def evaluate(self, features: Any, targets: Any = None, **options: Any) -> dict[str, Any]:
         return evaluate(self.model, features, targets, task=self.task, **options)
 
-    def save(self, path):
+    def save(self, path: Any) -> Any:
         from nil.persistence import save
         return save(self, path)
 
 
-def evaluate(model, features, targets=None, *, task=None, sample_weight=None, cluster_labels=None, seed=0):
+def evaluate(
+    model: Any,
+    features: Any,
+    targets: Any = None,
+    *,
+    task: str | None = None,
+    sample_weight: Any = None,
+    cluster_labels: Any = None,
+    seed: int = 0,
+) -> dict[str, Any]:
     """Evaluate without fitting, changing model state or refitting preprocessing."""
     model = unwrap(model)
     task = task_for(model, task)
@@ -174,8 +184,19 @@ def _multioutput_metrics(model, features, targets, predicted, weight):
     return result
 
 
-def fit(estimator, features, targets=None, *, validation=None, task=None,
-        sample_weight=None, validation_weight=None, output_dir="./nil_runs", name="classical", **fit_params):
+def fit(
+    estimator: Any,
+    features: Any,
+    targets: Any = None,
+    *,
+    validation: tuple[Any, Any] | list[Any] | None = None,
+    task: str | None = None,
+    sample_weight: Any = None,
+    validation_weight: Any = None,
+    output_dir: str | Any = "./nil_runs",
+    name: str = "classical",
+    **fit_params: Any,
+) -> ClassicalResult:
     estimator = unwrap(estimator)
     if not is_classical(estimator):
         raise TypeError("nil.fit handles native classical estimators; use nil.train for neural modules or nil.rl.train for control algorithms")

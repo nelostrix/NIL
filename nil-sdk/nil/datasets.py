@@ -5,15 +5,16 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any, Iterable
 
 from nil._classical_common import positive_int
 
 
-def _json(value): return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
+def _json(value: Any) -> str: return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
 
 
 class Schema:
-    def __init__(self, fields, *, version=1):
+    def __init__(self, fields: dict[str, Any], *, version: int = 1) -> None:
         positive_int(version,'version')
         if not isinstance(fields,dict) or not 0<len(fields)<=256: raise ValueError('Schema needs 1–256 named fields')
         self.version,self.fields=version,{}
@@ -40,7 +41,7 @@ class Schema:
             return parsed.isoformat()
         raise ValueError(f'Value does not match {kind}')
 
-    def validate(self,record):
+    def validate(self, record: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(record,dict) or set(record)-set(self.fields): raise ValueError('Record has unknown fields')
         result={}
         for name,spec in self.fields.items():
@@ -51,9 +52,9 @@ class Schema:
             result[name]=self._value(value,spec)
         return result
 
-    def to_dict(self): return {'version':self.version,'fields':deepcopy(self.fields)}
+    def to_dict(self) -> dict[str, Any]: return {'version':self.version,'fields':deepcopy(self.fields)}
 
-    def accepts(self,previous):
+    def accepts(self, previous: "Schema") -> None:
         if self.to_dict()==previous.to_dict(): return
         if self.version<=previous.version: raise ValueError('Schema changes require an increased version')
         for name,spec in previous.fields.items():
@@ -70,7 +71,14 @@ def _schema(value):
     return value
 
 
-def snapshot(records,path,*,schema,max_records=1000000,max_bytes=100000000):
+def snapshot(
+    records: Iterable[dict[str, Any]],
+    path: str | Path,
+    *,
+    schema: Schema,
+    max_records: int = 1000000,
+    max_bytes: int = 100000000,
+) -> Path:
     import os,shutil,tempfile
     from nil.data import snapshot as publish
     schema=_schema(schema); destination=Path(path).absolute()
@@ -91,7 +99,13 @@ def snapshot(records,path,*,schema,max_records=1000000,max_bytes=100000000):
     return destination
 
 
-def load_snapshot(path,*,schema=None,max_records=1000000,max_bytes=100000000):
+def load_snapshot(
+    path: str | Path,
+    *,
+    schema: Schema | None = None,
+    max_records: int = 1000000,
+    max_bytes: int = 100000000,
+) -> Any:
     from nil.data import load_snapshot as read,Records
     root=Path(path); metadata=root/'manifest.json'
     if root.is_symlink() or metadata.is_symlink() or metadata.stat().st_size>65536: raise ValueError('Invalid typed manifest')
@@ -105,7 +119,9 @@ def load_snapshot(path,*,schema=None,max_records=1000000,max_bytes=100000000):
 
 class StreamStore:
     """Records and source offsets commit together; arbitrary model state is not part of the transaction."""
-    def __init__(self,path):
+    def __init__(self, path: str | Path) -> None:
+        if Path(path).is_symlink():
+            raise ValueError('StreamStore path must not be a symlink')
         from nil._ledger import connect
         self._db=connect(path)
         self._db.executescript('''
@@ -114,11 +130,21 @@ CREATE TABLE IF NOT EXISTS batches(stream TEXT NOT NULL,token TEXT NOT NULL,dige
 CREATE TABLE IF NOT EXISTS records(stream TEXT NOT NULL,position INTEGER NOT NULL,payload TEXT NOT NULL,schema_json TEXT NOT NULL,PRIMARY KEY(stream,position));
 ''')
 
-    def offset(self,stream):
+    def offset(self, stream: str) -> int:
         row=self._db.execute('SELECT offset FROM streams WHERE name=?',(stream,)).fetchone()
         return row[0] if row else 0
 
-    def append(self,stream,start,records,*,schema,transaction_id,max_records=1000,max_bytes=8000000):
+    def append(
+        self,
+        stream: str,
+        start: int,
+        records: Iterable[dict[str, Any]],
+        *,
+        schema: Schema,
+        transaction_id: str,
+        max_records: int = 1000,
+        max_bytes: int = 8000000,
+    ) -> dict[str, Any]:
         import itertools
         positive_int(max_records,'max_records'); positive_int(max_bytes,'max_bytes'); schema=_schema(schema)
         if not isinstance(stream,str) or not stream or len(stream)>128 or not isinstance(transaction_id,str) or not transaction_id or len(transaction_id)>128: raise ValueError('Stream and transaction IDs need 1–128 characters')
@@ -148,7 +174,15 @@ CREATE TABLE IF NOT EXISTS records(stream TEXT NOT NULL,position INTEGER NOT NUL
         except BaseException:
             self._db.execute('ROLLBACK'); raise
 
-    def read(self,stream,*,start=0,limit=1000,schema=None,max_bytes=8000000):
+    def read(
+        self,
+        stream: str,
+        *,
+        start: int = 0,
+        limit: int = 1000,
+        schema: Schema | None = None,
+        max_bytes: int = 8000000,
+    ) -> list[dict[str, Any]]:
         positive_int(limit,'limit')
         if limit>10000 or type(start) is not int or start<0: raise ValueError('Invalid read offset or limit exceeds 10000')
         positive_int(max_bytes,'max_bytes'); result=[]; size=0

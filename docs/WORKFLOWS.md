@@ -961,7 +961,7 @@ Targets: `[{"device": "cpu", "os": ["Linux"], "python": ["3.12"]}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [SDK_CONTRACTS.md](../docs/SDK_CONTRACTS.md), [test_framework_contracts.py](../nil-sdk/tests/test_framework_contracts.py), [test_neural_result_contract.py](../nil-sdk/tests/test_neural_result_contract.py), [test_classical_result_contract.py](../nil-sdk/tests/test_classical_result_contract.py), [test_rl_control.py](../nil-sdk/tests/test_rl_control.py), [test_rl_centralized.py](../nil-sdk/tests/test_rl_centralized.py), [test_offline_neural_rl.py](../nil-sdk/tests/test_offline_neural_rl.py)
+Evidence: [SDK_CONTRACTS.md](../docs/SDK_CONTRACTS.md), [test_framework_contracts.py](../nil-sdk/tests/test_framework_contracts.py), [test_api_contracts.py](../nil-sdk/tests/test_api_contracts.py), [test_neural_result_contract.py](../nil-sdk/tests/test_neural_result_contract.py), [test_classical_result_contract.py](../nil-sdk/tests/test_classical_result_contract.py), [test_rl_control.py](../nil-sdk/tests/test_rl_control.py), [test_rl_centralized.py](../nil-sdk/tests/test_rl_centralized.py), [test_offline_neural_rl.py](../nil-sdk/tests/test_offline_neural_rl.py)
 
 ## rag.lexical
 
