@@ -46,6 +46,74 @@ packages, load plugins from the network or introduce a second registry.
 
 ## Compatibility policy for the first stable release
 
+Existing native tensor constructors, optimizer JSON schemas and implicit
+one-element `backward()` calls keep their compatibility behavior.
+`Tensor.backward(gradient=...)` adds first-order VJPs without changing the
+persisted tensor format. The native dtype/device fields report actual storage.
+`backward(..., retain_graph=False)` and `Tensor.release_graph()` opt
+into dropping a result's saved backward edges. The default retains
+history for repeat backward. [Graph lifetime contract](NATIVE_ENGINE.md#custom-operators-and-gradient-history)
+The experimental `nil.native.einsum` API uses the same FP64 CPU tensors and
+first-order gradient contract. Its equation and work limits are tracked in
+[the native engine guide](NATIVE_ENGINE.md#einstein-summation).
+Experimental `nil.native.custom_vjp` callbacks receive immutable values and
+return gradients in input order. `Tensor.detach()` creates an independent
+constant copy. [Custom operator contract](NATIVE_ENGINE.md#custom-operators-and-gradient-history)
+Experimental `nil.native.jvp` returns a constant primal and tangent pair
+for a single native Tensor output. Its execution leaves existing leaf
+gradients intact. [Forward-mode contract](NATIVE_ENGINE.md#forward-mode-differentiation)
+Experimental `nil.native.vjp` and `nil.native.jacobian` return detached
+first-order results in explicit input order. Reverse-mode transforms
+treat captured tensors as constants and preserve existing leaf gradients.
+[Functional derivative contract](NATIVE_ENGINE.md#functional-pullbacks-and-jacobians)
+Experimental native `LayerNorm` uses the `nil-native-layernorm-v1`
+JSON state with an explicit normalized shape, epsilon and affine
+configuration. Existing native Sequential archives remain readable.
+[Normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
+Experimental `CausalLM` checkpoints use `nil-native-causal-lm-v1`
+for equal head counts and `nil-native-causal-lm-v2` with a `kv_heads`
+configuration for grouped attention. Both use the existing native
+JSON envelope. Stable dotted names and
+registration order restore optimizer slots in the same parameter order.
+[Decoder checkpoint contract](NATIVE_ENGINE.md#native-causal-decoder-and-checkpoints)
+Experimental `CausalLM.decode` returns inference logits and an
+in-memory cache bound to one model instance and parameter version.
+Completed pages are shared across cache snapshots while their
+logical element counts include the whole context.
+The native model checkpoint stores the model parameters.
+[Cached decoder contract](NATIVE_ENGINE.md#cached-native-decoder-inference)
+Experimental training tile sizes are set per call. They change
+attention workspace and gradient accumulation order. Model
+checkpoints store the model parameters independently of tile size.
+[Query-tiled training attention](NATIVE_ENGINE.md#query-tiled-training-attention)
+Native model, tensor, and sparse saves exclusively publish a
+complete, synced JSON file. An existing destination raises
+`FileExistsError`. A failure after publication can leave the
+complete destination visible.
+[Native artifact publication](NATIVE_ENGINE.md#native-artifact-publication)
+Experimental `SequenceTrainer.save` and `SequenceTrainer.load`
+use `nil-native-sequence-training-v1` for globally shuffled batches.
+Length-bucketed dense runs use `nil-native-sequence-training-v2`.
+Runs with tiled attention use `nil-native-sequence-training-v3`
+and store the tile size and batching policy. All three versions
+are readable by the current trainer. Each archive records the
+minibatch cursor, step-decay configuration, data fingerprint and
+execution kernel identity with the model and optimizer.
+[Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)
+Experimental `Conv2d` uses `nil-native-conv2d-v1` for filter and bias
+state with explicit groups and spatial settings. It can appear in
+the existing native Sequential envelope. Tiling is internal to
+execution and adds no checkpoint field. Changing reduction order
+can change floating-point rounding for a tiled filter gradient.
+[Convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
+Experimental recurrent cell artifacts use `nil-native-grucell-v1`
+and `nil-native-lstmcell-v1` within the native JSON envelope.
+The envelope stores model weights and optional optimizer state.
+Live recurrent state is passed explicitly across scans.
+[Recurrent contract](NATIVE_ENGINE.md#native-gru-and-lstm)
+Future changes to storage ownership, alias semantics or promotion require
+review and a compatibility plan before migration.
+
 The CPU release scope covers the base install and CLI, offline help and model
 registration, native reference tensor and sparse operations, dataset snapshots,
 owned CPU workers and the workflows exercised by the installed classical,

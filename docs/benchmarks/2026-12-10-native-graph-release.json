@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "mode": "release",
+  "width": 8,
+  "depth": 512,
+  "device": "cpu",
+  "dtype": "float64",
+  "python": "3.12.16",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "samples": [
+    {
+      "retained_bytes": 1029792,
+      "released_bytes": 896,
+      "peak_bytes": 1395496
+    },
+    {
+      "retained_bytes": 1028128,
+      "released_bytes": 896,
+      "peak_bytes": 1393784
+    },
+    {
+      "retained_bytes": 1028128,
+      "released_bytes": 896,
+      "peak_bytes": 1393784
+    },
+    {
+      "retained_bytes": 1028128,
+      "released_bytes": 896,
+      "peak_bytes": 1393784
+    },
+    {
+      "retained_bytes": 1028128,
+      "released_bytes": 896,
+      "peak_bytes": 1393784
+    }
+  ],
+  "files_sha256": {
+    "scripts/benchmark_native_graph.py": "71c14d141aa5881fca30bbf187371f047267ca20167b23603fff5fad2347850a",
+    "nil-sdk/nil/_native_tensor.py": "1e1eec0381864540dfa650663af5e1407c50877aecfa39625ad4d6f64d8c3c9a",
+    "nil-sdk/nil/native.py": "943f43ec6337920ce2e71368107fa01d832d0c59aa591faea77ed222105fbccb"
+  }
+}

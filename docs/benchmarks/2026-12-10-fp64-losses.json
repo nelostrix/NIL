@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "f08346587bad4c015d0ce993643f6e93f1255b78",
+  "files_sha256": {
+    "scripts/benchmark_native_losses.py": "7cb2caddb0f52c162bb929a6f8d4ad9e00ba90c7b2b4e728cb8684c7238fa68c",
+    "nil-sdk/nil/native.py": "83b3956cbb8d5d00c3336ad987403c26c1f0c2e16946425deeeb7427868c8b46",
+    "nil-sdk/nil/_native_tensor.py": "a6a2191cf16eb27af77ccafd1b5fa196aec4a9f38b824e4ca378e03fa6936420"
+  },
+  "runs": {
+    "baseline-binary": [
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5600875,
+          5602000,
+          5738375,
+          5711583,
+          5712125,
+          5660459,
+          5764084,
+          5759167,
+          5687250,
+          5703333,
+          5696833
+        ],
+        "median_ns": 5703333,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.710505431213761e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5872792,
+          5752667,
+          5856292,
+          5750750,
+          5988792,
+          6657084,
+          6051000,
+          6060125,
+          6050125,
+          6076583,
+          6143375
+        ],
+        "median_ns": 6050125,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.710505431213761e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5710708,
+          5756791,
+          5610875,
+          5696583,
+          5844333,
+          5624708,
+          5655917,
+          5601292,
+          5621083,
+          5643083,
+          5602541
+        ],
+        "median_ns": 5643083,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.710505431213761e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          6091333,
+          6045083,
+          6097125,
+          6064958,
+          5975541,
+          6067583,
+          6019334,
+          6069791,
+          6169291,
+          6115541,
+          5975375
+        ],
+        "median_ns": 6067583,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.710505431213761e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          6516916,
+          6169375,
+          6111791,
+          6092333,
+          6225709,
+          5885209,
+          5917583,
+          5872417,
+          5761833,
+          5805583,
+          5796041
+        ],
+        "median_ns": 5917583,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.710505431213761e-20
+      }
+    ],
+    "baseline-categorical": [
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          12042042,
+          12030417,
+          11971708,
+          12067042,
+          12042333,
+          12050375,
+          11988833,
+          11922917,
+          12055375,
+          11930708,
+          11894750
+        ],
+        "median_ns": 12030417,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          11936291,
+          11913375,
+          11955167,
+          11826208,
+          11861084,
+          12366791,
+          11846292,
+          12150208,
+          12176791,
+          11946792,
+          11978542
+        ],
+        "median_ns": 11946792,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          11881625,
+          12886208,
+          12068167,
+          13164250,
+          13651375,
+          12987834,
+          12317417,
+          12088916,
+          12203333,
+          12834375,
+          12604625
+        ],
+        "median_ns": 12604625,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          12074084,
+          12011875,
+          12052459,
+          11979209,
+          11722541,
+          12900125,
+          12699125,
+          12412750,
+          12264333,
+          12172583,
+          12012250
+        ],
+        "median_ns": 12074084,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          13205792,
+          13556667,
+          12996042,
+          12916416,
+          12890042,
+          12904000,
+          12550541,
+          12492458,
+          12991166,
+          12966042,
+          12936917
+        ],
+        "median_ns": 12936917,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      }
+    ],
+    "candidate-binary": [
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5745958,
+          5860208,
+          5811459,
+          5841083,
+          5806250,
+          5775791,
+          5777875,
+          5757125,
+          5662041,
+          5818041,
+          5703000
+        ],
+        "median_ns": 5777875,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0011153378882846e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          8197750,
+          6264083,
+          6875209,
+          6296875,
+          6221333,
+          6352583,
+          6223875,
+          6193708,
+          6178417,
+          6141833,
+          6186459
+        ],
+        "median_ns": 6223875,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0011153378882846e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5812208,
+          5816042,
+          5821625,
+          5791625,
+          5843959,
+          5793375,
+          5729416,
+          5774167,
+          5740041,
+          5782417,
+          5702584
+        ],
+        "median_ns": 5791625,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0011153378882846e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          5860875,
+          5996292,
+          5887792,
+          6139875,
+          6083750,
+          6039666,
+          6401791,
+          6527833,
+          7175916,
+          6593542,
+          6391500
+        ],
+        "median_ns": 6139875,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0011153378882846e-20
+      },
+      {
+        "schema_version": 1,
+        "loss": "binary",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          6496416,
+          6423333,
+          5863750,
+          5856000,
+          5822833,
+          5841459,
+          5804500,
+          5852334,
+          5927708,
+          5938042,
+          5911208
+        ],
+        "median_ns": 5863750,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0011153378882846e-20
+      }
+    ],
+    "candidate-categorical": [
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          4202875,
+          4290917,
+          4263209,
+          4159166,
+          4240750,
+          4343250,
+          4284291,
+          4375250,
+          4303250,
+          4602584,
+          4675292
+        ],
+        "median_ns": 4290917,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          4495292,
+          4439666,
+          4384125,
+          4403833,
+          4360667,
+          4372667,
+          4250875,
+          4227084,
+          4334167,
+          4281750,
+          4266250
+        ],
+        "median_ns": 4360667,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          4464375,
+          4443334,
+          4317625,
+          4353750,
+          4429167,
+          4450416,
+          4514750,
+          4260542,
+          4375792,
+          4252208,
+          4220875
+        ],
+        "median_ns": 4375792,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          4660417,
+          4500500,
+          4520500,
+          4504000,
+          4491875,
+          4512042,
+          4435416,
+          4434375,
+          4386208,
+          4449000,
+          4370750
+        ],
+        "median_ns": 4491875,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      },
+      {
+        "schema_version": 1,
+        "loss": "categorical",
+        "shape": [
+          128,
+          128
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "samples_ns": [
+          4397209,
+          4337750,
+          4265084,
+          4370917,
+          4761875,
+          4502250,
+          4571500,
+          4511667,
+          4587958,
+          4660542,
+          4570459
+        ],
+        "median_ns": 4511667,
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.734723475976807e-18
+      }
+    ]
+  }
+}

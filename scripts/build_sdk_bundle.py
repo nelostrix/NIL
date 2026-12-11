@@ -44,7 +44,11 @@ def main():
             "docs/DEPLOYMENT.md": root / "docs/DEPLOYMENT.md",
             f"wheels/{wheel.name}": wheel,
             "README.md": root / "README.md",
+            "FRAMEWORK_AUDIT.md": root / "FRAMEWORK_AUDIT.md",
+            "BENCHMARKS.md": root / "BENCHMARKS.md",
+            "ENGINEERING_LOG.md": root / "ENGINEERING_LOG.md",
             "docs/project/TODO.md": root / "docs/project/TODO.md",
+            "docs/CODEBASE.md": root / "docs/CODEBASE.md",
             "docs/project/RESEARCH_TODO.md": root / "docs/project/RESEARCH_TODO.md",
             "docs/MODEL_DEVELOPMENT.md": root / "docs/MODEL_DEVELOPMENT.md",
             "docs/NEURAL_RL.md": root / "docs/NEURAL_RL.md",
@@ -70,6 +74,26 @@ def main():
         files['scripts/benchmark_rl.py'] = root / 'scripts/benchmark_rl.py'
         files['scripts/benchmark_native.py'] = root / 'scripts/benchmark_native.py'
         files['scripts/benchmark_native_kernels.py'] = root / 'scripts/benchmark_native_kernels.py'
+        files['scripts/benchmark_native_reference.py'] = root / 'scripts/benchmark_native_reference.py'
+        files['scripts/benchmark_native_pullbacks.py'] = root / 'scripts/benchmark_native_pullbacks.py'
+        files['scripts/benchmark_native_losses.py'] = root / 'scripts/benchmark_native_losses.py'
+        files['scripts/benchmark_native_graph.py'] = root / 'scripts/benchmark_native_graph.py'
+        files['scripts/benchmark_native_jvp.py'] = root / 'scripts/benchmark_native_jvp.py'
+        files['scripts/benchmark_native_jacobian.py'] = root / 'scripts/benchmark_native_jacobian.py'
+        files['scripts/benchmark_native_layer_norm.py'] = root / 'scripts/benchmark_native_layer_norm.py'
+        files['scripts/benchmark_native_causal_lm.py'] = root / 'scripts/benchmark_native_causal_lm.py'
+        files['scripts/benchmark_native_decoder_cache.py'] = root / 'scripts/benchmark_native_decoder_cache.py'
+        files['scripts/benchmark_native_paged_cache.py'] = root / 'scripts/benchmark_native_paged_cache.py'
+        files['scripts/benchmark_native_tiled_attention.py'] = root / 'scripts/benchmark_native_tiled_attention.py'
+        files['scripts/benchmark_native_cnn.py'] = root / 'scripts/benchmark_native_cnn.py'
+        files['scripts/benchmark_native_conv_workspace.py'] = root / 'scripts/benchmark_native_conv_workspace.py'
+        files['scripts/benchmark_native_recurrent.py'] = root / 'scripts/benchmark_native_recurrent.py'
+        files['scripts/benchmark_native_scan_backward.py'] = root / 'scripts/benchmark_native_scan_backward.py'
+        files['scripts/benchmark_native_matmul_tiles.py'] = root / 'scripts/benchmark_native_matmul_tiles.py'
+        files['scripts/benchmark_native_softmax.py'] = root / 'scripts/benchmark_native_softmax.py'
+        for name in ("measure_fp64_storage.py", "fp64_buffer.c"):
+            path = root / "benchmarks" / "prototypes" / name
+            files[path.relative_to(root).as_posix()] = path
         files['scripts/benchmark_rl_coverage.py'] = root / 'scripts/benchmark_rl_coverage.py'
         files['scripts/benchmark_model_coverage.py'] = root / 'scripts/benchmark_model_coverage.py'
         files['scripts/verify_neural.py'] = root / 'scripts/verify_neural.py'

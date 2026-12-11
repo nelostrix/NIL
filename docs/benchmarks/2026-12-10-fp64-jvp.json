@@ -1,0 +1,949 @@
+{
+  "schema_version": 1,
+  "compiled_extension_sha256": "09839e2535d8b32091741ffc660b02176ad7b921259003b660b84663ce5c34eb",
+  "files_sha256": {
+    "scripts/benchmark_native_jvp.py": "3341b77a2b800d8d5cd5cf6bc85a618ba96b338a4fb394b69ab806142fa4f320",
+    "nil-sdk/nil/native.py": "daf3339d31bc162d27b47ae1269289dc20fb561c880b5241756efbe76500369c",
+    "nil-sdk/nil/_native_tensor.py": "c9580aca772bb46b9760cdbd8f87403e28e6c260b65f3b1aa4cdab3e402c09b4",
+    "nil-sdk/nil/_native_einsum.py": "4d419827bbd46449d50a1d7504162def766204c8d5196932b7835b017557489d",
+    "nil-sdk/nil/_native_sparse.py": "b5b4a3133817a56318bf3b15cb1d5c82ce63af9c66ab4348920f4968a7c7342a",
+    "nil-sdk/nil/_kernels/cpu.c": "35f3b58a4fa2d457a3aedb14d90aea574bb485a2acca600bbdda196f7e49971c"
+  },
+  "runs": {
+    "native-python": [
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 5.689893001203927e-16,
+        "samples_ns": [
+          2262125,
+          2277042,
+          2229334,
+          2247541,
+          2269500,
+          2267041,
+          2268125,
+          2244333,
+          2242666,
+          2245500,
+          2263917
+        ],
+        "median_ns": 2262125
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 5.689893001203927e-16,
+        "samples_ns": [
+          2290833,
+          2281000,
+          2301750,
+          2314875,
+          2329500,
+          2281917,
+          2283625,
+          2269750,
+          2265334,
+          2260541,
+          2288458
+        ],
+        "median_ns": 2283625
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 5.689893001203927e-16,
+        "samples_ns": [
+          2302125,
+          2303500,
+          2258000,
+          2254583,
+          2264584,
+          2266708,
+          2267958,
+          2305166,
+          2269875,
+          2269125,
+          2258000
+        ],
+        "median_ns": 2267958
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 5.689893001203927e-16,
+        "samples_ns": [
+          2291209,
+          2270250,
+          2263250,
+          2298167,
+          2284000,
+          2266000,
+          2266125,
+          2263417,
+          2249959,
+          2290791,
+          2256250
+        ],
+        "median_ns": 2266125
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 5.689893001203927e-16,
+        "samples_ns": [
+          2318084,
+          2315375,
+          2298792,
+          2317500,
+          2261500,
+          2249792,
+          2259709,
+          2306083,
+          2279833,
+          2258125,
+          2263208
+        ],
+        "median_ns": 2279833
+      }
+    ],
+    "native-c": [
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.996003610813204e-16,
+        "samples_ns": [
+          616250,
+          600708,
+          608959,
+          602958,
+          619917,
+          598083,
+          606250,
+          600500,
+          605125,
+          601375,
+          603375
+        ],
+        "median_ns": 603375
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.996003610813204e-16,
+        "samples_ns": [
+          619250,
+          613625,
+          607500,
+          599916,
+          603333,
+          599416,
+          602625,
+          596583,
+          602208,
+          599875,
+          600250
+        ],
+        "median_ns": 602208
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.996003610813204e-16,
+        "samples_ns": [
+          633542,
+          605958,
+          606792,
+          605167,
+          612458,
+          606000,
+          606000,
+          603750,
+          610292,
+          602875,
+          602041
+        ],
+        "median_ns": 606000
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.996003610813204e-16,
+        "samples_ns": [
+          650208,
+          621750,
+          621291,
+          615417,
+          626125,
+          615334,
+          634041,
+          612375,
+          617500,
+          611584,
+          636750
+        ],
+        "median_ns": 621291
+      },
+      {
+        "schema_version": 1,
+        "mode": "native",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.996003610813204e-16,
+        "samples_ns": [
+          632667,
+          620875,
+          625125,
+          612250,
+          625292,
+          616083,
+          619750,
+          616584,
+          623042,
+          620750,
+          627166
+        ],
+        "median_ns": 620875
+      }
+    ],
+    "reverse-c": [
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 6.245004513516506e-16,
+        "samples_ns": [
+          6381292,
+          6387041,
+          6413709,
+          6391375,
+          6441792,
+          6355084,
+          6376292,
+          6410708,
+          6389709,
+          6364542,
+          6383250
+        ],
+        "median_ns": 6387041
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 6.245004513516506e-16,
+        "samples_ns": [
+          6331666,
+          6354084,
+          6324959,
+          6477666,
+          6348125,
+          6336583,
+          6599750,
+          6353875,
+          6369625,
+          6367459,
+          6313375
+        ],
+        "median_ns": 6353875
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 6.245004513516506e-16,
+        "samples_ns": [
+          6333125,
+          6336292,
+          6296584,
+          6411750,
+          6372208,
+          6275958,
+          6281458,
+          6340208,
+          6297000,
+          6278625,
+          6274625
+        ],
+        "median_ns": 6297000
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 6.245004513516506e-16,
+        "samples_ns": [
+          6346667,
+          6314875,
+          6297083,
+          6397333,
+          6325166,
+          6274875,
+          6654500,
+          7196500,
+          7197333,
+          7216708,
+          6854083
+        ],
+        "median_ns": 6397333
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": true,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 6.245004513516506e-16,
+        "samples_ns": [
+          6328208,
+          6445208,
+          6344208,
+          6357042,
+          6333083,
+          6284667,
+          6333208,
+          6411125,
+          6324375,
+          6362166,
+          6317875
+        ],
+        "median_ns": 6333208
+      }
+    ],
+    "reverse-python": [
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.579669976578771e-16,
+        "samples_ns": [
+          24732709,
+          24799375,
+          24711291,
+          24560667,
+          24519875,
+          24624959,
+          24602333,
+          24480708,
+          24604750,
+          24500125,
+          24544375
+        ],
+        "median_ns": 24602333
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.579669976578771e-16,
+        "samples_ns": [
+          24431375,
+          24406333,
+          24399958,
+          24448917,
+          24329792,
+          24341708,
+          26153917,
+          26568667,
+          24786333,
+          24758084,
+          24741083
+        ],
+        "median_ns": 24448917
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.579669976578771e-16,
+        "samples_ns": [
+          26441208,
+          25047125,
+          24973667,
+          24987917,
+          24950333,
+          25745916,
+          25394292,
+          25142916,
+          25058834,
+          24789542,
+          24771875
+        ],
+        "median_ns": 25047125
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.579669976578771e-16,
+        "samples_ns": [
+          24485708,
+          24527625,
+          24596959,
+          24405708,
+          24449625,
+          24553750,
+          24544833,
+          24490916,
+          24525792,
+          24536625,
+          24481209
+        ],
+        "median_ns": 24525792
+      },
+      {
+        "schema_version": 1,
+        "mode": "reverse",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "0.2.1",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 4.579669976578771e-16,
+        "samples_ns": [
+          24613959,
+          24443666,
+          24485541,
+          24550667,
+          24518000,
+          24581458,
+          24556458,
+          24482625,
+          24545208,
+          27715167,
+          25306000
+        ],
+        "median_ns": 24550667
+      }
+    ],
+    "torch": [
+      {
+        "schema_version": 1,
+        "mode": "torch",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "2.15.0",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 2.220446049250313e-16,
+        "samples_ns": [
+          46125,
+          44375,
+          42125,
+          40459,
+          41833,
+          40541,
+          40166,
+          39958,
+          40166,
+          79791,
+          42916
+        ],
+        "median_ns": 41833
+      },
+      {
+        "schema_version": 1,
+        "mode": "torch",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "2.15.0",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 2.220446049250313e-16,
+        "samples_ns": [
+          46042,
+          45166,
+          45583,
+          41333,
+          41583,
+          41917,
+          40833,
+          43625,
+          41709,
+          76291,
+          43458
+        ],
+        "median_ns": 43458
+      },
+      {
+        "schema_version": 1,
+        "mode": "torch",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "2.15.0",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 2.220446049250313e-16,
+        "samples_ns": [
+          45459,
+          44417,
+          42792,
+          41041,
+          41084,
+          40791,
+          40958,
+          40125,
+          40667,
+          80000,
+          44792
+        ],
+        "median_ns": 41084
+      },
+      {
+        "schema_version": 1,
+        "mode": "torch",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "2.15.0",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 2.220446049250313e-16,
+        "samples_ns": [
+          44667,
+          43042,
+          41958,
+          40250,
+          40500,
+          40833,
+          39667,
+          37000,
+          36333,
+          80208,
+          38708
+        ],
+        "median_ns": 40500
+      },
+      {
+        "schema_version": 1,
+        "mode": "torch",
+        "compiled_native_kernel": false,
+        "shapes": [
+          [
+            32,
+            24
+          ],
+          [
+            24,
+            16
+          ]
+        ],
+        "device": "cpu",
+        "dtype": "float64",
+        "backend_version": "2.15.0",
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "oracle": "NumPy 2.5.5",
+        "max_abs_value_error": 2.220446049250313e-16,
+        "max_abs_tangent_error": 2.220446049250313e-16,
+        "samples_ns": [
+          45459,
+          45125,
+          42625,
+          41584,
+          40875,
+          40708,
+          41416,
+          41208,
+          41292,
+          83708,
+          44166
+        ],
+        "median_ns": 41584
+      }
+    ]
+  }
+}

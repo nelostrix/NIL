@@ -1,0 +1,339 @@
+{
+  "schema_version": 1,
+  "python": "3.12.16",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M5",
+  "fixture": "import sys, json\nfrom time import perf_counter_ns\nfrom nil import native as n\n\nlengths = (2, 3, 3, 4, 6, 7, 8, 10, 12, 14, 16, 18, 20)\ntokens = [[(start + offset) % 8 for offset in range(length)] for start, length in enumerate(lengths)]\ntargets = [[(token + 1) % 8 for token in row] for row in tokens]\nmodel = n.CausalLM(8, 8, 4, kv_heads=2, max_length=20, tie_weights=True, seed=7)\noptimizer = n.SGD(model.parameters(), lr=.035)\ntrainer = n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=3, seed=13,\n                            bucket_by_length=sys.argv[-1] == 'bucketed')\nepochs = []\nfor epoch in range(6):\n    padded = attention = real = 0\n    seen = []\n    start = perf_counter_ns()\n    for update in range(5):\n        batch = trainer._indices()\n        longest = max(lengths[i] for i in batch)\n        real += sum(lengths[i] for i in batch)\n        padded += len(batch) * longest\n        attention += len(batch) * longest ** 2\n        seen.extend(batch)\n        trainer.step()\n    elapsed = perf_counter_ns() - start\n    assert sorted(seen) == list(range(len(tokens)))\n    if epoch:\n        epochs.append(dict(ns=elapsed, real_tokens=real, padded_slots=padded, score_slots_per_head=attention))\nprint(json.dumps(epochs))",
+  "warmup_epochs": 1,
+  "runs": {
+    "shuffle": [
+      [
+        {
+          "ns": 51913375,
+          "real_tokens": 123,
+          "padded_slots": 156,
+          "score_slots_per_head": 2316
+        },
+        {
+          "ns": 65180084,
+          "real_tokens": 123,
+          "padded_slots": 196,
+          "score_slots_per_head": 3256
+        },
+        {
+          "ns": 68108042,
+          "real_tokens": 123,
+          "padded_slots": 205,
+          "score_slots_per_head": 3421
+        },
+        {
+          "ns": 54445625,
+          "real_tokens": 123,
+          "padded_slots": 162,
+          "score_slots_per_head": 2556
+        },
+        {
+          "ns": 69059625,
+          "real_tokens": 123,
+          "padded_slots": 207,
+          "score_slots_per_head": 3537
+        }
+      ],
+      [
+        {
+          "ns": 52382125,
+          "real_tokens": 123,
+          "padded_slots": 156,
+          "score_slots_per_head": 2316
+        },
+        {
+          "ns": 65594500,
+          "real_tokens": 123,
+          "padded_slots": 196,
+          "score_slots_per_head": 3256
+        },
+        {
+          "ns": 68850209,
+          "real_tokens": 123,
+          "padded_slots": 205,
+          "score_slots_per_head": 3421
+        },
+        {
+          "ns": 54996250,
+          "real_tokens": 123,
+          "padded_slots": 162,
+          "score_slots_per_head": 2556
+        },
+        {
+          "ns": 69596167,
+          "real_tokens": 123,
+          "padded_slots": 207,
+          "score_slots_per_head": 3537
+        }
+      ],
+      [
+        {
+          "ns": 51629542,
+          "real_tokens": 123,
+          "padded_slots": 156,
+          "score_slots_per_head": 2316
+        },
+        {
+          "ns": 64856917,
+          "real_tokens": 123,
+          "padded_slots": 196,
+          "score_slots_per_head": 3256
+        },
+        {
+          "ns": 68433916,
+          "real_tokens": 123,
+          "padded_slots": 205,
+          "score_slots_per_head": 3421
+        },
+        {
+          "ns": 54373875,
+          "real_tokens": 123,
+          "padded_slots": 162,
+          "score_slots_per_head": 2556
+        },
+        {
+          "ns": 68884875,
+          "real_tokens": 123,
+          "padded_slots": 207,
+          "score_slots_per_head": 3537
+        }
+      ],
+      [
+        {
+          "ns": 51798750,
+          "real_tokens": 123,
+          "padded_slots": 156,
+          "score_slots_per_head": 2316
+        },
+        {
+          "ns": 65171166,
+          "real_tokens": 123,
+          "padded_slots": 196,
+          "score_slots_per_head": 3256
+        },
+        {
+          "ns": 68124041,
+          "real_tokens": 123,
+          "padded_slots": 205,
+          "score_slots_per_head": 3421
+        },
+        {
+          "ns": 54318167,
+          "real_tokens": 123,
+          "padded_slots": 162,
+          "score_slots_per_head": 2556
+        },
+        {
+          "ns": 69154083,
+          "real_tokens": 123,
+          "padded_slots": 207,
+          "score_slots_per_head": 3537
+        }
+      ],
+      [
+        {
+          "ns": 51980833,
+          "real_tokens": 123,
+          "padded_slots": 156,
+          "score_slots_per_head": 2316
+        },
+        {
+          "ns": 65490083,
+          "real_tokens": 123,
+          "padded_slots": 196,
+          "score_slots_per_head": 3256
+        },
+        {
+          "ns": 68362041,
+          "real_tokens": 123,
+          "padded_slots": 205,
+          "score_slots_per_head": 3421
+        },
+        {
+          "ns": 54602875,
+          "real_tokens": 123,
+          "padded_slots": 162,
+          "score_slots_per_head": 2556
+        },
+        {
+          "ns": 69217125,
+          "real_tokens": 123,
+          "padded_slots": 207,
+          "score_slots_per_head": 3537
+        }
+      ]
+    ],
+    "bucketed": [
+      [
+        {
+          "ns": 47023000,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46633125,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46732875,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46825458,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46787333,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        }
+      ],
+      [
+        {
+          "ns": 46924375,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46795417,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46746250,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46722291,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46772125,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        }
+      ],
+      [
+        {
+          "ns": 46569708,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46506875,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46268625,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46380709,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46305708,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        }
+      ],
+      [
+        {
+          "ns": 46763042,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46843583,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46756750,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46853750,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46782916,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        }
+      ],
+      [
+        {
+          "ns": 47178750,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46935000,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46815041,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46792708,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        },
+        {
+          "ns": 46690542,
+          "real_tokens": 123,
+          "padded_slots": 140,
+          "score_slots_per_head": 1978
+        }
+      ]
+    ]
+  },
+  "files_sha256": {
+    "nil-sdk/nil/_native_sequence.py": "c10cdf63bbcf6f475e101e2de41468a0a60096a5f06d9904e695fedbfac5aaee",
+    "nil-sdk/nil/_native_tensor.py": "c7e889264dc6304520e722d77b003bebe6143e01649e06e9b6b529f792eb90f4",
+    "nil-sdk/nil/native.py": "34a52d73e8695dacabd4186df6c1714fa70e430da4f6d669036aa19e5dc77c4d"
+  }
+}

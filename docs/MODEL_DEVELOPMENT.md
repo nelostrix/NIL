@@ -59,6 +59,107 @@ shapes; implicit loss broadcasting is rejected. `nil.nn.Module`, `nil.nn.Linear`
 and other torch.nn classes are the actual PyTorch classes, not reimplementations.
 `nil.tensor`, `nil.optim` and `nil.autograd` also expose native PyTorch objects.
 
+## Move a CPU linear layer to NIL native
+
+The native Linear layer stores the weight as `(input_features, output_features)`.
+A bias-enabled FP64 CPU PyTorch Linear can be copied and checked explicitly.
+
+```python
+import nil
+import torch
+
+source = torch.nn.Linear(2, 3, dtype=torch.float64, device="cpu")
+target = nil.native.Linear(2, 3)
+target.weight.assign(source.weight.detach().T.tolist())
+target.bias.assign(source.bias.detach().reshape(1, 3).tolist())
+
+x = torch.tensor([[1.0, -2.0]], dtype=torch.float64, device="cpu")
+actual = torch.tensor(target(nil.native.Tensor(x.tolist())).tolist(), dtype=torch.float64)
+torch.testing.assert_close(actual, source(x).detach(), rtol=1e-12, atol=1e-12)
+```
+
+After copying the parameters, the NIL layer runs and trains with the Python
+standard library. The example covers one explicit weight mapping. Conversion
+of arbitrary graphs, TensorFlow/Keras and JAX models remains open.
+See the [native engine contract](NATIVE_ENGINE.md) for supported types and shapes.
+
+For bounded FP64 CPU operations, string-form contractions such as
+`torch.einsum("...ij,...jk->...ik", a, b)` have a native equivalent.
+
+```python
+from nil import native as n
+
+a = n.Tensor(a_values, shape=(2, 3, 4), requires_grad=True)
+b = n.Tensor(b_values, shape=(1, 4, 5))
+result = n.einsum("...ij,...jk->...ik", a, b)
+result.sum().backward()
+```
+
+Here `a_values` and `b_values` are flat Python lists of 24 and 20 values.
+The contraction accepts broadcast dimensions. See the equation and execution
+limits in the [native einsum guide](NATIVE_ENGINE.md#einstein-summation).
+
+For a CPU FP64 PyTorch `LayerNorm`, pass the same normalized shape,
+epsilon and affine mode to `nil.native.LayerNorm`. Copy the scale
+and bias by calling `target.weight.assign(source.weight.detach().tolist())`
+and `target.bias.assign(source.bias.detach().tolist())` when both affine
+parameters are present. A bias-free affine source can use the
+functional `nil.native.layer_norm` with a copied scale and the default
+bias. [Native normalization contract](NATIVE_ENGINE.md#native-layer-normalization)
+
+For already projected CPU FP64 query, key and value tensors, preserve the
+`(..., heads, sequence, features)` layout used by PyTorch attention.
+PyTorch code can expand each key/value head into contiguous copies
+with `repeat_interleave` along axis `-3`. Give NIL the original
+unexpanded tensors and keep the same causal setting.
+
+```python
+from nil import native as n
+
+q, k, v = (n.Tensor(t.detach().tolist()) for t in (torch_q, torch_k, torch_v))
+output = n.grouped_query_attention(q, k, v, causal=True)
+```
+
+To build a new NIL decoder with the same head grouping, set `heads`
+and `kv_heads` on `n.CausalLM`. This example transfers projected
+values. Full decoder parameter migration also requires matching
+embeddings, position handling, normalization and feed-forward layers.
+[Native attention contract](NATIVE_ENGINE.md#native-attention-primitives)
+
+For FP64 CPU PyTorch `Conv2d` with symmetric zero padding, construct
+`nil.native.Conv2d` with the same channel counts, filter size, stride,
+padding, dilation, groups and bias presence. Both use OIHW filters,
+so call `target.weight.assign(source.weight.detach().tolist())`
+without transposing. When a bias exists, call
+`target.bias.assign(source.bias.detach().tolist())`.
+[Native convolution contract](NATIVE_ENGINE.md#native-2d-convolution)
+
+For a PyTorch FP64 CPU `GRUCell` or `LSTMCell`, construct the matching
+NIL cell with the same input width, hidden width and bias setting.
+The parameter names, shapes and gate order match. Copy each native
+parameter directly and check the same input and initial state.
+
+```python
+from nil import native as n
+
+target = n.GRUCell(source.input_size, source.hidden_size, bias=source.bias)
+for name, parameter in target.named_parameters():
+    parameter.assign(getattr(source, name).detach().tolist())
+```
+
+Use `n.LSTMCell` for a PyTorch LSTM source. For a one-layer,
+unidirectional sequence module, map source names ending in `_l0`
+to the equivalent cell parameter names.
+[Native recurrent contract](NATIVE_ENGINE.md#native-gru-and-lstm)
+
+When moving a padded next-token dataset to `nil.native.SequenceTrainer`,
+use the source attention mask or sequence lengths to recover the real
+token and target rows. Preserve genuine tokens whose ID is zero.
+Set `bucket_by_length=True` when creating a new run to group similar
+lengths. Resume requires the original row order and restores the
+batching policy from the checkpoint.
+[Native sequence trainer contract](NATIVE_ENGINE.md#resumable-native-minibatch-training)
+
 ## Custom models and training objectives
 
 Any torch.nn.Module works, including convolutional, recurrent, graph, transformer,

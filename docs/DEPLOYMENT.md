@@ -150,3 +150,57 @@ errors are sanitized, periodic snapshots advance and final active counts are zer
 The minimum/current Linux CPU backend workflow reruns the service tests against
 the installed wheel. See [backend compatibility](BACKEND_COMPATIBILITY.md) for
 exact profiles and their evidence; no skipped case counts as acceptance.
+
+## SSH workers for independent experiments
+
+The worker runs under OpenSSH on a dedicated POSIX account. Install the NIL wheel,
+provision an existing private worker directory, and adapt the
+[worker configuration](../deploy/remote-worker.example.json) with trusted Python
+functions. Each function takes one JSON value and returns a JSON value. Keep the
+configuration under administrative control and give the service account write
+access to its own job directory.
+
+Register the subsystem and restrict the dedicated account to it. Adjust the
+interpreter and configuration paths for the worker installation.
+
+```text
+Subsystem nil-worker /opt/nil/venv/bin/python -I -m nil.remote --config /etc/nil/remote-worker.json
+
+Match User nil-worker
+    AuthenticationMethods publickey
+    DisableForwarding yes
+    PermitTTY no
+    ForceCommand /opt/nil/venv/bin/python -I -m nil.remote --config /etc/nil/remote-worker.json
+```
+
+Enroll the client public key for this account and verify the server host-key
+fingerprint through a trusted channel before pinning it in the client's
+`known_hosts` file. Remove the client's authorized key to revoke future
+connections. Existing jobs remain subject to the worker's deadline. All keys
+for the same account share its worker records, so assign separate accounts and
+roots when operators need separate job access.
+
+```sh
+python nil-sdk/examples/remote_experiment.py worker.example --user nil-worker \
+  --identity /keys/worker --known-hosts /keys/worker-known-hosts
+```
+
+`probe()` reports the worker's version, installed package versions, scratch
+capacity and elapsed time for an authenticated probe, including the connection.
+The worker uses its configured execution limits and admission caps. Keep the
+original job ID and payload if a submit response is lost. A matching retry
+returns the existing record. A process interruption during admission can leave
+an `indeterminate` record that requires operator reconciliation. Use
+`cancel(job_id)` to request cleanup of an active job. A disconnected client can
+reconnect to retrieve the result while the detached supervisor owns the deadline.
+
+There is one receipt and one owned execution directory per accepted ID. The
+retained-job cap includes completed jobs. Archive a drained worker root as a
+unit and retain it if clients still need its receipts. Worker logs and pickle
+files stay on the host. SSH messages carry bounded JSON and approved operation
+names. Large artifacts and datasets need a separate staging path.
+
+Loopback acceptance uses real OpenSSH, independent client connections and the
+owned execution supervisor. It covers pinned host keys, client authentication,
+key revocation, duplicate submission, cancellation, deadline, result recovery and admission
+limits. Two-machine acceptance remains open.

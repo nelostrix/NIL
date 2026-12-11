@@ -1,4 +1,44 @@
-> Agent subsystem reference. Start with [the shallow public design](SHALLOW_DESIGN.md) and [model development](MODEL_DEVELOPMENT.md).
+> Start with the [framework audit](../FRAMEWORK_AUDIT.md), [public design](SHALLOW_DESIGN.md)
+> and [model development guide](MODEL_DEVELOPMENT.md).
+
+## AI framework architecture
+
+- `nil.native` is the independent bounded FP64 CPU engine. `_native_tensor.py`
+  owns storage, shape/indexing rules, eager reverse-mode, forward tangent
+  propagation and the experimental custom derivative boundary.
+  Flat numeric values use a single validation and copy pass.
+  Its reverse sweep merges indexed view gradients in place and
+  frees intermediate cotangents as their pullbacks finish.
+  `_native_autodiff.py` builds functional VJPs and Jacobians on that engine.
+  `_native_normalization.py` implements trailing-axis layer normalization.
+  `_native_convolution.py` lowers grouped 2D convolution to tiled
+  native matrix products and recomputes patches in backward. It owns
+  the trainable layer and checkpoint contract. `_native_recurrent.py`
+  composes native tensor operations into GRU and LSTM cells, with
+  differentiable sequence execution and explicit state handoff.
+  `_native_module.py` manages named parameter ownership, including
+  shared leaves. `nil.native.CausalLM` composes the native decoder with
+  optional shared key/value heads and persists model and optimizer state
+  through versioned native JSON. `_native_sequence.py` adds resumable
+  minibatch and rate state for the native decoder. `_native_decode.py`
+  owns its shared key/value pages and inference scope.
+  `_native_attention.py` recomputes native attention tiles during backward.
+  `_native_sparse.py`
+  owns COO/CSR. `_native_cpu.py` explicitly loads the local CPython
+  C kernel. `_kernels/cpu.c` packs FP64 operands and computes matmul
+  in row and column tiles while preserving per-output accumulation order.
+  [Native backend contract](NATIVE_ENGINE.md)
+- `nil.nn`, `nil.train`, optional classical estimators and model adapters
+  integrate external compute engines. `runtime.py` handles explicit backend
+  discovery and selection. Preserve adapter compatibility as native coverage grows.
+- `training/checkpoint.py`, `lifecycle.py`, `execution.py`, `serving.py` and
+  `contracts.py` provide training state, process lifecycle, deployment and
+  machine-readable result metadata. These continue to work independently of Studio.
+- STACC owns robotics simulation/control. Its Python, C++ and Rust clients
+  use robotics protocols. Agent skill IR and STACC RSS/RIR stay separate from
+  the planned numerical compiler and future tensor ABI.
+
+The agency-oriented map below retains historical subsystem descriptions.
 
 # Intelligence Layer — Codebase Map
 

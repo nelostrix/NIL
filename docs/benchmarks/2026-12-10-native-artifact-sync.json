@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "baseline_revision": "ad05ae5",
+  "python": "3.12.16",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M5",
+  "files_sha256": {
+    "nil-sdk/nil/_native_artifact.py": "57505e9dc2313c382c48f6957506fd4c8bee84f94152207d6090998d61578ecf",
+    "nil-sdk/nil/native.py": "02e3be01f3b57a9e4a3e17b2f91e765e2b085d27fecd54a525a9de44c09157c3",
+    "nil-sdk/nil/_native_sparse.py": "a227b2b7dec8aace9044154f5281b1b13585aebd21c32f16fe90af1fbc65c9be"
+  },
+  "warmup_saves": 3,
+  "fixture": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom time import perf_counter_ns\nfrom nil import native as n\nimport json\nmodel = n.CausalLM(16,24,4,max_length=8,layers=2,seed=7)\nopt = n.Adam(model.parameters())\nopt.zero_grad()\nn.cross_entropy(model([[1,2,3,4]]), [[2,3,4,5]]).backward()\nopt.step()\nsamples = []\nwith TemporaryDirectory(prefix='nil-artifact-samples-') as directory:\n    for i in range(15):\n        destination = Path(directory) / f'{i}.json'\n        start = perf_counter_ns()\n        n.save(model, destination, optimizer=opt)\n        samples.append(perf_counter_ns() - start)\n    size = destination.stat().st_size\nprint(json.dumps({'size':size, 'samples': samples[3:]}))",
+  "runs": {
+    "baseline": [
+      {
+        "size": 722975,
+        "samples": [
+          9828583,
+          9855208,
+          9764833,
+          9795334,
+          9796958,
+          9866750,
+          9780625,
+          9772708,
+          9891666,
+          9786417,
+          9779750,
+          9820459
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          9882500,
+          9860208,
+          9865625,
+          9986292,
+          9924875,
+          9861541,
+          9953625,
+          9929833,
+          9858291,
+          9867500,
+          9820708,
+          9865709
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          9885125,
+          9962333,
+          9952125,
+          9879083,
+          9881750,
+          9864542,
+          9683334,
+          9915667,
+          9955834,
+          9921625,
+          9895417,
+          9898292
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          10001083,
+          9890583,
+          9799125,
+          9722791,
+          9760708,
+          9795417,
+          9823875,
+          9754625,
+          9865708,
+          9927000,
+          9760917,
+          9825042
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          9901666,
+          9943125,
+          9892333,
+          9951042,
+          9932625,
+          9987083,
+          9788500,
+          9935792,
+          9938334,
+          9969750,
+          9837417,
+          9929209
+        ]
+      }
+    ],
+    "staged": [
+      {
+        "size": 722975,
+        "samples": [
+          10157375,
+          10275542,
+          10347541,
+          10331083,
+          10145042,
+          10126459,
+          10282500,
+          10213416,
+          10258292,
+          10134750,
+          10301750,
+          10124291
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          10169834,
+          10246833,
+          10208750,
+          10102791,
+          10162042,
+          10160625,
+          10164209,
+          10062125,
+          10070875,
+          10456625,
+          10189375,
+          10046375
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          10403166,
+          10223916,
+          10256250,
+          10277875,
+          10280834,
+          10221167,
+          10208625,
+          10191708,
+          10203958,
+          10185334,
+          10141375,
+          10222542
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          10195916,
+          10306500,
+          10127250,
+          10103500,
+          10217750,
+          10183791,
+          10155750,
+          10095958,
+          10258500,
+          10305000,
+          10047166,
+          14662625
+        ]
+      },
+      {
+        "size": 722975,
+        "samples": [
+          10216000,
+          10220625,
+          10197500,
+          10183625,
+          10118709,
+          10102166,
+          10175375,
+          10205834,
+          10173250,
+          10135083,
+          10208792,
+          10179917
+        ]
+      }
+    ]
+  }
+}

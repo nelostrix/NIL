@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.09.1",
+  "matrix_version": "2026.12.10.30",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -284,6 +284,17 @@
       },
       "evidence": "docs/benchmarks/2026-11-24-vision-digits.json",
       "run_url": null
+    },
+    "local-apple-m5-native": {
+      "python": "3.12.16",
+      "platform": "macOS-27.2.1-arm64 Apple M5",
+      "versions": {
+        "nil-sdk": "0.2.1",
+        "Apple clang": "21.0.0",
+        "torch reference": "2.15.0",
+        "numpy reference": "2.5.5"
+      },
+      "evidence": "docs/benchmarks/2026-12-10-fp64-cpu.json"
     }
   },
   "workflows": [
@@ -393,7 +404,11 @@
         "nil.native.SGD",
         "nil.native.Adam",
         "nil.native.save_tensor",
-        "nil.native.load_tensor"
+        "nil.native.load_tensor",
+        "nil.native.Tensor.backward",
+        "nil.native.Tensor.take",
+        "nil.native.binary_cross_entropy",
+        "nil.native.cross_entropy"
       ],
       "implementation": "native",
       "validation": "validated",
@@ -401,12 +416,22 @@
       "prerequisites": [],
       "tested_profiles": [
         "backend-ubuntu-latest-torch-current",
-        "backend-ubuntu-latest-torch-minimum"
+        "backend-ubuntu-latest-torch-minimum",
+        "local-apple-m5-native"
       ],
       "targets": [
         {
           "os": [
             "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        },
+        {
+          "os": [
+            "Darwin"
           ],
           "python": [
             "3.12"
@@ -418,7 +443,7 @@
         "description": "Finite built-in numbers, nonempty rectangular lists, optional explicit shape; native model and targets for fit"
       },
       "outputs": {
-        "description": "Rank0–8 float64 CPU Tensor, matching-shape leaf gradients; fit mapping with model/history/steps"
+        "description": "Rank0–8 float64 CPU Tensor and first-order VJPs; fit mapping with model/history/steps"
       },
       "limits": [
         "100,000 elements per tensor; no zero-size dimensions or GPU operators; legacy scalar/vector normalization retained"
@@ -426,7 +451,10 @@
       "evidence": [
         "docs/NATIVE_ENGINE.md",
         "nil-sdk/tests/test_native_nd.py",
-        "nil-sdk/tests/test_native_multiclass.py"
+        "nil-sdk/tests/test_native_multiclass.py",
+        "nil-sdk/tests/test_native_numerics.py",
+        "nil-sdk/tests/test_native_loss_tails.py",
+        "docs/benchmarks/2026-12-10-fp64-flat-validation.json"
       ],
       "help": "native"
     },
@@ -491,17 +519,27 @@
       "validation": "validated",
       "requires": [],
       "prerequisites": [
-        "Linux C compiler",
+        "Linux or macOS C compiler",
         "Matching CPython development headers"
       ],
       "tested_profiles": [
         "backend-ubuntu-latest-torch-current",
-        "backend-ubuntu-latest-torch-minimum"
+        "backend-ubuntu-latest-torch-minimum",
+        "local-apple-m5-native"
       ],
       "targets": [
         {
           "os": [
             "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        },
+        {
+          "os": [
+            "Darwin"
           ],
           "python": [
             "3.12"
@@ -516,12 +554,308 @@
         "description": "Locally built kernel or float64 matmul result with VJPs"
       },
       "limits": [
-        "Only explicit opt-in; Linux/CPython target; no automatic compilation or general operator acceleration"
+        "Explicit CPython extension on verified Linux and Apple Silicon CPU targets. The C kernel covers matmul and its VJPs."
       ],
       "evidence": [
         "docs/NATIVE_ENGINE.md",
-        "docs/benchmarks/2026-11-23-native-cpu-kernels.json"
+        "docs/benchmarks/2026-11-23-native-cpu-kernels.json",
+        "docs/benchmarks/2026-12-10-fp64-cpu.json",
+        "docs/benchmarks/2026-12-10-fp64-matmul-tiles.json",
+        "nil-sdk/tests/test_native_cpu.py"
       ],
+      "help": "native"
+    },
+    {
+      "id": "native.attention",
+      "title": "CPU FP64 gather, scaled dot-product and grouped-query attention",
+      "area_ids": [
+        2,
+        3,
+        9,
+        13
+      ],
+      "api": [
+        "nil.native.Tensor.take",
+        "nil.native.Tensor.softmax",
+        "nil.native.scaled_dot_product_attention",
+        "nil.native.grouped_query_attention"
+      ],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": [
+        "local-apple-m5-native"
+      ],
+      "targets": [
+        {
+          "os": [
+            "Darwin"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Finite FP64 CPU tensors with sequence/feature axes and optional causal mask"
+      },
+      "outputs": {
+        "description": "Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors"
+      },
+      "limits": [
+        "Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths and tiled execution skips wholly future key columns."
+      ],
+      "evidence": [
+        "nil-sdk/tests/test_native_attention.py",
+        "nil-sdk/tests/test_native_grouped_attention.py",
+        "nil-sdk/tests/test_native_tiled_attention.py",
+        "nil-sdk/examples/native_attention.py",
+        "docs/benchmarks/2026-12-10-fp64-cpu.json"
+      ],
+      "help": "native"
+    },
+    {
+      "id": "native.einsum",
+      "title": "CPU FP64 Einstein summation",
+      "area_ids": [2, 3],
+      "api": ["nil.native.einsum"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "FP64 CPU tensors and a string equation with ASCII labels and optional ellipses"
+      },
+      "outputs": {
+        "description": "Owned contraction result with first-order VJPs"
+      },
+      "limits": [
+        "Python reference implementation. At most eight operands, 100,000 output elements and 20 million estimated work units. Empty axes are unsupported."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_einsum.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.custom_vjp",
+      "title": "Custom CPU FP64 operators and graph lifetime",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.custom_vjp", "nil.native.Tensor.detach", "nil.native.Tensor.release_graph"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native FP64 CPU tensors and pure forward and first-order pullback callbacks"
+      },
+      "outputs": {
+        "description": "Owned tensor connected to declared inputs or an independent constant copy"
+      },
+      "limits": [
+        "Python reference implementation with finite, exact-shape contributions. Explicit release drops this result's edges. Higher-order and nested differentiation are unsupported."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_custom_vjp.py",
+                   "nil-sdk/tests/test_native_graph_release.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.jvp",
+      "title": "Native CPU FP64 forward-mode derivatives",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.jvp", "nil.native.custom_vjp"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Pure function of native FP64 tensors and one exact-shape direction or None per input"
+      },
+      "outputs": {
+        "description": "Owned constant Tensor output and forward directional derivative"
+      },
+      "limits": [
+        "Single Tensor output, first-order only, CPU FP64. Active custom operators require an explicit pushforward callback."
+      ],
+      "evidence": [
+        "docs/NATIVE_ENGINE.md",
+        "nil-sdk/tests/test_native_jvp.py",
+        "nil-sdk/tests/test_native_softmax_tails.py",
+        "nil-sdk/tests/test_native_log_softmax_tails.py"
+      ],
+      "help": "native"
+    },
+    {
+      "id": "native.jacobian",
+      "title": "Functional CPU FP64 pullbacks and Jacobians",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.vjp", "nil.native.jacobian"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Pure function of explicit native FP64 inputs with one Tensor output; optional VJP seed and Jacobian assembly mode"
+      },
+      "outputs": {
+        "description": "Owned constant result with one gradient or Jacobian block per explicit input"
+      },
+      "limits": [
+        "Single Tensor output and first-order derivatives only. Jacobian output is bounded at 100,000 elements across blocks. Forward assembly requires deterministic repeated primals."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_jacobian.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.layer_norm",
+      "title": "Native CPU FP64 layer normalization",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.layer_norm", "nil.native.LayerNorm"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native FP64 Tensor with nonempty trailing normalized axes, positive finite epsilon and optional affine parameters"
+      },
+      "outputs": {
+        "description": "Shape-preserving normalized Tensor, first-order derivatives and native LayerNorm checkpoint state"
+      },
+      "limits": [
+        "CPU FP64, ordinary tensor and network parameter budgets, exact affine shape. First-order derivatives."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_layer_norm.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.causal_lm",
+      "title": "Native FP64 causal decoder with checkpoint continuation",
+      "area_ids": [3, 9, 13],
+      "api": ["nil.native.CausalLM", "nil.native.Module", "nil.native.save", "nil.native.load"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Rectangular token ID batches, bounded decoder configuration with optional grouped key/value heads and explicit CPU C kernel"
+      },
+      "outputs": {
+        "description": "Causal logits, trainable native parameters and JSON checkpoint with optional optimizer state"
+      },
+      "limits": [
+        "CPU FP64, quadratic masked attention, at most 16 blocks and bounded parameters and activations. Checkpoints omit data-loader progress."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_causal_lm.py",
+                   "nil-sdk/tests/test_native_artifact.py",
+                   "nil-sdk/tests/test_native_grouped_attention.py",
+                   "nil-sdk/examples/native_attention.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.cached_decoder",
+      "title": "Native causal decoder with reusable key/value cache",
+      "area_ids": [3, 6, 9, 13],
+      "api": ["nil.native.CausalLM.decode"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Rectangular token chunks and optional cache from the same model and execution kernel"
+      },
+      "outputs": {
+        "description": "Inference-only logits and a reusable prefix cache with shared immutable pages"
+      },
+      "limits": [
+        "CPU FP64. Configured model length, decoder chunk and aggregate cache budgets apply."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_decode.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.sequence_trainer",
+      "title": "Native decoder minibatch and step-decay continuation",
+      "area_ids": [3, 9, 13],
+      "api": ["nil.native.SequenceTrainer", "nil.native.CausalLM"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "Native CausalLM, Adam or SGD, paired in-memory token and target rows of uniform or mixed lengths, and an optional explicit CPU kernel"
+      },
+      "outputs": {
+        "description": "Minibatch loss and a checkpoint with model, optimizer, cursor, batching policy, attention mode and step-decay state"
+      },
+      "limits": [
+        "At most 100,000 tokens per input array. Exact continuation requires the original token order and targets and the same execution configuration."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_sequence.py",
+                   "nil-sdk/examples/native_sequence_resume.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.conv2d",
+      "title": "Native CPU FP64 grouped and depthwise 2D convolution",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.conv2d", "nil.native.Conv2d", "nil.native.Sequential"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "CHW or NCHW FP64 input, OIHW filter, optional bias, symmetric padding and spatial steps"
+      },
+      "outputs": {
+        "description": "Native output with first-order derivatives and resumable layer and optimizer state"
+      },
+      "limits": [
+        "CPU FP64 and nonempty dimensions. Input, filter and output each fit the 100,000-element tensor cap. Patch tiles are rebuilt during backward. Forward work is capped at 64 million multiply-accumulates."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_conv2d.py",
+                   "nil-sdk/examples/native_cnn.py"],
+      "help": "native"
+    },
+    {
+      "id": "native.recurrent",
+      "title": "Native CPU FP64 GRU and LSTM cells and scans",
+      "area_ids": [2, 3, 9],
+      "api": ["nil.native.GRUCell", "nil.native.LSTMCell", "nil.native.save", "nil.native.load"],
+      "implementation": "native",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [],
+      "tested_profiles": ["local-apple-m5-native"],
+      "targets": [{"os": ["Darwin"], "python": ["3.12"], "device": "cpu"}],
+      "inputs": {
+        "description": "CPU FP64 feature vectors or batch-first sequences and optional initial hidden or LSTM state"
+      },
+      "outputs": {
+        "description": "Native hidden values and final state, first-order derivatives, and optional model and optimizer checkpoint"
+      },
+      "limits": [
+        "Single unidirectional cell. Up to 256 steps, 100,000 elements per tensor and 64 million forward multiply-accumulates per call."
+      ],
+      "evidence": ["docs/NATIVE_ENGINE.md", "nil-sdk/tests/test_native_recurrent.py",
+                   "nil-sdk/examples/native_recurrent.py", "docs/benchmarks/2026-12-10-fp64-scan-backward.json"],
       "help": "native"
     },
     {
@@ -1979,6 +2313,55 @@
         "nil-sdk/examples/graph_workflows.py"
       ],
       "help": "graphs"
+    },
+    {
+      "id": "execution.ssh_experiments",
+      "title": "Authenticated dispatch of approved independent experiments",
+      "area_ids": [
+        4,
+        24,
+        29
+      ],
+      "api": [
+        "nil.remote.SSHWorker"
+      ],
+      "implementation": "hybrid",
+      "validation": "experimental",
+      "requires": [],
+      "prerequisites": [
+        "OpenSSH client and subsystem",
+        "Pinned host key and an authorized public key",
+        "Worker-side operation allowlist"
+      ],
+      "tested_profiles": [],
+      "targets": [
+        {
+          "os": [
+            "Darwin",
+            "Linux"
+          ],
+          "python": [
+            "3.12"
+          ],
+          "device": "cpu"
+        }
+      ],
+      "inputs": {
+        "description": "Explicit hostname, provisioned SSH credentials, configured operation, finite JSON and caller-owned job ID"
+      },
+      "outputs": {
+        "description": "Admission receipt, durable job status, cancellation or completed JSON value"
+      },
+      "limits": [
+        "16 KiB encoded inputs and results, one approved execution per retained job ID.",
+        "Operator-managed SSH enrollment and local artifacts. Network acceptance currently uses loopback."
+      ],
+      "evidence": [
+        "docs/DEPLOYMENT.md",
+        "nil-sdk/tests/test_remote_workers.py",
+        "nil-sdk/examples/remote_experiment.py"
+      ],
+      "help": "remote"
     }
   ]
 }

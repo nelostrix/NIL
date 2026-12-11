@@ -1,0 +1,737 @@
+{
+  "schema_version": 1,
+  "host": "Apple M5 arm64, 16 GiB unified memory",
+  "os": "macOS 27.2.1 (26B131)",
+  "baseline_commit": "f02ba20",
+  "files_sha256": {
+    "scripts/benchmark_native_reference.py": "945d71f419960c4cf08c233944abab23bc0281ed1ed370cc92f937481fb9c03c",
+    "scripts/benchmark_native_kernels.py": "75843b504d1d8f78fb45fdf8b6afffbf33e6e97eb50e6e1d5866c03980423dbc",
+    "nil-sdk/nil/_native_cpu.py": "f693559791e67f6b097bb993ce0cbb95b5942a615f4aa17e26a55e98a8c2a255",
+    "nil-sdk/nil/_native_tensor.py": "52bc221d5a27ebd31f955678fa4ddad60c846df2b81d9032977827aa8aa24650",
+    "nil-sdk/nil/_kernels/cpu.c": "35f3b58a4fa2d457a3aedb14d90aea574bb485a2acca600bbdda196f7e49971c",
+    "nil-sdk/nil/native.py": "4379732abb2ff9df50d6cafb8cfdadaa39a7bb22fff3d0ab3596db79f226e309",
+    "nil-sdk/examples/native_attention.py": "bf51455bfc30e8baf1a640b34025e243c7c441254021efc80e092189831c2035"
+  },
+  "reference_comparison": {
+    "jax-matmul": {
+      "schema_version": 1,
+      "backend": "jax",
+      "version": "0.12.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "value_and_grad without explicit jit",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 0.41683070798171684,
+      "first_step_seconds": 0.09711583302123472,
+      "steady_step_median_seconds": 0.0005750409909524024,
+      "steady_samples_seconds": [
+        0.0005959580012131482,
+        0.0005948329926468432,
+        0.0005737920000683516,
+        0.0005706670053768903,
+        0.0006056670099496841,
+        0.0005604169855359942,
+        0.0005750409909524024
+      ],
+      "peak_process_rss_bytes_before_oracle": 185843712,
+      "numerical_modules_before_oracle": [
+        "jax",
+        "numpy"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "jax-mlp": {
+      "schema_version": 1,
+      "backend": "jax",
+      "version": "0.12.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "value_and_grad without explicit jit",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.17777137499069795,
+      "first_step_seconds": 0.0716930000053253,
+      "steady_step_median_seconds": 0.0007225000008475035,
+      "steady_samples_seconds": [
+        0.0007375839923042804,
+        0.0007407499942928553,
+        0.0007225000008475035,
+        0.0007526249974034727,
+        0.0007163750124163926,
+        0.0007143330003600568,
+        0.0007075419998727739
+      ],
+      "peak_process_rss_bytes_before_oracle": 190464000,
+      "numerical_modules_before_oracle": [
+        "jax",
+        "numpy"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 2.710505431213761e-20,
+        "max_gradient_abs_error": 1.3552527156068805e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "mlx-matmul": {
+      "schema_version": 1,
+      "backend": "mlx",
+      "version": "0.32.5",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "lazy graph evaluated per step",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 0.03484962499351241,
+      "first_step_seconds": 0.00394550000783056,
+      "steady_step_median_seconds": 9.466600022278726e-05,
+      "steady_samples_seconds": [
+        0.00010124998516403139,
+        9.795802179723978e-05,
+        9.329098975285888e-05,
+        9.662500815466046e-05,
+        8.920798427425325e-05,
+        9.466600022278726e-05,
+        9.145800140686333e-05
+      ],
+      "peak_process_rss_bytes_before_oracle": 42434560,
+      "numerical_modules_before_oracle": [
+        "mlx"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 6.505213034913027e-19,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "mlx-mlp": {
+      "schema_version": 1,
+      "backend": "mlx",
+      "version": "0.32.5",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "lazy graph evaluated per step",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.02419595798710361,
+      "first_step_seconds": 0.003019000025233254,
+      "steady_step_median_seconds": 7.433400605805218e-05,
+      "steady_samples_seconds": [
+        0.00025970800197683275,
+        7.895901217125356e-05,
+        7.574999472126365e-05,
+        7.033400470390916e-05,
+        7.433400605805218e-05,
+        7.120802183635533e-05,
+        6.612500874325633e-05
+      ],
+      "peak_process_rss_bytes_before_oracle": 42483712,
+      "numerical_modules_before_oracle": [
+        "mlx"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.6940658945086007e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "nil-c-matmul": {
+      "schema_version": 1,
+      "backend": "nil",
+      "version": "0.2.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "CPython C",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 0.01449508298537694,
+      "first_step_seconds": 0.005028500017942861,
+      "steady_step_median_seconds": 0.00498458300717175,
+      "steady_samples_seconds": [
+        0.005238290992565453,
+        0.005044999998062849,
+        0.004924917011521757,
+        0.00497337500564754,
+        0.00498458300717175,
+        0.005043792014475912,
+        0.00493262498639524
+      ],
+      "peak_process_rss_bytes_before_oracle": 31227904,
+      "numerical_modules_before_oracle": [],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 2.168404344971009e-19,
+        "max_gradient_abs_error": 3.3881317890172014e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "nil-c-mlp": {
+      "schema_version": 1,
+      "backend": "nil",
+      "version": "0.2.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "CPython C",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.006059999985154718,
+      "first_step_seconds": 0.002314790996024385,
+      "steady_step_median_seconds": 0.002266249997774139,
+      "steady_samples_seconds": [
+        0.002266249997774139,
+        0.002328875008970499,
+        0.0022670410107821226,
+        0.00225650001084432,
+        0.0022987090051174164,
+        0.0022387499921023846,
+        0.002266249997774139
+      ],
+      "peak_process_rss_bytes_before_oracle": 28721152,
+      "numerical_modules_before_oracle": [],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 5.421010862427522e-20,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "nil-python-matmul": {
+      "schema_version": 1,
+      "backend": "nil",
+      "version": "0.2.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "Python",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 0.002183083997806534,
+      "first_step_seconds": 0.045426583994412795,
+      "steady_step_median_seconds": 0.045208374998765066,
+      "steady_samples_seconds": [
+        0.04506879099062644,
+        0.04546020898851566,
+        0.045208374998765066,
+        0.04518258399912156,
+        0.04512195798452012,
+        0.04549679200863466,
+        0.04539458401268348
+      ],
+      "peak_process_rss_bytes_before_oracle": 26607616,
+      "numerical_modules_before_oracle": [],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 2.168404344971009e-19,
+        "max_gradient_abs_error": 3.3881317890172014e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "nil-python-mlp": {
+      "schema_version": 1,
+      "backend": "nil",
+      "version": "0.2.1",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "Python",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.0009288330038543791,
+      "first_step_seconds": 0.017559542000526562,
+      "steady_step_median_seconds": 0.017586999980267137,
+      "steady_samples_seconds": [
+        0.01750879199244082,
+        0.017697707982733846,
+        0.017660291021456942,
+        0.01744908301043324,
+        0.01759487498202361,
+        0.017586999980267137,
+        0.017506792006315663
+      ],
+      "peak_process_rss_bytes_before_oracle": 25362432,
+      "numerical_modules_before_oracle": [],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 5.421010862427522e-20,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "tensorflow-matmul": {
+      "schema_version": 1,
+      "backend": "tensorflow",
+      "version": "2.22.0",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "eager",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 1.7812243750086054,
+      "first_step_seconds": 0.006487165985163301,
+      "steady_step_median_seconds": 0.00042804202530533075,
+      "steady_samples_seconds": [
+        0.0004337090067565441,
+        0.00043483299668878317,
+        0.00042804202530533075,
+        0.0004243750008754432,
+        0.0004241249989718199,
+        0.00043454201659187675,
+        0.0004243750008754432
+      ],
+      "peak_process_rss_bytes_before_oracle": 384188416,
+      "numerical_modules_before_oracle": [
+        "numpy",
+        "tensorflow"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 2.168404344971009e-19,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "tensorflow-mlp": {
+      "schema_version": 1,
+      "backend": "tensorflow",
+      "version": "2.22.0",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "eager",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.9412866659986321,
+      "first_step_seconds": 0.006040625012246892,
+      "steady_step_median_seconds": 0.0003676670021377504,
+      "steady_samples_seconds": [
+        0.0003780410042963922,
+        0.0003762500127777457,
+        0.00036958299460820854,
+        0.00036524998722597957,
+        0.0003676670021377504,
+        0.00036508397897705436,
+        0.00036129102227278054
+      ],
+      "peak_process_rss_bytes_before_oracle": 384761856,
+      "numerical_modules_before_oracle": [
+        "numpy",
+        "tensorflow"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 5.421010862427522e-20,
+        "max_gradient_abs_error": 1.3552527156068805e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "torch-matmul": {
+      "schema_version": 1,
+      "backend": "torch",
+      "version": "2.15.0",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "eager",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "matmul",
+      "shapes": [
+        [
+          96,
+          64
+        ],
+        [
+          64,
+          48
+        ]
+      ],
+      "setup_seconds": 0.612494916014839,
+      "first_step_seconds": 0.019812250015093014,
+      "steady_step_median_seconds": 3.3958000130951405e-05,
+      "steady_samples_seconds": [
+        3.749999450519681e-05,
+        3.7541991332545877e-05,
+        3.487500362098217e-05,
+        3.3958000130951405e-05,
+        3.366702003404498e-05,
+        3.341599949635565e-05,
+        3.29169852193445e-05
+      ],
+      "peak_process_rss_bytes_before_oracle": 217317376,
+      "numerical_modules_before_oracle": [
+        "numpy",
+        "torch"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 2.168404344971009e-19,
+        "max_gradient_abs_error": 2.0328790734103208e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    },
+    "torch-mlp": {
+      "schema_version": 1,
+      "backend": "torch",
+      "version": "2.15.0",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "execution": "eager",
+      "dtype": "float64",
+      "device": "cpu",
+      "workload": "mlp",
+      "shapes": [
+        [
+          48,
+          32
+        ],
+        [
+          32,
+          48
+        ],
+        [
+          48,
+          16
+        ]
+      ],
+      "setup_seconds": 0.35058320898679085,
+      "first_step_seconds": 0.010410499991849065,
+      "steady_step_median_seconds": 4.866698873229325e-05,
+      "steady_samples_seconds": [
+        4.979199729859829e-05,
+        5.537501419894397e-05,
+        4.691700451076031e-05,
+        4.874999285675585e-05,
+        4.5541994040831923e-05,
+        4.866698873229325e-05,
+        4.441701457835734e-05
+      ],
+      "peak_process_rss_bytes_before_oracle": 217530368,
+      "numerical_modules_before_oracle": [
+        "numpy",
+        "torch"
+      ],
+      "accuracy": {
+        "oracle": "NumPy 2.5.5",
+        "loss_abs_error": 0.0,
+        "max_gradient_abs_error": 1.0164395367051604e-20
+      },
+      "requested_thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      }
+    }
+  },
+  "nil_c_vs_python": {
+    "schema_version": 1,
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "scope": "96x64 @64x48 float64 forward and backward on current host; explicit NIL-owned C kernel; no old-PC/GPU certification",
+    "kernel_metadata": {
+      "schema_version": 1,
+      "platform": "darwin",
+      "machine": "arm64",
+      "python": "3.12.16 (main, Oct 25 2026, 18:24:37) [Clang 21.0.0 (clang-2100.3.34.2)]",
+      "abi": "cpython-312-darwin",
+      "source_sha256": "35f3b58a4fa2d457a3aedb14d90aea574bb485a2acca600bbdda196f7e49971c",
+      "binary_sha256": "09839e2535d8b32091741ffc660b02176ad7b921259003b660b84663ce5c34eb",
+      "command": [
+        "clang",
+        "-O3",
+        "-bundle",
+        "-undefined",
+        "dynamic_lookup",
+        "-arch",
+        "arm64",
+        "-fPIC",
+        "-ffp-contract=off",
+        "-I/opt/homebrew/opt/python@3.12/Frameworks/Python.framework/Versions/3.12/include/python3.12",
+        "/Users/dev_shobhit/NIL/nil-sdk/nil/_kernels/cpu.c",
+        "-o",
+        "/private/tmp/nil-phase0.BsxoNU/apple-kernel/nil-cpu-build-9lvehgr5/_nil_cpu_kernels.cpython-312-darwin.so"
+      ],
+      "scope": "NIL-owned float64 CPU matmul kernel with no external numerical runtime"
+    },
+    "cases": {
+      "python": {
+        "samples": [
+          {
+            "seconds": 0.04611112500424497,
+            "loss": 0.06287912669853879,
+            "a_gradient_sum": 0.00044973919054801904,
+            "b_gradient_sum": 0.007358255330789924,
+            "peak_rss_mib": 20.53125,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.04610149998916313,
+            "loss": 0.06287912669853879,
+            "a_gradient_sum": 0.00044973919054801904,
+            "b_gradient_sum": 0.007358255330789924,
+            "peak_rss_mib": 20.140625,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.045944000012241304,
+            "loss": 0.06287912669853879,
+            "a_gradient_sum": 0.00044973919054801904,
+            "b_gradient_sum": 0.007358255330789924,
+            "peak_rss_mib": 20.46875,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.04641999999876134,
+            "loss": 0.06287912669853879,
+            "a_gradient_sum": 0.00044973919054801904,
+            "b_gradient_sum": 0.007358255330789924,
+            "peak_rss_mib": 20.515625,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.04616837500361726,
+            "loss": 0.06287912669853879,
+            "a_gradient_sum": 0.00044973919054801904,
+            "b_gradient_sum": 0.007358255330789924,
+            "peak_rss_mib": 20.484375,
+            "optional_backend_loaded": false
+          }
+        ],
+        "median_seconds": 0.04611112500424497,
+        "max_peak_rss_mib": 20.53125
+      },
+      "compiled": {
+        "samples": [
+          {
+            "seconds": 0.0051444999990053475,
+            "loss": 0.06287912669853876,
+            "a_gradient_sum": 0.0004497391905480225,
+            "b_gradient_sum": 0.007358255330789955,
+            "peak_rss_mib": 23.859375,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.005192124983295798,
+            "loss": 0.06287912669853876,
+            "a_gradient_sum": 0.0004497391905480225,
+            "b_gradient_sum": 0.007358255330789955,
+            "peak_rss_mib": 23.890625,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.005178124993108213,
+            "loss": 0.06287912669853876,
+            "a_gradient_sum": 0.0004497391905480225,
+            "b_gradient_sum": 0.007358255330789955,
+            "peak_rss_mib": 23.828125,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.005129541998030618,
+            "loss": 0.06287912669853876,
+            "a_gradient_sum": 0.0004497391905480225,
+            "b_gradient_sum": 0.007358255330789955,
+            "peak_rss_mib": 23.921875,
+            "optional_backend_loaded": false
+          },
+          {
+            "seconds": 0.00513637499534525,
+            "loss": 0.06287912669853876,
+            "a_gradient_sum": 0.0004497391905480225,
+            "b_gradient_sum": 0.007358255330789955,
+            "peak_rss_mib": 23.9375,
+            "optional_backend_loaded": false
+          }
+        ],
+        "median_seconds": 0.0051444999990053475,
+        "max_peak_rss_mib": 23.9375
+      }
+    },
+    "measured_speedup": 8.96318884501122,
+    "status": "passed"
+  },
+  "native_causal_attention_demo": {
+    "initial_loss": 1.3860384029418027,
+    "final_loss": 6.36079857197768e-08,
+    "accuracy": 1.0,
+    "initial_query_gradient_max": 0.00013567582539817082,
+    "steps": 40
+  }
+}

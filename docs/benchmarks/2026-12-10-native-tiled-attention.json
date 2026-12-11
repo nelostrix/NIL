@@ -1,0 +1,633 @@
+{
+  "schema_version": 1,
+  "cpu": "Apple M5",
+  "files_sha256": {
+    "scripts/benchmark_native_tiled_attention.py": "2977a37ab929a2c6a484358acfbbc172ba133a75aa5e6c68ba1f5f5988c6e39d",
+    "nil-sdk/nil/_native_attention.py": "034f354d63af1a697c02727caa0e67473b7099f2f7ffd6c7a40309a305004b5f",
+    "nil-sdk/nil/_native_tensor.py": "c7e889264dc6304520e722d77b003bebe6143e01649e06e9b6b529f792eb90f4",
+    "nil-sdk/nil/native.py": "101bb01e920f8dc71ee6d3a50ff22eafd6835d0170aca9b9aef9815f65d69cec"
+  },
+  "kernel_sha256": "c5855f8727a7f423b6a3c37fa418488f38703250b0b8d5e0dae9d839a46d36c8",
+  "runs": [
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "dtype": "float64",
+      "kernel": "c-matmul",
+      "batch": 2,
+      "heads": 4,
+      "kv_heads": 2,
+      "length": 64,
+      "width": 4,
+      "tile_rows": 8,
+      "warmups": 2,
+      "max_abs_error": 7.494005416219807e-16,
+      "cases": {
+        "dense": {
+          "timing": [
+            {
+              "forward_ns": 21571041,
+              "backward_ns": 10486917,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21554958,
+              "backward_ns": 10472834,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21697125,
+              "backward_ns": 10508958,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21527416,
+              "backward_ns": 10446875,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21648083,
+              "backward_ns": 10550750,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 137711125,
+              "backward_ns": 221400750,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 137071125,
+              "backward_ns": 221421291,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 137026791,
+              "backward_ns": 221401209,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            }
+          ]
+        },
+        "tiled": {
+          "timing": [
+            {
+              "forward_ns": 25052542,
+              "backward_ns": 39118166,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24938875,
+              "backward_ns": 39067458,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24847625,
+              "backward_ns": 39034250,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24868667,
+              "backward_ns": 39244250,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24934250,
+              "backward_ns": 39050500,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 180482333,
+              "backward_ns": 404552584,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 179358250,
+              "backward_ns": 402759583,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 179220250,
+              "backward_ns": 402829333,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            }
+          ]
+        }
+      }
+    },
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "dtype": "float64",
+      "kernel": "c-matmul",
+      "batch": 2,
+      "heads": 4,
+      "kv_heads": 2,
+      "length": 64,
+      "width": 4,
+      "tile_rows": 8,
+      "warmups": 2,
+      "max_abs_error": 7.494005416219807e-16,
+      "cases": {
+        "dense": {
+          "timing": [
+            {
+              "forward_ns": 21734166,
+              "backward_ns": 10567375,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21665875,
+              "backward_ns": 10471000,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21597334,
+              "backward_ns": 10741750,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21623458,
+              "backward_ns": 10520084,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21643416,
+              "backward_ns": 10427459,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 139133125,
+              "backward_ns": 223524083,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 138396958,
+              "backward_ns": 223268625,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 137475500,
+              "backward_ns": 222580334,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            }
+          ]
+        },
+        "tiled": {
+          "timing": [
+            {
+              "forward_ns": 24939500,
+              "backward_ns": 39018875,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24814750,
+              "backward_ns": 38908833,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24842167,
+              "backward_ns": 38719292,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24751042,
+              "backward_ns": 38879792,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24845750,
+              "backward_ns": 38832625,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 181818416,
+              "backward_ns": 406467042,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 180130750,
+              "backward_ns": 405710458,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 182064084,
+              "backward_ns": 407092500,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            }
+          ]
+        }
+      }
+    },
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "dtype": "float64",
+      "kernel": "c-matmul",
+      "batch": 2,
+      "heads": 4,
+      "kv_heads": 2,
+      "length": 64,
+      "width": 4,
+      "tile_rows": 8,
+      "warmups": 2,
+      "max_abs_error": 7.494005416219807e-16,
+      "cases": {
+        "dense": {
+          "timing": [
+            {
+              "forward_ns": 21568417,
+              "backward_ns": 10531041,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21506625,
+              "backward_ns": 10330958,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21681875,
+              "backward_ns": 10499625,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21498334,
+              "backward_ns": 10531333,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21505417,
+              "backward_ns": 10631625,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 138383500,
+              "backward_ns": 222773334,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 137550500,
+              "backward_ns": 243798292,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 145874333,
+              "backward_ns": 244149250,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            }
+          ]
+        },
+        "tiled": {
+          "timing": [
+            {
+              "forward_ns": 25193625,
+              "backward_ns": 39092709,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24921000,
+              "backward_ns": 38911042,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24860333,
+              "backward_ns": 38930209,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24969500,
+              "backward_ns": 38814083,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24950750,
+              "backward_ns": 38734791,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 181566375,
+              "backward_ns": 406542916,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 191659833,
+              "backward_ns": 522327875,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 191134542,
+              "backward_ns": 434483000,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            }
+          ]
+        }
+      }
+    },
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "dtype": "float64",
+      "kernel": "c-matmul",
+      "batch": 2,
+      "heads": 4,
+      "kv_heads": 2,
+      "length": 64,
+      "width": 4,
+      "tile_rows": 8,
+      "warmups": 2,
+      "max_abs_error": 7.494005416219807e-16,
+      "cases": {
+        "dense": {
+          "timing": [
+            {
+              "forward_ns": 23908875,
+              "backward_ns": 11013292,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21826458,
+              "backward_ns": 10422250,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21760292,
+              "backward_ns": 10415875,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21569750,
+              "backward_ns": 10460750,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 21577541,
+              "backward_ns": 10614000,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 163878542,
+              "backward_ns": 224554625,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 138133875,
+              "backward_ns": 224588541,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 144000417,
+              "backward_ns": 229535083,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            }
+          ]
+        },
+        "tiled": {
+          "timing": [
+            {
+              "forward_ns": 25244541,
+              "backward_ns": 39429750,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 25149458,
+              "backward_ns": 39330084,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24994458,
+              "backward_ns": 38853792,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 25008666,
+              "backward_ns": 38851334,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 25082292,
+              "backward_ns": 38984875,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 189104958,
+              "backward_ns": 408934375,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 182211750,
+              "backward_ns": 407199583,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 182513958,
+              "backward_ns": 558586167,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            }
+          ]
+        }
+      }
+    },
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.16",
+      "dtype": "float64",
+      "kernel": "c-matmul",
+      "batch": 2,
+      "heads": 4,
+      "kv_heads": 2,
+      "length": 64,
+      "width": 4,
+      "tile_rows": 8,
+      "warmups": 2,
+      "max_abs_error": 7.494005416219807e-16,
+      "cases": {
+        "dense": {
+          "timing": [
+            {
+              "forward_ns": 22544458,
+              "backward_ns": 11032917,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 22375500,
+              "backward_ns": 10997667,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 22478417,
+              "backward_ns": 10826333,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 23367375,
+              "backward_ns": 11027584,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 24065666,
+              "backward_ns": 11653167,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 153240250,
+              "backward_ns": 226133917,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 137642708,
+              "backward_ns": 230652542,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            },
+            {
+              "forward_ns": 138632166,
+              "backward_ns": 222102167,
+              "forward_live_bytes": 6451832,
+              "peak_bytes": 9632384
+            }
+          ]
+        },
+        "tiled": {
+          "timing": [
+            {
+              "forward_ns": 26217500,
+              "backward_ns": 40506292,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 26024250,
+              "backward_ns": 40277333,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 26068875,
+              "backward_ns": 40011708,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 25796459,
+              "backward_ns": 40861875,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            },
+            {
+              "forward_ns": 28477041,
+              "backward_ns": 42192167,
+              "forward_live_bytes": null,
+              "peak_bytes": null
+            }
+          ],
+          "memory": [
+            {
+              "forward_ns": 312088709,
+              "backward_ns": 479282500,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 196270375,
+              "backward_ns": 437290125,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            },
+            {
+              "forward_ns": 181982000,
+              "backward_ns": 405429500,
+              "forward_live_bytes": 180176,
+              "peak_bytes": 628364
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

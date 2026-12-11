@@ -1,6 +1,6 @@
 # NIL AI framework master TODO
 
-Updated: 2026-11-24. This is the active backlog for the 32-area capability map.
+Updated December 10, 2026. This is the active backlog for the 32-area capability map.
 It includes extensions to existing functionality as well as new work. An unchecked
 area is not a claim that NIL has no implementation there. Audit existing modules,
 contracts and evidence before adding another implementation or dependency.
@@ -8,6 +8,139 @@ contracts and evidence before adding another implementation or dependency.
 [PHASES.md](PHASES.md) retains the concrete implementation/target acceptance gates
 for the existing phases. The earlier checklist and dated reports are preserved in
 the historical section below; their old open boxes are not the current master status.
+
+## NIL/Stacc engineering program
+
+Use this checklist for the 14-phase program. Evidence and severity are in
+[FRAMEWORK_AUDIT.md](../../FRAMEWORK_AUDIT.md). Record each completed cycle in
+[ENGINEERING_LOG.md](../../ENGINEERING_LOG.md). Close a phase after its remaining
+acceptance gates pass on the stated targets.
+
+### Phase 0 — Audit
+
+- [x] Inventory both repositories and trace the runtime, native bindings, public APIs and tests.
+- [x] Record the macOS NIL baseline, scoped STACC failures and C++/Rust binding evidence.
+- [x] Reproduce numerical failures and select fixes before changing the architecture.
+- [x] Repair STACC's channel test fixture and verify the macOS simulation paths.
+
+### Phase 1 — Tensors and numerical correctness
+
+- [x] Verify FP64 CPU shapes, broadcasting, reductions, batched matmul and sparse–dense algebra.
+- [x] Repair finite mean and loss overflow, protect device/dtype metadata and exercise gather.
+- [x] Validate and copy flat FP64 values without recursive scalar shape inference. Verify malformed inputs, copies and atomic overflow rejection.
+- [x] Measure FP64 storage and copy overhead in equivalent tuple, Python-buffer and extension-owned prototypes.
+- [ ] Approve and verify ownership, strided views and alias rules. Benchmark actual tensor creation, autograd, C dispatch and peak RSS before changing defaults.
+- [ ] Implement FP32, explicit promotion and device-storage contracts. Test FP16/BF16, integers, boolean and complex types as their backend implementations land.
+- [x] Add bounded FP64 Einstein summation with diagonals, ellipses, broadcasting and randomized forward/VJP parity.
+- [ ] Define empty-dimension semantics and benchmark optimized contraction planning.
+
+### Phase 2 — Native autodiff
+
+- [x] Repair extreme-value division VJPs and add public output seeds to first-order backward.
+- [x] Repair extreme-value activation pullbacks and skip unnecessary compiled matmul pullbacks.
+- [x] Preserve saturated BCE and categorical cross-entropy loss tails and seeded pullbacks. Verify loss and gradient cancellation against high-precision arithmetic.
+- [x] Add experimental public custom VJPs and an independent detached tensor copy.
+- [x] Protect the gradient commit boundary against a custom pullback that mutates a saved tensor or returns undeclared, wrong-shaped or nonfinite contributions.
+- [x] Add true forward-mode JVPs for native dense and sparse primitives, losses, attention and custom pushforwards. Verify them against finite differences, reverse duality and PyTorch forward mode.
+- [x] Preserve representable seeded softmax derivatives when the underlying probabilities underflow. Verify unmasked and masked cases against a high-precision reference.
+- [x] Preserve extreme-margin log-softmax values and seeded derivatives, including finite VJPs whose seed sum would overflow. Share normalization with categorical cross-entropy.
+- [x] Add non-mutating functional VJPs and full first-order Jacobians with explicit forward and reverse modes. Verify layout, graph release, captured constants and numerical parity.
+- [x] Add explicit graph release and opt-in post-backward release. Verify shared branches, retry and allocation lifetime.
+- [x] Accumulate unique-index slice and permutation pullbacks directly and reclaim consumed intermediate cotangents.
+- [ ] Specify user-defined reusable saved state and higher-order graph ownership.
+- [ ] Add higher-order derivatives and Hessians. Test accumulation, mutation and graph release against references.
+
+### Phase 3 — Native model engineering
+
+- [x] Train a small dependency-free causal-attention example using native gather, masked softmax and scaled dot-product attention.
+- [x] Add FP64 native layer normalization, affine parameters, gradient parity and exact optimizer checkpoint continuation.
+- [x] Add explicit native module/parameter ownership and deterministic CausalLM checkpoint continuation with Adam and SGD.
+- [x] Publish native checkpoint JSON exclusively after staging and file sync. Verify interrupted and competing writes on macOS.
+- [x] Resume a native decoder's deterministic shuffled minibatch cursor and step-decay state across processes, with dataset and execution checks.
+- [x] Train and resume mixed-length decoder batches using causal right padding and a token-weighted loss.
+- [x] Add opt-in deterministic length bucketing with batch-specific budget checks and exact restart.
+- [x] Support tiled attention in `SequenceTrainer`, with tile-aware batch checks and exact resume of the execution configuration.
+- [ ] Extend checkpoint resume to streaming datasets and additional schedulers. Validate power-loss behavior and publication on additional filesystems and Windows.
+- [x] Build native causal self-attention decoder blocks with pre-normalization, learned positions and optional output weight tying.
+- [x] Add native grouped-query attention with first-order derivatives, C matmul dispatch and resumable grouped decoder checkpoints.
+- [x] Add cached causal decoder inference with exact chunk offsets, reusable prefix branches and explicit cache budgets.
+- [x] Build native grouped and depthwise 2D convolution, verify gradients and checkpoints, and train a dependency-free synthetic CNN.
+- [x] Stream convolution patches through bounded tiles, recompute tiles in backward and verify execution beyond the old patch cap.
+- [x] Add native GRU and LSTM steps and scans. Verify explicit state handoff, first-order derivatives, checkpoint continuation and a dependency-free sequence classifier.
+- [ ] Add cross-attention blocks and other convolution dimensions. Extend recurrent execution with fused, stacked, bidirectional and variable-length workloads.
+- [ ] Add graph, state-space/liquid, diffusion, AE/VAE/GAN, MoE and RL recipes after their native primitives have parity and learning tests.
+
+### Phase 4 — Hardware and kernels
+
+- [x] Compile and verify the existing CPU C matmul/VJP on Apple Silicon; preserve Linux build compatibility.
+- [x] Tile native C FP64 matmul and verify byte-identical reductions, boundary handling and measured Apple Silicon speed.
+- [x] Build and install the clean macOS SDK wheel offline. Verify installed C execution and dependency-free attention training.
+- [ ] Verify declared x86 and ARM targets with fresh wheels, then benchmark typed-buffer dispatch and host kernels.
+- [ ] Approve and implement device discovery, allocation, transfers, synchronization and explicit dispatch. Accept Metal and CUDA on real hardware, then ROCm and extensions.
+
+### Phase 5 — Tensor compiler
+
+- [ ] Benchmark a small capture/replay prototype and compare native lowering with LLVM/MLIR before selecting a toolchain.
+- [ ] Verify IR equivalence, folding, DCE, CSE, fusion, shape/layout specialization and memory scheduling.
+- [ ] Measure AOT/JIT and tuning separately from steady-state execution. Keep eager debugging.
+
+### Phase 6 — Memory
+
+- [x] Bound the cached decoder score workspace by chunk length times context length. Measure retained cache and decode workspace separately.
+- [x] Share immutable key/value pages across decoder branches. Measure branch memory and continuation latency.
+- [x] Recompute query-tiled attention during backward. Verify grouped and broadcast gradients, memory, and decoder training above the dense score budget.
+- [x] Skip wholly future key columns in causal query tiles and use direct first-order tile rules. Check softmax tails, broadcast and alias gradients, and compiled CPU execution.
+- [x] Bound native convolution's patch workspace and recompute patches in backward. Measure retained and peak allocations against the previous native implementation.
+- [ ] Expose native storage and transfer statistics. Prioritize lifetime/reuse, pooling and fragmentation measurements.
+- [ ] Extend activation checkpointing and training attention beyond query tiling. Validate accumulation, precision, quantization and optimizer-state compression as distinct numerical contracts.
+- [ ] Verify CPU/GPU/disk offload and memory-aware batching on chosen hardware. Keep scratch, host RAM and device memory budgets distinct.
+
+### Phase 7 — Observability
+
+- [ ] Define structured operation and training events consumable independently of Studio.
+- [ ] Add nonfinite, shape, gradient/activation/parameter distributions, dead-unit and attention diagnostics.
+- [ ] Measure operation time, memory, utilization and placement, with an explicit unexpected-fallback event.
+
+### Phase 8 — Interoperability
+
+- [ ] Establish copied tensor and weight mapping with dtype/layout refusal and round-trip reports.
+- [ ] Add scoped PyTorch, TensorFlow, ONNX, NumPy, safetensors and Hugging Face conversions.
+- [ ] Add DLPack once storage/device ownership is stable, and validate dataset migration and unsupported operators.
+
+### Phase 9 — Developer experience
+
+- [ ] Stabilize the public tensor, operator, kernel and runtime APIs before extending the high-level training and export API.
+- [ ] Complete type hints, offline help, migration examples and actionable device, shape and dtype errors.
+
+### Phase 10 — Distributed and production
+
+- [ ] Accept declared data-parallel/sharded workloads on actual hosts with committed recovery.
+- [ ] Add tensor/pipeline strategies and rollout only after single-device correctness and memory gates.
+- [ ] Verify reproducibility, model versioning, serving, batching and streaming on a chosen production target.
+
+### Phase 11 — Competitive benchmarking
+
+- [x] Publish a matched CPU FP64 matmul/MLP baseline with PyTorch, TensorFlow, JAX and MLX.
+- [x] Measure native decoder training with explicit C matmul and compare full, two-head and single-head key/value projections on the same CPU fixture.
+- [x] Publish a matched FP64 synthetic CNN training comparison against one-thread PyTorch on Apple Silicon.
+- [x] Compare FP64 GRU and LSTM sequence training with one-thread PyTorch under matched initialization, examples and optimizer settings.
+- [ ] Add representative CNN/ResNet/Transformer and research workloads with accuracy, peak memory and repeated-host convergence.
+- [ ] Measure JIT/AOT and steady-state separately, then collect CPU/GPU utilization on real targets.
+
+### Phase 12 — Commercial architecture
+
+- [ ] Design optional collaboration, orchestration and governance above the open computational core.
+- [ ] Validate adoption and costs with representative researchers, independent developers and enterprise teams before offering paid features.
+
+### Phase 13 — NELO Studio
+
+- [ ] Publish versioned views/events for graphs, tensors, gradients, memory, datasets and experiments.
+- [ ] Test Studio as a consumer for debugging, deployment, robotics and RL while keeping the SDK independent.
+
+**Next engineering decision:** approve the typed storage ownership and public
+alias contract using the [FP64 prototype evidence](../../BENCHMARKS.md#fp64-storage-prototype).
+The [engineering log](../../ENGINEERING_LOG.md#storage-design-decision)
+describes both options and the requirements for a migration.
 
 ## Completion contract and architecture
 
@@ -24,9 +157,9 @@ the historical section below; their old open boxes are not the current master st
 Evidence for these bounded foundation deliverables: [workflow inventory](../WORKFLOWS.md),
 [SDK contracts/release criteria](../SDK_CONTRACTS.md), `nil workflows --json`,
 `nil help coverage` and `nil help contracts`. Stable release criteria are defined;
-NIL is still alpha. The inventory has 37 scoped workflows, including seven
-experimental entries for retrieval, planning, statistics, learning, media and
-graphs. Each advertised target needs installed-wheel acceptance.
+NIL is still alpha. The inventory includes experimental workflows for retrieval,
+planning, statistics, learning, media, graphs and SSH experiment workers.
+Each advertised target needs installed-wheel acceptance.
 [2026-11-24 validation](../benchmarks/2026-11-24-framework.json): all nine base
 platform jobs and ten backend jobs passed; full SDK: 1,253 passed with 46 optional skips.
 
@@ -47,7 +180,8 @@ compilation or an exposed backend symbol alone does not establish workflow cover
 - [x] NIL-only offline wheel installation, passive imports and bundled help:
   [installation contract](../INSTALLATION.md).
 - [x] Bounded nonempty rank0–8 CPU float64 tensors/autograd, ND SGD/Adam,
-  COO/CSR and explicit Linux C matmul/VJP: [native scope](../NATIVE_ENGINE.md).
+  COO/CSR and explicit Linux and Apple Silicon C matmul/VJP.
+  [Native scope](../NATIVE_ENGINE.md)
 - [x] Documented optional classical/specialized workflows and persistence:
   [classical guide](../CLASSICAL_ML.md), [specialized limits](../CLASSICAL_SPECIALIZED.md).
 - [x] Scoped CPU neural, offline/online RL integrations, masked parallel collection,
