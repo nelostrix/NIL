@@ -430,11 +430,13 @@ built-in formats.
 
 Use `grouped_query_attention(..., tile_rows=8)` for independent
 query tiles. It supports grouped or equal head counts, leading batch
-broadcasting, and causal or noncausal attention. Each tile attends to
-all applicable keys with the same FP64 softmax as the dense path.
-Backward rebuilds tile intermediates as needed. First-order JVPs
-and VJPs are supported. Use the same explicit kernel for forward
-and recomputation.
+broadcasting, and causal or noncausal attention. In causal mode,
+each tile stops at the last query's key position and masks the
+remaining future keys within that prefix. Entirely future key
+columns are skipped. Each tile shares the dense path's FP64
+softmax. Backward recomputes probabilities without retaining an
+inner autograd graph or replaying the forward output projection.
+First-order JVPs and VJPs use the selected matmul kernel.
 
 For a native decoder training loop, call
 `model(tokens, attention_tile_rows=8)`. This permits batches whose

@@ -224,6 +224,31 @@ def _softmax_decimal_derivative(seeds, indexes, pivot, logits, output):
             output[i] = float((direction - mean) * (weight / total))
 
 
+def _softmax_rows(logits, groups):
+    """Normalize specified groups of flat logits and retain derivative metadata."""
+    probabilities = [0.] * len(logits)
+    normalizers = []
+    for group in groups:
+        if not group:
+            raise ValueError('Every softmax group must retain at least one element')
+        pivot = max(group, key=logits.__getitem__)
+        peak = logits[pivot]
+        exps = [math.exp(logits[i] - peak) for i in group]
+        total = math.fsum(exps)
+        normalizers.append((pivot, 1. / total, min(exps) >= float_info.min * total))
+        for i, exp_value in zip(group, exps):
+            probabilities[i] = exp_value / total
+
+    return probabilities, normalizers
+
+
+def _softmax_pullback(gradient, groups, logits, probabilities, normalizers):
+    output = [0.] * len(probabilities)
+    for group, (pivot, inverse, normal) in zip(groups, normalizers):
+        _softmax_row_derivative(gradient, group, pivot, logits, probabilities, inverse, normal, output)
+    return output
+
+
 def _softmax_row_derivative(gradient, indexes, pivot, logits, probabilities, inverse, normal, output):
     if len(indexes) == 1:
         return
@@ -897,24 +922,10 @@ class Tensor:
                 raise ValueError('Softmax mask must contain one boolean per element')
             groups = [[i for i in group if mask[i]] for group in groups]
         logits = self._flat
-        probabilities = [0.] * self.numel()
-        normalizers = []
-        for group in groups:
-            if not group:
-                raise ValueError('Every softmax group must retain at least one element')
-            pivot = max(group, key=logits.__getitem__)
-            peak = logits[pivot]
-            exps = [math.exp(logits[i] - peak) for i in group]
-            total = math.fsum(exps)
-            normalizers.append((pivot, 1. / total, min(exps) >= float_info.min * total))
-            for i, exp_value in zip(group, exps):
-                probabilities[i] = exp_value / total
+        probabilities, normalizers = _softmax_rows(logits, groups)
 
         def propagate(gradient):
-            output = [0.] * len(probabilities)
-            for group, (pivot, inverse, normal) in zip(groups, normalizers):
-                _softmax_row_derivative(gradient, group, pivot, logits, probabilities, inverse, normal, output)
-            return output
+            return _softmax_pullback(gradient, groups, logits, probabilities, normalizers)
 
         return Tensor._op_flat(probabilities, self.shape, (self,),
                                lambda g: [(self, propagate(g))], jvp=propagate)

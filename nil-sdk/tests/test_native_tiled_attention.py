@@ -77,6 +77,39 @@ def test_tiled_attention_aliases_and_stale_operands():
         n.grouped_query_attention(q, q, q, tile_rows=True)
 
 
+def test_causal_tile_does_not_multiply_keys_beyond_its_prefix():
+    q = n.Tensor([1e308, 0.], shape=(1, 2, 1))
+    k = n.Tensor([0., 1e308], shape=(1, 2, 1))
+    v = n.Tensor([2., 3.], shape=(1, 2, 1))
+
+    def attend(values):
+        return n.grouped_query_attention(q, k, values, causal=True, tile_rows=1)
+
+    output, tangent = n.jvp(attend, (v,), (n.Tensor([0., 2.], shape=v.shape),))
+    assert output.data == (((2.,), (2.5,)),)
+    assert tangent.data == (((0.,), (1.,)),)
+    _, (dv,) = n.vjp(attend, (v,), [[[2.], [4.]]])
+    assert dv.data == (((4.,), (2.,)),)
+    with pytest.raises(ValueError, match='finite'):
+        n.grouped_query_attention(q, k, v, tile_rows=1)
+
+
+def test_tiled_attention_key_pullback_preserves_extreme_softmax_tails():
+    q = n.Tensor([1., 1., 1.], shape=(1, 3, 1))
+    k = n.Tensor([0., -750., -1.], shape=(1, 3, 1))
+    v = n.Tensor([0., 1e100, 2.], shape=(1, 3, 1))
+    seed = [[[1e150], [1e150], [1e150]]]
+
+    def gradient(tile_rows):
+        fn = lambda key: n.grouped_query_attention(q, key, v, causal=True, tile_rows=tile_rows)
+        return n.vjp(fn, (k,), seed)[1][0]._flat
+
+    expected = gradient(None)
+    actual = gradient(1)
+    assert expected[1] > 0.
+    assert actual == pytest.approx(expected, rel=1e-13, abs=0.)
+
+
 @pytest.mark.skipif(sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')),
                     reason='requires a supported native C compiler')
 def test_tiled_attention_with_explicit_compiled_projection(tmp_path):

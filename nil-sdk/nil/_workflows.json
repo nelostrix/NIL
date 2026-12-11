@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "matrix_version": "2026.12.10.29",
+  "matrix_version": "2026.12.10.30",
   "sdk_version": "0.2.1",
   "release_channel": "alpha",
   "scope": "Versioned bounded workflow inventory; not exhaustive 32-area coverage or runtime/hardware readiness",
@@ -605,7 +605,7 @@
         "description": "Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors"
       },
       "limits": [
-        "Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths."
+        "Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths and tiled execution skips wholly future key columns."
       ],
       "evidence": [
         "nil-sdk/tests/test_native_attention.py",

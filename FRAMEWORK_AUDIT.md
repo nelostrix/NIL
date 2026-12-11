@@ -246,12 +246,13 @@ budgets still apply. Cache export remains open.
 
 The native grouped attention operator can execute one query tile
 at a time without retaining score or softmax intermediates for
-backward. First-order gradients recompute the tile with the same
-native matmul and softmax kernels. Tests verify causal and
-noncausal first-order derivatives, broadcasts, aliases, and
-training batches whose dense scores exceed the tensor cap.
-The work bound preserves predictable CPU execution. The current
-path still attends across the full key sequence per tile.
+backward. **Implemented and verified for scoped CPU FP64 execution.**
+First-order gradients recompute tile probabilities with shared native
+matmul and softmax kernels. Causal tiles exclude keys beyond the
+last query in the tile. Tests cover causal and noncausal first-order
+derivatives, broadcasts, aliases, softmax tails, and training batches
+whose dense scores exceed the tensor cap. The conservative work
+bound still counts the full key sequence.
 The native sequence trainer records tile size and batching policy
 in its training checkpoint. Tiled key reductions and fused
 accelerator kernels remain open.

@@ -1,6 +1,6 @@
 # Supported workflow inventory
 
-Matrix 2026.12.10.29; schema 1; SDK 0.2.1 (alpha).
+Matrix 2026.12.10.30; schema 1; SDK 0.2.1 (alpha).
 
 This is a bounded inventory, not a completeness score for the 32 roadmap areas.
 Recorded validation does not verify the current machine. Package detection does
@@ -183,7 +183,7 @@ Input: Finite FP64 CPU tensors with sequence/feature axes and optional causal ma
 
 Output: Owned attention output with first-order JVPs and VJPs through the supplied query/key/value tensors
 
-Limits: Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths.
+Limits: Materialized scores are subject to the 100,000-element tensor cap, applied per tile with query tiling. Causal mode requires equal query/key lengths and tiled execution skips wholly future key columns.
 
 Prerequisites: No additional declared prerequisites.
 

@@ -89,6 +89,7 @@ acceptance gates pass on the stated targets.
 - [x] Bound the cached decoder score workspace by chunk length times context length. Measure retained cache and decode workspace separately.
 - [x] Share immutable key/value pages across decoder branches. Measure branch memory and continuation latency.
 - [x] Recompute query-tiled attention during backward. Verify grouped and broadcast gradients, memory, and decoder training above the dense score budget.
+- [x] Skip wholly future key columns in causal query tiles and use direct first-order tile rules. Check softmax tails, broadcast and alias gradients, and compiled CPU execution.
 - [x] Bound native convolution's patch workspace and recompute patches in backward. Measure retained and peak allocations against the previous native implementation.
 - [ ] Expose native storage and transfer statistics. Prioritize lifetime/reuse, pooling and fragmentation measurements.
 - [ ] Extend activation checkpointing and training attention beyond query tiling. Validate accumulation, precision, quantization and optimizer-state compression as distinct numerical contracts.
