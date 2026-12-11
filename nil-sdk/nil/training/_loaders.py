@@ -1,9 +1,10 @@
 """Explicit epoch-boundary data contracts; no backend import at module import."""
 import itertools
 import random
+from typing import Any
 
 
-def seed_worker(_worker_id):
+def seed_worker(_worker_id: int) -> None:
     import torch
     random.seed(torch.initial_seed())
     try:
@@ -18,7 +19,7 @@ def _kind(value):
 
 
 class LoaderContract:
-    def __init__(self, data, config, torch, training=True):
+    def __init__(self, data: Any, config: Any, torch: Any, training: bool = True) -> None:
         self.data, self.config, self.torch, self.training = data, config, torch, training
         self.external = isinstance(data, torch.utils.data.DataLoader)
         self.dataset = data.dataset if self.external else data

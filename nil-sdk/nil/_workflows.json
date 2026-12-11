@@ -1981,6 +1981,7 @@
       "evidence": [
         "docs/SDK_CONTRACTS.md",
         "nil-sdk/tests/test_framework_contracts.py",
+        "nil-sdk/tests/test_api_contracts.py",
         "nil-sdk/tests/test_neural_result_contract.py",
         "nil-sdk/tests/test_classical_result_contract.py",
         "nil-sdk/tests/test_rl_control.py",

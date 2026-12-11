@@ -6,6 +6,7 @@ import threading
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, Callable, Iterable
 
 from nil.lifecycle import Run
 from nil.runtime import device, move, require, seed
@@ -52,6 +53,14 @@ class TrainingConfig:
             raise ValueError('Persistent workers are unsupported for exact RNG resume')
         if self.max_batches_per_epoch is not None and (isinstance(self.max_batches_per_epoch, bool) or not isinstance(self.max_batches_per_epoch, int) or self.max_batches_per_epoch < 1):
             raise ValueError('max_batches_per_epoch must be a positive integer')
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
+            raise ValueError('seed must be an integer')
+        if not isinstance(self.shuffle, bool):
+            raise ValueError('shuffle must be a boolean')
+        if not isinstance(self.device, str) or not self.device.strip():
+            raise ValueError('device must be a non-empty string')
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError('name must be a non-empty string')
         self.output_dir = str(Path(self.output_dir))
         for name in ("epochs", "batch_size", "accumulation_steps"):
             if isinstance(getattr(self, name), bool) or not isinstance(getattr(self, name), int) or getattr(self, name) < 1:
@@ -59,16 +68,16 @@ class TrainingConfig:
         if isinstance(self.learning_rate, bool) or not math.isfinite(self.learning_rate) or self.learning_rate <= 0:
             raise ValueError("learning_rate must be finite and positive")
         if self.clip_grad_norm is not None and (
-            not math.isfinite(self.clip_grad_norm) or self.clip_grad_norm <= 0
+            isinstance(self.clip_grad_norm, bool) or not math.isfinite(self.clip_grad_norm) or self.clip_grad_norm <= 0
         ):
             raise ValueError("clip_grad_norm must be finite and positive")
 
 
 @dataclass
 class TrainingResult:
-    model: object
+    model: Any
     run: Run
-    history: list
+    history: list[dict[str, Any]]
     checkpoint: Path | None
     status: str
     _nil_training_result = True
@@ -84,13 +93,28 @@ class Trainer:
     """
 
     def __init__(
-        self, model, task="regression", config=None, optimizer=None, scheduler=None, callbacks=()
-    ):
+        self,
+        model: Any,
+        task: str | Callable[[Any, Any], Any] = "regression",
+        config: TrainingConfig | None = None,
+        optimizer: Any = None,
+        scheduler: Any = None,
+        callbacks: Iterable[Callable[..., Any]] = (),
+    ) -> None:
         self.torch = require("torch", "torch")
         if not isinstance(model, self.torch.nn.Module):
             raise TypeError("nil.train requires a torch.nn.Module; use nil.fit for classical models or nil.rl.train for control algorithms")
         if config is not None and not isinstance(config, TrainingConfig):
             raise TypeError("config must be a TrainingConfig")
+        if optimizer is not None and not isinstance(optimizer, self.torch.optim.Optimizer):
+            raise TypeError("optimizer must be a torch.optim.Optimizer")
+        if scheduler is not None and not callable(getattr(scheduler, "step", None)):
+            raise TypeError("scheduler must expose step()")
+        if isinstance(callbacks, (str, bytes)) or not hasattr(callbacks, "__iter__"):
+            raise TypeError("callbacks must be an iterable of callables")
+        self.callbacks = tuple(callbacks)
+        if any(not callable(callback) for callback in self.callbacks):
+            raise TypeError("Each callback must be callable")
         self.config = TrainingConfig() if config is None else config
         self.device = device(self.config.device)
         if self.config.precision != "fp32" and self.device.type not in {"cpu", "cuda"}:
@@ -118,15 +142,14 @@ class Trainer:
         configure_compilation(self.model, self.config.compile_backend, self.config.compile_threads, self.config.compile_regions)
         self.scaler = self.torch.amp.GradScaler("cuda", enabled=self.config.precision == "fp16")
         self._amp_skipped = 0
-        self.callbacks = tuple(callbacks)
         self._cancelled = threading.Event()
         self._active = threading.Lock()
         self._finish_reason = None
 
-    def cancel(self):
+    def cancel(self) -> None:
         self._cancelled.set()
 
-    def finish(self, reason="early_stopping"):
+    def finish(self, reason: str = "early_stopping") -> None:
         """Request successful completion at the next completed epoch boundary."""
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("A nonempty completion reason is required")
@@ -136,7 +159,7 @@ class Trainer:
         contract = self._data_contract if training else self._validation_contract
         return contract.loader(epoch)
 
-    def fit(self, data, validation=None, resume=None):
+    def fit(self, data: Any, validation: Any = None, resume: Any = None) -> TrainingResult:
         if not self._active.acquire(blocking=False):
             raise RuntimeError("This Trainer is already running")
         try:
@@ -198,7 +221,7 @@ class Trainer:
             seed(self.config.seed)
             self._amp_skipped = 0
         run = Run(self.config.output_dir, self.config.name, asdict(self.config))
-        last_checkpoint = None
+        last_checkpoint = Path(resume) if resume else None
         run.status("running", device=str(self.device), resumed_from=str(resume) if resume else None)
         try:
             for epoch in range(start, self.config.epochs):
@@ -356,6 +379,13 @@ class Trainer:
         return total if getattr(self.step, "reduction", "mean") == "sum" else total / count
 
 
-def train(model, data, task="regression", validation=None, resume=None, **config):
+def train(
+    model: Any,
+    data: Any,
+    task: str | Callable[[Any, Any], Any] = "regression",
+    validation: Any = None,
+    resume: Any = None,
+    **config: Any,
+) -> TrainingResult:
     """Convenience training; use Trainer for custom optimizers, steps and callbacks."""
     return Trainer(model, task=task, config=TrainingConfig(**config)).fit(data, validation, resume)

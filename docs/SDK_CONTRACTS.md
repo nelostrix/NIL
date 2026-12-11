@@ -17,21 +17,40 @@ current boundary; it does not declare a stable 1.0 release.
 | Native | bounded native model/tensors | model/history/steps mapping | model call | native JSON save/load APIs |
 
 `nil.contracts.result_info(result).to_dict()` gives a schema-1 metadata view of all
-six families. Numerical payloads stay in their original outcomes. Paths are
+six families, including native `Conv2d`, `GRUCell`, `LSTMCell` and custom
+`nil.native.Module` subclasses. Numerical payloads stay in their original outcomes. Paths are
 references and may no longer exist. `MapDataset`, `Predictor`, and
 `SingleModelResult` are structural typing protocols, not backend or shape checks.
 
 Neural prediction/evaluation accept either a module or its TrainingResult and
 restore its train/eval mode even after forward failure. They may move the model
 to the selected device. Classical transforms use nil.transform and require an
-estimator exposing transform. No callback, file or registration runs on import.
+estimator exposing transform. Centralized RL outcomes use explicit per-policy
+prediction and evaluation (`result.policies[name].predict(...)`) and raise
+`TypeError` if passed to `nil.predict` or `nil.evaluate`. Native models and
+`nil.native.fit` mappings evaluate directly via `model(inputs)` and native
+losses, raising `TypeError` if passed to `nil.predict` or `nil.evaluate`.
+`nil.save`/`nil.load` persist classical pipelines only; neural, RL and native
+models use their respective checkpoint/JSON APIs. `nil.serving.create_server` and
+`create_isolated_server` validate CPU `torch.nn.Module`, port, capability token
+and request-size budgets before accepting requests. No callback, file or
+registration runs on import.
 
-TrainingConfig validates precision, worker budgets and optimizer parameters.
-Neural callbacks receive `(trainer, run, row)`; backend RL callbacks retain their
-native contract. Neural cancellation is cooperative between batches, with an
-explicit cancelled result; process execution limits provide separate containment.
-Native fit and classical estimator fitting do not promise universal mid-fit
-cancellation. Progress and lifecycle details remain family-specific.
+TrainingConfig validates precision, worker budgets, optimizer parameters, seed,
+shuffle, device and run name (rejecting booleans for integer/float options).
+`Trainer` validates optimizer ownership, scheduler `step()` binding and an
+iterable of callable callbacks at construction; neural callbacks receive
+`(trainer, run, row)`, and cancelling a resumed run mid-epoch preserves the last
+committed checkpoint (`resume` or latest completed epoch). Backend RL callbacks
+retain their native contract (`BaseCallback` or callable) and are validated
+upfront in `nil.rl.train`; `cancel_event.is_set()` is validated upfront in
+online, offline and centralized RL training. Neural cancellation is cooperative
+between batches, with an explicit cancelled result; process execution limits
+provide separate containment. Native fit and classical estimator fitting do not
+promise universal mid-fit cancellation. Progress and lifecycle details remain
+family-specific. `nil.runtime.capabilities()` and `nil.execution.capabilities()`
+report passive package/platform metadata (`hardware_verified=False`) without
+importing numerical backends.
 
 Public helpers use ValueError for invalid declared options/data, TypeError for
 unsupported object kinds, MissingDependencyError (an ImportError) for missing optional backends (with install
@@ -41,7 +60,13 @@ or environment mutation is required to use the structural interfaces.
 
 Extensions use the existing process-local `nil.register_model(name, factory,
 group=..., help_path=...)`. Factories load lazily, names cannot replace built-ins,
-and a help.md accompanies each shipped module. Registration does not install
+`help_path` (when provided) is validated and resolved as a regular Markdown file at
+registration time, and a help.md accompanies each shipped module. Registered
+classical, neural and native models compose directly with `nil.model`,
+`nil.list_models`, `nil.help`, `nil.fit`/`nil.train`/`nil.native.fit`,
+`nil.predict`, `nil.evaluate`, `nil.save`/`nil.load` and
+`nil.contracts.result_info` without edits across core framework modules, and public
+entry points carry Python 3.10+ type hints. Registration does not install
 packages, load plugins from the network or introduce a second registry.
 
 ## Compatibility policy for the first stable release
@@ -154,7 +179,44 @@ open. Managed TLS serving has a single-tenant scope.
 Before promotion, build the exact candidate on the declared CI matrix and
 attach installed-wheel, offline help, example, upgrade and uninstall evidence
 to that version. Record skipped or blocked targets alongside the passing jobs.
+Use `python scripts/validation_dashboard.py --json` for a passive summary of
+validated, experimental, target-blocked and unmeasured targets.
 See the [installation checks](INSTALLATION.md#release-verification).
+
+## Wave A data, selection, evaluation, interop and lifecycle contracts
+
+- **Data system**: `nil.data.open` rejects symlinks and enforces `max_bytes`.
+  `nil.data.jsonl_stream` reads single-worker immutable JSONL lines with a byte
+  cursor and rejects corrupt JSON or non-finite constants; passing
+  `shuffle_buffer=N, seed=S` provides a bounded-memory reservoir shuffle whose
+  buffer, RNG and stream offset serialize cleanly in epoch checkpoints.
+  `nil.datasets.Schema` and `StreamStore` cover additive local scalar schema
+  migration and SQLite offset commits, not external message brokers or model
+  weights; `LoaderContract` rejects persistent workers and multi-worker
+  stateful/iterable loaders.
+- **Model selection**: `nil.validation.split`, `folds`, `cross_validate`,
+  `tune` and `nested_validate` enforce disjoint fold indices, group isolation,
+  fold-local preprocessing and explicit `max_fits` accounting.
+  `nil.selection.bayesian` accepts optional `pruner='median'` for fold-level
+  pruning without touching outer test sets; `nil.selection.multi_objective` and
+  `pareto_front` compute non-dominated multi-metric candidate fronts;
+  `DistributedSearch` coordinates same-host SQLite workers via leases.
+- **Evaluation and uncertainty**: `nil.inspection.subgroup_report`,
+  `drift_report` and `multi_seed_report` report per-group held-out metrics,
+  numeric covariate shifts and multi-seed sample distributions with raw scores;
+  subgroup metrics and feature shifts do not establish causal origin or label
+  shift without held-out targets.
+- **Model interoperability**: `nil.optimization.quantization.export_onnx`
+  unwraps `TrainingResult`, validates `opset_version >= 9` and non-symlink
+  destinations, exports clones in eval/CPU mode, verifies with `onnx.checker`
+  and stages atomically so failures leave prior targets untouched. Persisted
+  schemas across classical, neural, RL, native and dataset bundles reject
+  unrecognized schema versions with the original artifact intact.
+- **Experiment lifecycle**: `Run.capture_environment()` records passive
+  `environment.json` manifests without importing numerical backends;
+  `nil.lifecycle.compare_runs`, `reconcile_runs` and `Registry.prune` manage
+  local run comparison, interrupted-job reconciliation and artifact retention
+  without background daemons or unsolicited remote tracking.
 
 Independent-engine milestones remain separate: native dtype/device expansion,
 custom/higher-order differentiation, broader CPU kernels, then actual accelerator

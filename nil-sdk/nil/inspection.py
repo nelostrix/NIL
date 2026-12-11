@@ -1,6 +1,8 @@
-"""Explicit model inspection, fold-safe calibration and bounded learning curves."""
+"""Explicit model inspection, fold-safe calibration, subgroup/drift/multi-seed reports and bounded learning curves."""
 import inspect
+import math
 from numbers import Integral, Real
+from typing import Any, Callable, Iterable
 
 from nil._classical_common import positive_int, unwrap, weighted_fit_params, weights_for
 from nil.runtime import require
@@ -186,12 +188,195 @@ def compare(models, features, targets, *, cv=5, scoring=None, groups=None,
             "fit_count": len(models) * len(plan)}
 
 
-def shap_values(model, features, background, *, permutations=8, max_rows=32,
-                max_background=32, max_features=64, max_evaluations=100000,
-                max_dense_bytes=32000000, class_index=None, seed=0):
+def shap_values(
+    model: Any,
+    features: Any,
+    background: Any,
+    *,
+    permutations: int = 8,
+    max_rows: int = 32,
+    max_background: int = 32,
+    max_features: int = 64,
+    max_evaluations: int = 100000,
+    max_dense_bytes: int = 32000000,
+    class_index: int | None = None,
+    seed: int = 0,
+) -> Any:
     """Bounded interventional permutation Shapley values, not TreeSHAP."""
     from nil._explanations import permutation_shap
     return permutation_shap(model, features, background, permutations=permutations,
         max_rows=max_rows, max_background=max_background, max_features=max_features,
         max_evaluations=max_evaluations, max_dense_bytes=max_dense_bytes,
         class_index=class_index, seed=seed)
+
+
+def subgroup_report(
+    model: Any,
+    features: Any,
+    targets: Any,
+    groups: Any,
+    *,
+    task: str | None = None,
+    sample_weight: Any = None,
+    min_group_size: int = 1,
+) -> dict[str, Any]:
+    """Evaluate held-out metrics per explicit subgroup without claiming causal origin."""
+    from nil.classical import evaluate as evaluate_classical
+
+    positive_int(min_group_size, "min_group_size")
+    np = require("numpy", "classical")
+    utils = require("sklearn.utils", "classical")
+    require("sklearn.utils.validation", "classical").check_consistent_length(features, targets, groups)
+    group_array = np.asarray(groups)
+    if group_array.ndim != 1 or not len(group_array):
+        raise ValueError("groups must be a nonempty one-dimensional sequence")
+    weight = weights_for(sample_weight, targets)
+    keys = list(dict.fromkeys(group_array.tolist()))
+    if len(keys) < 2:
+        raise ValueError("subgroup_report requires at least two distinct groups")
+    take = utils._safe_indexing
+    per_group: dict[str, dict[str, Any]] = {}
+    for key in keys:
+        indices = np.flatnonzero(group_array == key)
+        if len(indices) < min_group_size:
+            raise ValueError(f"Subgroup {key!r} has {len(indices)} rows, below min_group_size={min_group_size}")
+        group_weight = take(weight, indices) if weight is not None else None
+        per_group[str(key)] = evaluate_classical(
+            model, take(features, indices), take(targets, indices), task=task, sample_weight=group_weight
+        )
+
+    shared_numeric = [
+        name
+        for name in next(iter(per_group.values()))
+        if name != "count"
+        and all(
+            isinstance(report.get(name), (int, float))
+            and not isinstance(report.get(name), bool)
+            and math.isfinite(report[name])
+            for report in per_group.values()
+        )
+    ]
+    summary = {}
+    for name in shared_numeric:
+        values = {group_name: float(report[name]) for group_name, report in per_group.items()}
+        summary[name] = {
+            "min": min(values.values()),
+            "max": max(values.values()),
+            "spread": max(values.values()) - min(values.values()),
+            "worst_group": min(values, key=values.__getitem__),
+            "best_group": max(values, key=values.__getitem__),
+        }
+    return {
+        "group_count": len(per_group),
+        "groups": per_group,
+        "summary": summary,
+        "disclaimer": "Subgroup metrics reflect observed performance on these held-out groups and do not establish causal attribution or conditional calibration.",
+    }
+
+
+def drift_report(
+    reference_features: Any,
+    current_features: Any,
+    *,
+    feature_names: list[str] | tuple[str, ...] | None = None,
+    max_features: int = 256,
+) -> dict[str, Any]:
+    """Summarize numeric feature shift between reference and current arrays."""
+    positive_int(max_features, "max_features")
+    np = require("numpy", "classical")
+    ref = np.asarray(reference_features, dtype=float)
+    cur = np.asarray(current_features, dtype=float)
+    if ref.ndim != 2 or cur.ndim != 2 or not len(ref) or not len(cur) or ref.shape[1] != cur.shape[1] or not ref.shape[1]:
+        raise ValueError("reference_features and current_features must be nonempty 2D arrays with matching feature counts")
+    if ref.shape[1] > max_features:
+        raise ValueError(f"Feature count {ref.shape[1]} exceeds max_features={max_features}")
+    if not np.isfinite(ref).all() or not np.isfinite(cur).all():
+        raise ValueError("reference_features and current_features must contain finite numeric values")
+    if feature_names is not None:
+        names = list(feature_names)
+        if len(names) != ref.shape[1] or any(not isinstance(n, str) or not n for n in names):
+            raise ValueError("feature_names must match the feature dimension with nonempty strings")
+    else:
+        names = [f"x{i}" for i in range(ref.shape[1])]
+
+    features = {}
+    max_smd = 0.0
+    max_oor = 0.0
+    for index, name in enumerate(names):
+        ref_col, cur_col = ref[:, index], cur[:, index]
+        ref_mean, cur_mean = float(np.mean(ref_col)), float(np.mean(cur_col))
+        ref_std, cur_std = float(np.std(ref_col)), float(np.std(cur_col))
+        smd = abs(cur_mean - ref_mean) / max(ref_std, 1e-12)
+        low, high = float(np.min(ref_col)), float(np.max(ref_col))
+        oor = float(np.mean((cur_col < low) | (cur_col > high)))
+        max_smd = max(max_smd, smd)
+        max_oor = max(max_oor, oor)
+        features[name] = {
+            "reference_mean": ref_mean,
+            "current_mean": cur_mean,
+            "reference_std": ref_std,
+            "current_std": cur_std,
+            "standardized_mean_diff": float(smd),
+            "out_of_range_fraction": oor,
+        }
+    return {
+        "reference_count": int(len(ref)),
+        "current_count": int(len(cur)),
+        "feature_count": int(ref.shape[1]),
+        "max_standardized_mean_diff": float(max_smd),
+        "max_out_of_range_fraction": float(max_oor),
+        "features": features,
+        "disclaimer": "Feature distribution shifts do not establish label shift or degraded model quality without held-out targets.",
+    }
+
+
+def multi_seed_report(
+    evaluator: Callable[[int], dict[str, Any]] | None,
+    seeds: Iterable[int] | Iterable[dict[str, Any]],
+) -> dict[str, Any]:
+    """Run or aggregate per-seed metric reports with raw scores and sample intervals."""
+    items = list(seeds)
+    if len(items) < 2:
+        raise ValueError("multi_seed_report requires at least two seeds or per-seed records")
+    if evaluator is not None:
+        if not callable(evaluator):
+            raise TypeError("evaluator must be callable or None")
+        if any(isinstance(seed, bool) or not isinstance(seed, int) for seed in items):
+            raise ValueError("seeds must be integers")
+        if len(set(items)) != len(items):
+            raise ValueError("seeds must be unique")
+        per_seed = [{"seed": seed, **evaluator(seed)} for seed in items]
+    else:
+        if any(not isinstance(row, dict) for row in items):
+            raise TypeError("When evaluator is None, seeds must be metric dictionaries")
+        per_seed = [dict(row) for row in items]
+
+    metric_names = [
+        key
+        for key in per_seed[0]
+        if key != "seed"
+        and all(
+            key in row
+            and isinstance(row[key], (int, float))
+            and not isinstance(row[key], bool)
+            and math.isfinite(row[key])
+            for row in per_seed
+        )
+    ]
+    if not metric_names:
+        raise ValueError("Each seed report must share at least one finite numeric metric")
+    n = len(per_seed)
+    summary = {}
+    for name in metric_names:
+        values = [float(row[name]) for row in per_seed]
+        mean = math.fsum(values) / n
+        variance = math.fsum((value - mean) ** 2 for value in values) / (n - 1)
+        std = math.sqrt(variance)
+        summary[name] = {
+            "mean": mean,
+            "std": std,
+            "min": min(values),
+            "max": max(values),
+            "ci95_half_width": 1.96 * std / math.sqrt(n),
+        }
+    return {"seed_count": n, "summary": summary, "per_seed": per_seed}

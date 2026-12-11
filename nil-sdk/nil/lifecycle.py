@@ -11,6 +11,7 @@ import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Iterable
 
 
 def _replace_atomic(source,target,*,windows=False):
@@ -59,7 +60,7 @@ def _name(value):
 class Run:
     """One local run with machine-readable events suitable for IDE consumption."""
 
-    def __init__(self, root="./nil_runs", name="training", config=None):
+    def __init__(self, root: str | Path = "./nil_runs", name: str = "training", config: dict[str, Any] | None = None) -> None:
         self.id = f"run-{uuid.uuid4().hex}"
         self.path = Path(root).resolve() / self.id
         self.path.mkdir(parents=True, exist_ok=False)
@@ -78,7 +79,7 @@ class Run:
         if execution:
             atomic_json(Path(execution) / "runs" / f"{self.id}.json", {"path": str(self.path)})
 
-    def event(self, kind, data=None, step=None):
+    def event(self, kind: str, data: dict[str, Any] | None = None, step: int | None = None) -> None:
         record = {
             "type": kind,
             "time": datetime.now(timezone.utc).isoformat(),
@@ -89,20 +90,20 @@ class Run:
         with (self.path / "events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(encoded + "\n")
 
-    def status(self, state, **details):
+    def status(self, state: str, **details: Any) -> None:
         if state not in {"created", "running", "completed", "cancelled", "failed"}:
             raise ValueError("Unknown run status")
         self.metadata.update(status=state, **details)
         atomic_json(self.path / "run.json", self.metadata)
         self.event(f"job.{state}", details)
 
-    def log(self, metrics, step):
+    def log(self, metrics: dict[str, Any], step: int) -> None:
         values = {k: float(v) for k, v in metrics.items()}
         if not all(math.isfinite(v) for v in values.values()):
             raise ValueError("Metrics must be finite numbers")
         self.event("metrics", values, step)
 
-    def artifact(self, source, name=None, **metadata):
+    def artifact(self, source: str | Path, name: str | None = None, **metadata: Any) -> dict[str, Any]:
         source = Path(source)
         if source.is_symlink() or not source.is_file():
             raise ValueError("Artifacts must be regular files, not symlinks")
@@ -128,6 +129,21 @@ class Run:
         self.event("artifact.created", record)
         return record
 
+    def capture_environment(self) -> dict[str, Any]:
+        """Record passive package/platform metadata in environment.json without importing backends."""
+        from nil import __version__
+        from nil.runtime import capabilities
+
+        manifest = {
+            "schema_version": 1,
+            "sdk_version": __version__,
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            **capabilities(),
+        }
+        atomic_json(self.path / "environment.json", manifest)
+        self.event("environment.captured", {"path": str(self.path / "environment.json"), "sdk_version": __version__})
+        return manifest
+
 
 class Registry:
     """Versioned local file artifacts. No executable model deserialization."""
@@ -143,7 +159,7 @@ class Registry:
     def _connect(self):
         return sqlite3.connect(self.root / "registry.sqlite", timeout=30)
 
-    def register(self, name, file, metadata=None):
+    def register(self, name: str, file: str | Path, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
         name = _name(name)
         source = Path(file)
         if source.is_symlink() or not source.is_file():
@@ -187,7 +203,7 @@ class Registry:
                 shutil.rmtree(target.parent)
             raise
 
-    def resolve(self, name, version=None):
+    def resolve(self, name: str, version: int | None = None) -> dict[str, Any]:
         _name(name)
         with self._connect() as conn:
             if version is None:
@@ -205,7 +221,7 @@ class Registry:
             raise ValueError("Artifact integrity check failed")
         return record
 
-    def load(self, name, model, version=None):
+    def load(self, name: str, model: Any, version: int | None = None) -> Any:
         """Restore a NIL checkpoint into an explicitly constructed native model."""
         from nil.training.checkpoint import load
 
@@ -213,8 +229,112 @@ class Registry:
         load(record["path"], model)
         return model
 
+    def prune(self, name: str, *, keep: int = 5) -> list[int]:
+        """Remove registered versions older than the newest `keep` versions."""
+        name = _name(name)
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
+            raise ValueError("keep must be a positive integer")
+        removed: list[int] = []
+        target_dirs: list[Path] = []
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            rows = conn.execute(
+                "SELECT version, record FROM models WHERE name=? ORDER BY version DESC", (name,)
+            ).fetchall()
+            stale = rows[keep:]
+            for version, payload in stale:
+                record = json.loads(payload)
+                conn.execute("DELETE FROM models WHERE name=? AND version=?", (name, version))
+                removed.append(int(version))
+                target_dirs.append(Path(record["path"]).parent)
+        for directory in target_dirs:
+            if directory.exists() and not directory.is_symlink():
+                shutil.rmtree(directory, ignore_errors=True)
+        return removed
 
-def export_mlflow(result, tracking_uri, experiment="nil"):
+
+def _read_run_summary(run_dir: Path) -> dict[str, Any]:
+    run_file = run_dir / "run.json"
+    if run_dir.is_symlink() or run_file.is_symlink() or not run_file.is_file():
+        raise ValueError(f"Invalid run directory: {run_dir}")
+    metadata = json.loads(run_file.read_text(encoding="utf-8"))
+    if metadata.get("schema_version") != 1:
+        raise ValueError(f"Unsupported run schema at {run_dir}")
+    latest_metrics: dict[str, float] = {}
+    artifacts: list[dict[str, Any]] = []
+    events_file = run_dir / "events.jsonl"
+    if events_file.is_file() and not events_file.is_symlink():
+        for line in events_file.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            event = json.loads(line)
+            if event.get("type") == "metrics" and isinstance(event.get("data"), dict):
+                for key, value in event["data"].items():
+                    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                        latest_metrics[key] = float(value)
+            elif event.get("type") == "artifact.created" and isinstance(event.get("data"), dict):
+                artifacts.append(event["data"])
+    return {
+        "id": metadata.get("id"),
+        "name": metadata.get("name"),
+        "status": metadata.get("status"),
+        "path": str(run_dir),
+        "config": dict(metadata.get("config", {})),
+        "latest_metrics": latest_metrics,
+        "artifact_count": len(artifacts),
+    }
+
+
+def compare_runs(paths: Iterable[str | Path]) -> dict[str, Any]:
+    """Compare schema-1 run metadata, config diffs and latest finite metrics."""
+    run_dirs = [Path(item).resolve() for item in paths]
+    if len(run_dirs) < 2:
+        raise ValueError("compare_runs requires at least two run directories")
+    runs = [_read_run_summary(path) for path in run_dirs]
+    all_keys = sorted({key for run in runs for key in run["config"]})
+    config_diffs = {}
+    for key in all_keys:
+        values = [run["config"].get(key) for run in runs]
+        if len({json.dumps(val, sort_keys=True, default=repr) for val in values}) > 1:
+            config_diffs[key] = values
+    return {"runs": runs, "config_diffs": config_diffs}
+
+
+def reconcile_runs(root: str | Path, *, jobs_root: str | Path | None = None) -> list[dict[str, Any]]:
+    """Reconcile non-terminal local runs against finished/recovered execution jobs."""
+    runs_dir = Path(root)
+    if not runs_dir.is_dir():
+        raise ValueError("Runs root directory does not exist")
+    reconciled: list[dict[str, Any]] = []
+    jobs_dir = Path(jobs_root).resolve() if jobs_root is not None else None
+    for run_file in sorted(runs_dir.glob("*/run.json")):
+        if run_file.is_symlink() or run_file.parent.is_symlink():
+            continue
+        metadata = json.loads(run_file.read_text(encoding="utf-8"))
+        if metadata.get("schema_version") != 1 or metadata.get("status") not in {"created", "running"}:
+            continue
+        job_id = metadata.get("execution_job")
+        new_status = None
+        reason = None
+        if job_id and jobs_dir is not None:
+            job_path = jobs_dir / str(job_id)
+            if job_path.is_dir():
+                job_record = json.loads((job_path / "job.json").read_text(encoding="utf-8"))
+                state = job_record.get("status")
+                if state in {"completed", "failed", "timed_out", "cancelled", "interrupted", "resource_limited"}:
+                    new_status = "cancelled" if state == "cancelled" else "failed"
+                    reason = job_record.get("error") or f"Reconciled from execution job {state}"
+        elif jobs_dir is None:
+            new_status = "failed"
+            reason = "Reconciled unfinished local run"
+        if new_status is not None:
+            metadata.update(status=new_status, reconciled_at=datetime.now(timezone.utc).isoformat(), error=reason)
+            atomic_json(run_file, metadata)
+            reconciled.append({"id": metadata.get("id"), "path": str(run_file.parent), "status": new_status, "error": reason})
+    return reconciled
+
+
+def export_mlflow(result: Any, tracking_uri: str, experiment: str = "nil") -> str:
     """Explicitly export a finished local run to an MLflow file/server backend.
 
     Calling this function opts into the specified backend's network/storage use.

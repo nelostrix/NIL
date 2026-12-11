@@ -4,7 +4,7 @@ from importlib.resources import files
 from pathlib import Path
 
 
-def topics():
+def topics() -> list[str]:
     """List bundled help topics and explicitly registered custom models."""
     from nil.catalog import _EXTENSIONS
 
@@ -13,7 +13,7 @@ def topics():
     return sorted(names | set(_EXTENSIONS))
 
 
-def read_help(topic="catalog"):
+def read_help(topic: str = "catalog") -> str:
     """Return a topic's help.md text. Call print(nil.help(topic)) in a terminal."""
     if not isinstance(topic, str) or not topic.isidentifier():
         raise ValueError("Help topic must be a name such as linear_regression or training")

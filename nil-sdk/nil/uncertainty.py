@@ -1,6 +1,7 @@
 """Split-conformal intervals/sets using independent held-out calibration data."""
 
 import math
+from typing import Any
 
 from nil._classical_common import task_for, unwrap
 from nil.runtime import require
@@ -27,7 +28,7 @@ def _probabilities(values, classes):
     return probabilities
 
 
-def calibrate(model, features, targets, *, alpha=0.1):
+def calibrate(model: Any, features: Any, targets: Any, *, alpha: float = 0.1) -> Any:
     """Never refits the model. Calibration rows must be independent of its training."""
     np = require("numpy", "classical")
     validation = require("sklearn.utils.validation", "classical")
@@ -64,7 +65,7 @@ def calibrate(model, features, targets, *, alpha=0.1):
     return result
 
 
-def evaluate(model, features, targets, **interval_options):
+def evaluate(model: Any, features: Any, targets: Any, **interval_options: Any) -> dict[str, Any]:
     np = require("numpy", "classical")
     require("sklearn.utils.validation", "classical").check_consistent_length(features, targets)
     actual = np.asarray(targets)
@@ -97,7 +98,7 @@ def _regression_scores(model, features, targets, *, multi=False):
     return model,np.abs(actual-predicted)
 
 
-def calibrate_multioutput(model, features, targets, *, alpha=.1, scales=None):
+def calibrate_multioutput(model: Any, features: Any, targets: Any, *, alpha: float = .1, scales: Any = None) -> Any:
     """Simultaneous coverage of an entire exchangeable output vector."""
     np=require('numpy','classical'); model,scores=_regression_scores(model,features,targets,multi=True)
     scale=np.ones(scores.shape[1]) if scales is None else np.asarray(scales,dtype=float)
@@ -108,7 +109,7 @@ def calibrate_multioutput(model, features, targets, *, alpha=.1, scales=None):
     return result
 
 
-def calibrate_groups(model, features, targets, groups, *, alpha=.1):
+def calibrate_groups(model: Any, features: Any, targets: Any, groups: Any, *, alpha: float = .1) -> Any:
     """Mondrian intervals within prespecified exchangeable groups, not arbitrary pointwise coverage."""
     np=require('numpy','classical'); model,scores=_regression_scores(model,features,targets)
     from nil._uncertainty import GroupIntervals,group_keys
@@ -119,7 +120,7 @@ def calibrate_groups(model, features, targets, groups, *, alpha=.1):
     return result
 
 
-def calibrate_weighted(model, features, targets, likelihood_ratios, *, alpha=.1):
+def calibrate_weighted(model: Any, features: Any, targets: Any, likelihood_ratios: Any, *, alpha: float = .1) -> Any:
     """Covariate-shift conformal calibration with known target/source density ratios."""
     np=require('numpy','classical'); model,scores=_regression_scores(model,features,targets)
     from nil._uncertainty import WeightedIntervals,positive_weights
@@ -131,7 +132,7 @@ def calibrate_weighted(model, features, targets, likelihood_ratios, *, alpha=.1)
     return result
 
 
-def calibrate_blocks(model, features, targets, *, block_size, alpha=.1):
+def calibrate_blocks(model: Any, features: Any, targets: Any, *, block_size: int, alpha: float = .1) -> Any:
     """Simultaneous next-block intervals under whole-block exchangeability."""
     from nil._classical_common import positive_int
     from nil._uncertainty import BlockIntervals

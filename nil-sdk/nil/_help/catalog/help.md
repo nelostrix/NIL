@@ -40,4 +40,4 @@ def factory(**parameters):
 nil.register_model("my_model", factory, group="regression", help_path="my_model/help.md")
 ```
 
-Keep dependencies inside the factory. Registration does not construct the model. Pass an absolute help_path when the working directory can change. Registration is explicit and process-local; import your module in each process that uses it. Adding a constructor does not automatically add training/evaluation/serialization for an unfamiliar backend.
+Keep dependencies inside the factory. Registration does not construct the model. `help_path`, when supplied, must point to an existing regular Markdown file and is resolved at registration time. Registration is explicit and process-local; import your module in each process that uses it. Adding a constructor does not automatically add training/evaluation/serialization for an unfamiliar backend, though registered sklearn, torch and `nil.native.Module` models work directly with existing NIL workflows.

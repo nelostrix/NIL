@@ -569,3 +569,48 @@ public aliasing and dtype promotion await approval.
   offline wheel passed 201 focused tests and reproduced all
   four training restart examples in isolated Python.
   [Benchmark evidence](BENCHMARKS.md#native-sequence-trainer-with-tiled-attention)
+
+## December 11, 2026 — SDK contract audit, callback/cancellation validation and extensions
+
+- Audited public model, data, result, config, error, callback, cancellation,
+  capability, serving and extension contracts against [SDK contracts](docs/SDK_CONTRACTS.md).
+- Fixed `nil.contracts.result_info` so native outcomes for `Conv2d`, `GRUCell`,
+  `LSTMCell` and custom `nil.native.Module` subclasses are accepted alongside
+  `nil.native` wrappers, and validated native `history`/`steps` payloads.
+- Added explicit `TypeError` guidance in `nil.predict` and `nil.evaluate` for
+  `CentralizedResult` and native models/results, `batch_size` validation in
+  `nil.evaluate`, upfront model checks in `nil.native.fit` and `nil.native.save`,
+  and upfront model/port/token/body-size validation in `nil.serving.create_server`.
+- Hardened `TrainingConfig` (`seed`, `shuffle`, `device`, `name`, boolean
+  `clip_grad_norm`), `Trainer` (`optimizer`, `scheduler`, `callbacks`, and
+  preserving `resume` as `result.checkpoint` on mid-epoch cancellation),
+  `nil.rl.train` (`callback` tuple/type validation), and upfront `cancel_event`
+  validation in `nil.rl.offline_fit` and `nil.rl.centralized_fit`, plus
+  `OfflineResult.save`.
+- Added passive `PIL` and `sb3_contrib` discovery to `nil.runtime.capabilities()`,
+  resolved and validated `help_path` in `nil.register_model`, added Python 3.10+
+  type hints across public contract/catalog/training/inference/evaluation/
+  persistence/serving/coverage/runtime modules, and documented intentional
+  family differences in [SDK contracts](docs/SDK_CONTRACTS.md) and offline help.
+- Completed remaining software-verifiable Wave A deliverables across Areas 6,
+  11, 12, 26, 28, 30, 31 and 32:
+  - Hardened `nil.data.open` (symlinks, `max_bytes`), `JsonlStream` (corrupt JSON,
+    non-finite constants, symlinks, state validation), and added
+    `BufferedShuffleStream` (`nil.data.jsonl_stream(..., shuffle_buffer=..., seed=...)`)
+    with bounded memory and exact mid-stream `Trainer` checkpoint resume.
+  - Added `nil.selection.pareto_front`, `nil.selection.multi_objective`, and
+    optional `pruner="median"` in `nil.selection.bayesian` (pruner requires
+    `optuna`), plus type hints across `validation.py`, `selection.py`, and
+    `training/search.py`.
+  - Added `nil.inspection.subgroup_report`, `drift_report`, and
+    `multi_seed_report` with non-causal/non-label-shift disclaimers, plus
+    reference/weighting/threshold/degenerate evaluation tests.
+  - Staged `nil.optimization.quantization.export_onnx` atomically with upfront
+    `TrainingResult` unwrapping, `opset_version >= 9`, symlink rejection and
+    schema-rejection verification across artifact formats.
+  - Added `Run.capture_environment()`, `nil.lifecycle.compare_runs()`,
+    `reconcile_runs()`, and `Registry.prune()`.
+  - Updated [module reference](docs/MODULE_REFERENCE.md), added passive
+    [validation dashboard](scripts/validation_dashboard.py), and verified offline
+    wheel build, source parity, install, upgrade and uninstall via
+    `scripts/verify_core_install.py`.

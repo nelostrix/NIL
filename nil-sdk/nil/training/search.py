@@ -4,6 +4,7 @@ import math
 from dataclasses import asdict, dataclass, fields
 from itertools import product
 from pathlib import Path
+from typing import Any, Callable
 
 from nil.lifecycle import Run, atomic_json
 from nil.runtime import seed
@@ -24,17 +25,17 @@ class SearchResult:
 
 
 def grid_search(
-    model_factory,
-    data,
-    validation,
-    parameters,
+    model_factory: Callable[[], Any],
+    data: Any,
+    validation: Any,
+    parameters: dict[str, list[Any] | tuple[Any, ...]],
     *,
-    config=None,
-    task="regression",
-    metric="val_loss",
-    mode="min",
-    max_trials=20,
-):
+    config: TrainingConfig | None = None,
+    task: str | Callable[[Any, Any], Any] = "regression",
+    metric: str = "val_loss",
+    mode: str = "min",
+    max_trials: int = 20,
+) -> SearchResult:
     """Train fresh models with reproducible initialization and select a final-epoch metric.
 
     parameters varies TrainingConfig fields (e.g. learning_rate, batch_size).

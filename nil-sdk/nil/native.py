@@ -307,6 +307,7 @@ class Adam:
 
 
 def fit(model,features,targets,*,epochs=100,lr=.01,loss='mse',optimizer='sgd'):
+    if not callable(model) or not callable(getattr(model,'parameters',None)): raise TypeError('nil.native.fit requires a callable native model exposing parameters()')
     if type(epochs) is not int or not 1<=epochs<=10000 or loss not in ('mse','bce_logits','cross_entropy') or optimizer not in ('sgd','adam'): raise ValueError('Choose 1–10000 epochs, mse/bce_logits/cross_entropy and sgd/adam')
     x=Tensor(features);y=targets if loss=='cross_entropy' else Tensor(targets)
     optimizer=(SGD if optimizer=='sgd' else Adam)(model.parameters(),lr=lr); history=[]
@@ -325,6 +326,7 @@ def _model_payload(model, optimizer):
 
 
 def save(model,path,*,optimizer=None):
+    if not callable(getattr(model,'state_dict',None)): raise TypeError('Expected a native model exposing state_dict()')
     return _save_json(path, _model_payload(model, optimizer), label='Native')
 
 

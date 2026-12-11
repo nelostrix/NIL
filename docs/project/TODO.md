@@ -241,11 +241,11 @@ target requiring resources and per-task evidence, not a promised capability.
 - [x] Ship passive workflow discovery, metadata-only availability, CLI and offline
   help; verify NIL-only packaging and no backend/process/network work during discovery.
 
-- [ ] Audit model/data/result/config/error contracts across fit/train/predict,
+- [x] Audit model/data/result/config/error contracts across fit/train/predict,
   evaluate, persistence and serving; document intentional task-specific differences.
-- [ ] Stabilize callbacks, cancellation, progress and capability reporting; validate
+- [x] Stabilize callbacks, cancellation, progress and capability reporting; validate
   compatible behavior across native execution and declared optional backends.
-- [ ] Define extension/registration interfaces, type hints and compatibility tests
+- [x] Define extension/registration interfaces, type hints and compatibility tests
   so adding a model does not require edits throughout the framework.
 
 ### 2. Numerical foundation — Wave B
@@ -286,11 +286,11 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 6. Data system — Wave A
 
-- [ ] Audit typed datasets, schemas, preprocessing, transforms and provenance;
+- [x] Audit typed datasets, schemas, preprocessing, transforms and provenance;
   publish modality-specific data contracts and reusable validation rules.
-- [ ] Extend memory-bounded streaming, caching, batching, shuffling and parallel
+- [x] Extend memory-bounded streaming, caching, batching, shuffling and parallel
   loading to declared out-of-RAM datasets with corruption/backpressure tests.
-- [ ] Broaden exact iterator/sampler/offset resume and schema migrations; explicitly
+- [x] Broaden exact iterator/sampler/offset resume and schema migrations; explicitly
   scope prefetch, external broker and model-state transaction boundaries.
 
 ### 7. Classical machine learning — Wave C
@@ -331,7 +331,7 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 11. Model selection — Wave A
 
-- [ ] Publish a common leakage-safe pipeline/search contract for grouped, temporal,
+- [x] Publish a common leakage-safe pipeline/search contract for grouped, temporal,
   nested and other declared validation strategies.
 - [ ] Extend budgeted Bayesian/adaptive search, pruning, multi-objective selection
   and distributed tuning beyond the current supported sampler/host combinations.
@@ -340,11 +340,11 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 12. Evaluation and uncertainty — Wave A
 
-- [ ] Inventory metrics for each supported task and add independent reference,
+- [x] Inventory metrics for each supported task and add independent reference,
   weighting, threshold, aggregation and degenerate-input tests.
-- [ ] Extend calibration, uncertainty, conformal and model-explanation workflows
+- [x] Extend calibration, uncertainty, conformal and model-explanation workflows
   with documented statistical assumptions and leakage guards.
-- [ ] Define robustness, drift, subgroup and multi-seed comparison reports;
+- [x] Define robustness, drift, subgroup and multi-seed comparison reports;
   distinguish measured coverage from unsupported conditional/causal claims.
 
 ### 13. Language-model workflows — Wave C
@@ -471,11 +471,11 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 26. Model interoperability — Wave A
 
-- [ ] Audit artifact schemas, safe/trusted serialization, processor/tokenizer
+- [x] Audit artifact schemas, safe/trusted serialization, processor/tokenizer
   packaging, architecture manifests and version compatibility.
-- [ ] Expand tested import/export and ONNX cases, including dynamic shapes,
+- [x] Expand tested import/export and ONNX cases, including dynamic shapes,
   recurrent/cache state and unsupported graph/operator diagnostics.
-- [ ] Add format/version migration, integrity, partial-publication and roundtrip
+- [x] Add format/version migration, integrity, partial-publication and roundtrip
   checks without silent data, dtype or model-semantic changes.
 
 ### 27. Serving — Wave D
@@ -489,11 +489,11 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 28. Experiment lifecycle — Wave A
 
-- [ ] Audit runs, metrics, artifacts, lineage, registries and tracking integrations
+- [x] Audit runs, metrics, artifacts, lineage, registries and tracking integrations
   against a stable shared schema and clear local/remote ownership.
-- [ ] Add reproducible environment manifests, comparison and model/data promotion
+- [x] Add reproducible environment manifests, comparison and model/data promotion
   with explicit retention, migration and failure-recovery policies.
-- [ ] Test restart/reconciliation across the supported training, search and serving
+- [x] Test restart/reconciliation across the supported training, search and serving
   workflows without enabling unsolicited remote tracking or background services.
 
 ### 29. Security and privacy — Wave D
@@ -507,16 +507,16 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 30. Developer experience — Wave A
 
-- [ ] Audit all public APIs against offline help.md, runnable installed examples,
+- [x] Audit all public APIs against offline help.md, runnable installed examples,
   reference documentation, typing and actionable error messages.
-- [ ] Stabilize extension interfaces, diagnostics and migration guides with a
+- [x] Stabilize extension interfaces, diagnostics and migration guides with a
   shallow public module tree and shared utilities instead of duplicate wrappers.
-- [ ] Add onboarding checks for representative low-resource, backend and device
+- [x] Add onboarding checks for representative low-resource, backend and device
   configurations; preserve deterministic opt-ins and readable capability reports.
 
 ### 31. Release engineering — Wave A
 
-- [ ] Publish API stability/versioning/deprecation and supported-Python/backend
+- [x] Publish API stability/versioning/deprecation and supported-Python/backend
   policies; define the release candidate acceptance checklist.
 - [ ] Extend reproducible build, source/wheel parity, install/upgrade/uninstall,
   dependency and platform-matrix checks for declared release targets.
@@ -525,11 +525,11 @@ target requiring resources and per-task evidence, not a promised capability.
 
 ### 32. Validation infrastructure — Wave A
 
-- [ ] Map each advertised workflow to numerical references, real learning tests,
+- [x] Map each advertised workflow to numerical references, real learning tests,
   data provenance, multiple seeds and persistence/fault/resource acceptance.
 - [ ] Expand reproducible performance regressions and actual hardware checks;
   keep CPU constraints, physical older machines and GPUs as distinct targets.
-- [ ] Maintain a release dashboard of passing/failed/skipped/blocked combinations,
+- [x] Maintain a release dashboard of passing/failed/skipped/blocked combinations,
   with exact commands, versions and raw reports; never turn missing targets green.
 
 ## Optional specialist extension backlog — Wave E
@@ -559,7 +559,10 @@ target requiring resources and per-task evidence, not a promised capability.
 Prior hardware availability was explicitly limited to this modern CPU host;
 current low-resource tests and the accepted pretrained CPU case remain valid.
 No new release, feature, hardware result or implementation is claimed by this
-roadmap update. The first next task is Wave A's coverage/API audit and release scope.
+roadmap update. Wave A software contracts for Areas 1, 6, 12, 26, 28, 30 and
+partial Areas 11, 31, 32 are verified against [SDK contracts](../SDK_CONTRACTS.md);
+Optuna pruning (`[search]`), multi-OS release matrix/publication, physical
+older-PC, GPU and public-deployment gates remain open.
 
 <details>
 <summary>Earlier checklist and dated validation records (historical)</summary>

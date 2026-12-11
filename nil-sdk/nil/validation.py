@@ -4,6 +4,7 @@ import itertools
 import math
 from numbers import Integral, Real
 import time
+from typing import Any
 import warnings
 
 from nil._classical_common import positive_int, task_for, unwrap, warning_records, weighted_fit_params, weights_for
@@ -28,7 +29,16 @@ class DataSplit:
         return self.X_test, self.y_test
 
 
-def split(features, targets=None, *, method="random", test_size=0.2, seed=0, groups=None, gap=0):
+def split(
+    features: Any,
+    targets: Any = None,
+    *,
+    method: str = "random",
+    test_size: float | int = 0.2,
+    seed: int = 0,
+    groups: Any = None,
+    gap: int = 0,
+) -> DataSplit:
     selection = require("sklearn.model_selection", "classical")
     utils = require("sklearn.utils", "classical")
     np = require("numpy", "classical")
@@ -73,7 +83,7 @@ def split(features, targets=None, *, method="random", test_size=0.2, seed=0, gro
                      take(targets, test) if targets is not None else None, train, test)
 
 
-def folds(*, method="stratified", n_splits=5, seed=0, gap=0):
+def folds(*, method: str = "stratified", n_splits: int = 5, seed: int = 0, gap: int = 0) -> Any:
     positive_int(n_splits, "n_splits")
     selection = require("sklearn.model_selection", "classical")
     if method != "time" and gap:
@@ -159,9 +169,22 @@ class CVResult:
     train_scores: dict | None = None
 
 
-def cross_validate(estimator, features, targets=None, *, cv=5, method=None, groups=None,
-                   sample_weight=None, scoring=None, seed=0, gap=0, n_jobs=1, max_fits=100,
-                   return_train_score=False):
+def cross_validate(
+    estimator: Any,
+    features: Any,
+    targets: Any = None,
+    *,
+    cv: Any = 5,
+    method: str | None = None,
+    groups: Any = None,
+    sample_weight: Any = None,
+    scoring: Any = None,
+    seed: int = 0,
+    gap: int = 0,
+    n_jobs: int = 1,
+    max_fits: int = 100,
+    return_train_score: bool = False,
+) -> CVResult:
     estimator = unwrap(estimator)
     if not isinstance(n_jobs, Integral) or isinstance(n_jobs, bool) or n_jobs == 0:
         raise ValueError("n_jobs must be a nonzero integer; the lightweight default is 1")
@@ -266,9 +289,27 @@ class SearchFailed(ValueError):
         self.trials = trials
 
 
-def tune(estimator, features, targets, space, *, method="random", max_trials=10, cv=3,
-         scoring=None, groups=None, sample_weight=None, seed=0, split_method=None, gap=0,
-         n_jobs=1, max_fits=100, output_dir="./nil_runs", storage=None, study_name="nil-search"):
+def tune(
+    estimator: Any,
+    features: Any,
+    targets: Any,
+    space: dict[str, Any],
+    *,
+    method: str = "random",
+    max_trials: int = 10,
+    cv: Any = 3,
+    scoring: Any = None,
+    groups: Any = None,
+    sample_weight: Any = None,
+    seed: int = 0,
+    split_method: str | None = None,
+    gap: int = 0,
+    n_jobs: int = 1,
+    max_fits: int = 100,
+    output_dir: str | Any = "./nil_runs",
+    storage: str | None = None,
+    study_name: str = "nil-search",
+) -> SearchResult:
     """Maximize one native scorer. Loss scorers retain sklearn's negative-score convention."""
     estimator = unwrap(estimator)
     if method == "bayesian":
@@ -328,10 +369,25 @@ def tune(estimator, features, targets, space, *, method="random", max_trials=10,
     return SearchResult(fitted, best[1], best[0], metric, trials)
 
 
-def nested_validate(estimator, features, targets, space, *, outer_cv=5, inner_cv=3,
-                    method="random", split_method=None, groups=None, sample_weight=None,
-                    scoring=None, max_trials=10, max_fits=200, seed=0, gap=0,
-                    output_dir="./nil_runs"):
+def nested_validate(
+    estimator: Any,
+    features: Any,
+    targets: Any,
+    space: dict[str, Any],
+    *,
+    outer_cv: Any = 5,
+    inner_cv: Any = 3,
+    method: str = "random",
+    split_method: str | None = None,
+    groups: Any = None,
+    sample_weight: Any = None,
+    scoring: Any = None,
+    max_trials: int = 10,
+    max_fits: int = 200,
+    seed: int = 0,
+    gap: int = 0,
+    output_dir: str | Any = "./nil_runs",
+) -> dict[str, Any]:
     """Tune on each outer training fold; score only its untouched outer test rows."""
     estimator = unwrap(estimator)
     positive_int(inner_cv, "inner_cv")

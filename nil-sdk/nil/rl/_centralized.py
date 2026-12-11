@@ -80,6 +80,7 @@ def fit(datasets,*,action_counts,returns,steps=500,batch_size=64,hidden=(32,32),
         temperature=1.,max_weight=20.,seed=0,max_dataset_bytes=64000000,
         output_dir='./nil_centralized',resume=None,cancel_event=None):
     if not isinstance(datasets,dict) or not isinstance(action_counts,dict) or not 1<=len(datasets)<=16 or set(datasets)!=set(action_counts):raise ValueError('Provide 1–16 fixed agent-keyed datasets and action counts')
+    if cancel_event is not None and not callable(getattr(cancel_event,'is_set',None)):raise TypeError('cancel_event must provide is_set()')
     for name,value in (('steps',steps),('batch_size',batch_size),('max_dataset_bytes',max_dataset_bytes)):positive_int(value,name)
     if steps>100000 or batch_size>100000 or type(seed) is not int or not 0<=seed<2**32:raise ValueError('Invalid centralized steps/batch/seed')
     import math

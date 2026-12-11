@@ -6,35 +6,44 @@ import hashlib
 import json
 import random
 from pathlib import Path
+from typing import Any, Callable, Iterable
 
 from nil.runtime import require
 
 
 class Records:
-    def __init__(self, records):
+    def __init__(self, records: Iterable[Any]) -> None:
         self.records = list(records)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.records)
 
-    def __getitem__(self, index):
+    def __getitem__(self, index: int | slice) -> Any:
         return self.records[index]
 
-    def map(self, transform):
+    def map(self, transform: Callable[[Any], Any]) -> "Records":
+        if not callable(transform):
+            raise TypeError("transform must be callable")
         return Records(transform(item) for item in self.records)
 
-    def filter(self, predicate):
+    def filter(self, predicate: Callable[[Any], bool]) -> "Records":
+        if not callable(predicate):
+            raise TypeError("predicate must be callable")
         return Records(item for item in self.records if predicate(item))
 
-    def validate(self, validator):
+    def validate(self, validator: Callable[[Any], bool]) -> "Records":
+        if not callable(validator):
+            raise TypeError("validator must be callable")
         for index, item in enumerate(self.records):
             if not validator(item):
                 raise ValueError(f"Dataset validation failed at record {index}")
         return self
 
-    def split(self, fraction=0.8, seed=0):
-        if not 0 < fraction < 1:
+    def split(self, fraction: float = 0.8, seed: int = 0) -> tuple["Records", "Records"]:
+        if isinstance(fraction, bool) or not 0 < fraction < 1:
             raise ValueError("fraction must be between zero and one")
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
         if len(self) < 2:
             raise ValueError("Need at least two records to split")
         indices = list(range(len(self)))
@@ -45,13 +54,20 @@ class Records:
             Records(self.records[i] for i in indices[cut:]),
         )
 
-    def loader(self, batch_size=32, shuffle=False, **kwargs):
+    def loader(self, batch_size: int = 32, shuffle: bool = False, **kwargs: Any) -> Any:
         return loader(self, batch_size=batch_size, shuffle=shuffle, **kwargs)
 
 
-def open(path):
+def open(path: str | Path, *, max_bytes: int = 64_000_000) -> Records:
     """Read local JSON arrays, JSONL or CSV. Never implicitly download data."""
+    from nil._classical_common import positive_int
+
+    positive_int(max_bytes, "max_bytes")
     path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Dataset path must be a regular file, not a symlink")
+    if path.stat().st_size > max_bytes:
+        raise ValueError("Dataset file exceeds max_bytes")
     with builtins.open(path, encoding="utf-8", newline="") as stream:
         if path.suffix == ".jsonl":
             return Records(json.loads(line) for line in stream if line.strip())
@@ -65,20 +81,20 @@ def open(path):
     raise ValueError("Supported dataset extensions: .json, .jsonl, .csv")
 
 
-def tensors(*values):
+def tensors(*values: Any) -> Any:
     torch = require("torch", "torch")
     if not values:
         raise ValueError("Provide at least one tensor")
     return torch.utils.data.TensorDataset(*(torch.as_tensor(v) for v in values))
 
 
-def loader(dataset, batch_size=32, shuffle=False, **kwargs):
+def loader(dataset: Any, batch_size: int = 32, shuffle: bool = False, **kwargs: Any) -> Any:
     return require("torch", "torch").utils.data.DataLoader(
         dataset, batch_size=batch_size, shuffle=shuffle, **kwargs
     )
 
 
-def fingerprint(path):
+def fingerprint(path: str | Path) -> str:
     """Streaming SHA-256 content identifier for a single local file."""
     digest = hashlib.sha256()
     with builtins.open(path, "rb") as stream:
@@ -87,7 +103,13 @@ def fingerprint(path):
     return digest.hexdigest()
 
 
-def snapshot(records, path, *, max_records=1000000, max_bytes=100000000):
+def snapshot(
+    records: Iterable[Any],
+    path: str | Path,
+    *,
+    max_records: int = 1000000,
+    max_bytes: int = 100000000,
+) -> Path:
     """Publish a new immutable JSONL dataset snapshot; never replace a prior one."""
     import itertools
     import os
@@ -132,7 +154,12 @@ def snapshot(records, path, *, max_records=1000000, max_bytes=100000000):
         shutil.rmtree(temporary)
 
 
-def load_snapshot(path, *, max_records=1000000, max_bytes=100000000):
+def load_snapshot(
+    path: str | Path,
+    *,
+    max_records: int = 1000000,
+    max_bytes: int = 100000000,
+) -> Records:
     """Validate an immutable JSON snapshot and return a fresh Records instance."""
     from nil._classical_common import positive_int
     positive_int(max_records, "max_records")
@@ -157,11 +184,29 @@ def load_snapshot(path, *, max_records=1000000, max_bytes=100000000):
     return Records(records)
 
 
-def jsonl_stream(path, transform=None):
+def jsonl_stream(
+    path: str | Path,
+    transform: Callable[[Any], Any] | None = None,
+    *,
+    shuffle_buffer: int | None = None,
+    seed: int = 0,
+    max_line_bytes: int = 8 * 1024 * 1024,
+) -> Any:
     """Single-worker JSONL iterator with a validated byte cursor, no materialization.
 
-    Transform identity/behavior must stay the same across resume. Use saved
-    immutable data; source checksums are verified at checkpoint/recovery.
+    When shuffle_buffer is given, returns a memory-bounded reservoir shuffle
+    stream over the immutable JSONL file. Transform identity/behavior must stay
+    the same across resume. Use saved immutable data; source checksums are
+    verified at checkpoint/recovery.
     """
+    if shuffle_buffer is not None:
+        from nil.data._stream import BufferedShuffleStream
+        return BufferedShuffleStream(
+            path,
+            transform,
+            buffer_size=shuffle_buffer,
+            seed=seed,
+            max_line_bytes=max_line_bytes,
+        )
     from nil.data._stream import JsonlStream
-    return JsonlStream(path, transform)
+    return JsonlStream(path, transform, max_line_bytes=max_line_bytes)

@@ -2,9 +2,15 @@
 
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
 
 
-def create_server(model, port=0, token=None, max_body_bytes=1024 * 1024):
+def create_server(
+    model: Any,
+    port: int = 0,
+    token: str | None = None,
+    max_body_bytes: int = 1024 * 1024,
+) -> HTTPServer:
     """Construct a server; caller explicitly starts serve_forever.
 
     Only CPU tensor input is supported. User-provided model code runs in this
@@ -14,9 +20,13 @@ def create_server(model, port=0, token=None, max_body_bytes=1024 * 1024):
     from nil.runtime import require
 
     torch = require("torch", "torch")
-    if not token or len(token) < 16:
+    if not isinstance(model, torch.nn.Module):
+        raise TypeError("Serving requires a torch.nn.Module")
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise ValueError("port must be an integer between 0 and 65535")
+    if not isinstance(token, str) or len(token) < 16:
         raise ValueError("Provide a local capability token of at least 16 characters")
-    if not isinstance(max_body_bytes, int) or max_body_bytes < 1:
+    if isinstance(max_body_bytes, bool) or not isinstance(max_body_bytes, int) or max_body_bytes < 1:
         raise ValueError("max_body_bytes must be positive")
     model.cpu().eval()
 
@@ -86,9 +96,19 @@ def create_server(model, port=0, token=None, max_body_bytes=1024 * 1024):
     return Server(("127.0.0.1", port), Handler)
 
 
-def create_isolated_server(model,*,port=0,token,request_slots=8,inference_timeout=10,
-                           startup_timeout=30,max_body_bytes=1048576,max_input_elements=262144,
-                           max_output_elements=262144,max_model_bytes=134217728):
+def create_isolated_server(
+    model: Any,
+    *,
+    port: int = 0,
+    token: str,
+    request_slots: int = 8,
+    inference_timeout: float = 10,
+    startup_timeout: float = 30,
+    max_body_bytes: int = 1048576,
+    max_input_elements: int = 262144,
+    max_output_elements: int = 262144,
+    max_model_bytes: int = 134217728,
+) -> Any:
     """Opt-in bounded loopback serving with a restartable CPU worker process.
 
     Model construction is trusted; request bodies contain data only. Public
@@ -101,13 +121,13 @@ def create_isolated_server(model,*,port=0,token,request_slots=8,inference_timeou
         max_output_elements=max_output_elements,max_model_bytes=max_model_bytes)
 
 
-def create_gateway(**options):
+def create_gateway(**options: Any) -> Any:
     """Explicit bounded TLS/mTLS gateway; requires no numerical backend."""
     from nil._gateway import gateway
     return gateway(**options)
 
 
-def client(url,token,**options):
+def client(url: str, token: str, **options: Any) -> Any:
     """HTTPS inference client with certificate verification and bounded retries."""
     from nil._gateway import Client
     return Client(url,token,**options)

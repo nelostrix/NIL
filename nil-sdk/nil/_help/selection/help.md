@@ -22,7 +22,10 @@ Categorical spaces use nonempty lists of JSON scalars. Numeric specs use
 `type='int'/'float'`, low, high, optional log or positive step. Log bounds must
 be positive and cannot use step. max_trials counts total persisted attempts,
 including failures and unfinished trials; max_fits includes final refit.
-Supply storage to persist and resume. `nil.selection.bayesian` is also callable.
+Supply storage to persist and resume. `nil.selection.bayesian(..., pruner='median')`
+enables fold-level median pruning; `nil.selection.multi_objective(..., scoring=...,
+directions=...)` and `nil.selection.pareto_front(records, objectives)` compute
+non-dominated multi-objective fronts. `nil.selection.bayesian` is also callable.
 
 ## Output
 

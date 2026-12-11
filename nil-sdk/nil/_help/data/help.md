@@ -58,8 +58,11 @@ continued = nil.train(model, nil.data.jsonl_stream('train.jsonl', pair),
     max_batches_per_epoch=100, device='cpu', resume=result.checkpoint)
 ```
 
-`jsonl_stream` reads one record at a time with an 8 MiB record limit and a byte
-cursor. Blank lines are skipped. EOF does not rewind; an exhausted training
+`jsonl_stream` reads one record at a time with an 8 MiB record limit (configurable
+via `max_line_bytes`) and a byte cursor, rejecting corrupt JSON or non-finite
+constants. Blank lines are skipped. Pass `shuffle_buffer=N, seed=S` for a
+memory-bounded reservoir shuffle over an immutable JSONL file with resumable
+buffer/RNG/cursor state. EOF does not rewind; an exhausted training
 chunk fails clearly. Resume validates the SHA-256, length, cursor range and record
 boundary. Only `num_workers=0` is supported: worker prefetch would otherwise
 consume records without a training acknowledgement. Keep transform behavior and

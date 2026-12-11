@@ -1,12 +1,33 @@
 """Sample-weighted metrics for common supervised tasks; custom evaluators remain native."""
 
 import math
+from typing import Any
 
 from nil.runtime import device, move, require
 
 
-def evaluate(model, data, targets=None, task=None, batch_size=32, device_name="auto", sample_weight=None, **options):
+def _is_native_object(value: Any) -> bool:
+    if isinstance(value, dict) and {'model', 'history', 'steps'} <= set(value):
+        value = value['model']
+    from nil._native_module import Module
+    return isinstance(value, Module) or type(value).__module__ == 'nil.native'
+
+
+def evaluate(
+    model: Any,
+    data: Any,
+    targets: Any = None,
+    task: str | None = None,
+    batch_size: int = 32,
+    device_name: str = "auto",
+    sample_weight: Any = None,
+    **options: Any,
+) -> dict[str, Any]:
     from nil._classical_common import is_classical, is_rl, unwrap
+    if getattr(model, '_nil_centralized_result', False):
+        raise TypeError("Centralized RL evaluation requires explicit per-policy evaluation")
+    if _is_native_object(model):
+        raise TypeError("Native models evaluate directly via model(inputs) and native losses")
     model = unwrap(model)
     if is_rl(model):
         if targets is not None or sample_weight is not None or task is not None or device_name != 'auto' or batch_size != 32:
@@ -35,6 +56,8 @@ def evaluate(model, data, targets=None, task=None, batch_size=32, device_name="a
         raise ValueError(
             "Use regression, classification, binary_classification or multilabel_classification; provide a custom evaluator for other tasks"
         )
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer")
     target = device(device_name)
     loader = (
         data
