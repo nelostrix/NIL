@@ -55,7 +55,7 @@ jobs:
           python -m build --wheel --no-isolation --outdir dist
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python scripts/accept_backends.py --profile workflows --output dist/workflows.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: nil-sdk-bundle
