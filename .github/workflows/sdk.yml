@@ -22,7 +22,7 @@ jobs:
               exit "$status"
             fi
           fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python scripts/render_workflows.py --check
