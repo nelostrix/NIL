@@ -20,7 +20,7 @@ The SDK (`nil-sdk/nil/`) contains:
 ### 1.1 Agent (`nil/agent.py`)
 
 - **Agent** class — top-level orchestrator connecting Kernel, Memory, Evolution, Cognitive Loop, RAC, RL, Tool Evolution, Curriculum Learning, and Cognitive Economy
-- Constructor parameters: `domain`, `base_model`, `memory`, `evolution` (EvolutionConfig), `config` (NilConfig), `provider`, `gradient_provider`, `rl_config`, `enable_rl`, `enable_multi_agent`, `enable_tool_evolution`, `enable_curriculum`, `enable_economy`
+- Constructor parameters: `domain`, `base_model`, `memory`, `evolution` (EvolutionConfig), `config` (NilConfig), `provider`, `gradient_provider`, `rl_config` (requires `enable_rl=True`), `enable_rl`, `enable_tool_evolution`, `enable_curriculum`, `enable_economy`. `enable_multi_agent=True` is rejected; `nil.agents.MultiAgentNil` remains a separate orchestration scaffold.
 - `agent.run(task)` executes via CognitiveLoop wrapping KernelRunner, records trace in PersistentMemory, triggers evolution if enabled
 - Evolution strategies: `"continuous"` (every run), `"periodic"` (every N runs), `"manual"` (on demand)
 - Introspection API: `learned_skills()`, `success_rate()`, `stats()`, `evolution_history()`, `check_drift()`, `get_world_model()`, `get_strategy()`, `get_skill_prompt()`, `run_count`

@@ -1,5 +1,6 @@
 """Optional bounded, resumable Bayesian search with fold-isolated preprocessing."""
 
+import itertools
 import math
 from typing import Any, Iterable
 
@@ -32,6 +33,61 @@ def _space(space):
                 raise ValueError("Integer spaces need integer bounds and step")
         else:
             raise ValueError("Each parameter needs categorical choices or a numeric specification")
+
+
+def _grid_points(space: dict[str, Any], limit: int) -> list[dict[str, Any]]:
+    """Enumerate a deterministic grid bounded by the explicit candidate budget."""
+    positive_int(limit, "limit")
+    _space(space)
+    cardinalities: dict[str, int] = {}
+    for name, spec in space.items():
+        if isinstance(spec, list):
+            cardinalities[name] = len(spec)
+            continue
+        low, high = spec["low"], spec["high"]
+        if spec.get("log"):
+            cardinalities[name] = 1 if limit == 1 else limit
+        elif "step" in spec:
+            # Establish the budget before constructing potentially enormous ranges.
+            ratio = (high - low) / spec["step"]
+            if not math.isfinite(ratio) or ratio >= limit:
+                raise ValueError("Grid exceeds max_trials; narrow it or raise the explicit budget")
+            cardinalities[name] = int(math.floor(ratio)) + 1
+        elif limit == 1:
+            cardinalities[name] = 1
+        else:
+            cardinalities[name] = limit
+    total = 1
+    for count in cardinalities.values():
+        if count > limit // total:
+            raise ValueError("Grid exceeds max_trials; narrow it or raise the explicit budget")
+        total *= count
+
+    values: dict[str, list[Any]] = {}
+    for name, spec in space.items():
+        if isinstance(spec, list):
+            values[name] = list(spec)
+            continue
+        low, high = spec["low"], spec["high"]
+        integer = spec["type"] == "int"
+        if spec.get("log"):
+            if limit == 1:
+                points = [low]
+            else:
+                ratio = (high / low) ** (1 / (limit - 1))
+                points = [low * ratio ** index for index in range(limit)]
+        elif "step" in spec:
+            count = cardinalities[name] - 1
+            points = [low + index * spec["step"] for index in range(count + 1)]
+        elif limit == 1:
+            points = [low]
+        else:
+            step = (high - low) / (limit - 1)
+            points = [low + index * step for index in range(limit)]
+        if integer:
+            points = sorted({int(round(point)) for point in points})
+        values[name] = points
+    return [dict(zip(values, combination)) for combination in itertools.product(*values.values())]
 
 
 def pareto_front(records: Iterable[dict[str, Any]], objectives: dict[str, str]) -> list[dict[str, Any]]:
@@ -107,9 +163,15 @@ def multi_objective(
     selection = require("sklearn.model_selection", "classical")
     base = require("sklearn.base", "classical")
     if method == "grid":
-        candidates = list(selection.ParameterGrid(space))
-        if len(candidates) > max_trials:
+        _space(space)
+        grid = selection.ParameterGrid(space)
+        try:
+            candidate_count = len(grid)
+        except OverflowError as error:
+            raise ValueError("Grid exceeds max_trials; narrow it or raise the explicit budget") from error
+        if candidate_count > max_trials:
             raise ValueError("Grid exceeds max_trials; narrow it or raise the explicit budget")
+        candidates = list(grid)
     elif method == "random":
         candidates = list(selection.ParameterSampler(space, n_iter=max_trials, random_state=seed))
     else:
@@ -277,23 +339,33 @@ def distributed_search(
     split_method: str | None = None,
     gap: int = 0,
     max_fits: int = 100,
+    method: str = "random",
+    directions: dict[str, str] | None = None,
 ) -> Any:
-    """A shared SQLite random-search ledger; every worker must supply the same workload.
+    """A shared SQLite tuning ledger; every worker must supply the same workload.
 
-    Use search.run(...cv_plan=search.cv_plan, scoring=search.scoring) in each
+    ``method='random'`` uses index-seeded deterministic candidates; ``method='grid'``
+    enumerates the explicit grid. Multiple scorers are persisted per trial and
+    exposed through ``search.pareto()``. Use
+    ``search.run(...cv_plan=search.cv_plan, scoring=search.scoring)`` in each
     process. Scores are selected from persisted trials; final refitting is explicit.
     Expired attempts consume their budget and are never silently repeated.
     """
     from nil.validation import _plan,_scorers
     from nil._distributed_search import DistributedSearch
     estimator=unwrap(estimator); positive_int(max_trials,'max_trials'); positive_int(max_fits,'max_fits')
+    if method not in {"random", "grid"}:
+        raise ValueError("Choose random or grid distributed search")
     _space(space)
     plan=_plan(estimator,features,targets,cv,groups,split_method,seed,gap,max_fits)
     if max_trials*len(plan)>max_fits: raise ValueError('Distributed trial budget exceeds max_fits')
     scorers=_scorers(estimator,scoring,targets)
-    if len(scorers)!=1: raise ValueError('Distributed tuning requires one selection metric')
+    objectives={name:"max" for name in scorers} if directions is None else dict(directions)
+    if set(objectives)!=set(scorers) or any(value not in {"max","min"} for value in objectives.values()):
+        raise ValueError("directions must map every scorer name to 'max' or 'min'")
     fingerprint=_distributed_fingerprint(estimator,features,targets,plan,groups,sample_weight,scorers)
-    result=DistributedSearch(storage,space=space,max_trials=max_trials,fingerprint=fingerprint,seed=seed)
+    result=DistributedSearch(storage,space=space,max_trials=max_trials,fingerprint=fingerprint,seed=seed,
+                             method=method,metrics=list(scorers),directions=objectives)
     result.cv_plan,result.scoring=plan,scorers
     return result
 

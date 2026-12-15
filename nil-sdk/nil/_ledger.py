@@ -16,7 +16,14 @@ def connect(path):
         while True:
             try: db.execute('PRAGMA journal_mode=WAL'); break
             except sqlite3.OperationalError as error:
-                if getattr(error,'sqlite_errorcode',0)&255 not in {5,6} or time.monotonic()>=deadline: raise
+                code = getattr(error, 'sqlite_errorcode', None)
+                if code is None:
+                    # sqlite_errorcode is unavailable on some supported Python/SQLite builds.
+                    message = str(error).lower()
+                    busy = 'locked' in message or 'busy' in message
+                else:
+                    busy = code & 255 in {5, 6}
+                if not busy or time.monotonic() >= deadline: raise
                 time.sleep(.02)
         db.execute('PRAGMA synchronous=FULL')
         return db

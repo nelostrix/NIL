@@ -106,6 +106,28 @@ def test_search_fit_budget_is_checked_before_sampling_distributions():
                  max_trials=1000, cv=3, max_fits=10)
 
 
+def test_stepped_grid_budget_is_checked_before_materializing_values():
+    from nil.selection import _grid_points
+
+    with pytest.raises(ValueError, match="max_trials"):
+        _grid_points({"alpha": {"type": "float", "low": 0.0, "high": 1e100, "step": 1e-100}}, 4)
+    with pytest.raises(ValueError, match="max_trials"):
+        _grid_points({"a": [1, 2], "b": [1, 2], "c": [1, 2]}, 7)
+
+
+def test_multi_objective_grid_checks_cardinality_before_iteration():
+    from nil.selection import multi_objective
+
+    X, y = problem()
+    with pytest.raises(ValueError, match="max_trials"):
+        multi_objective(
+            nil.model("ridge_regression"), X, y,
+            {"alpha": list(range(100_000))},
+            scoring={"mse": "neg_mean_squared_error", "mae": "neg_mean_absolute_error"},
+            method="grid", max_trials=10, cv=2,
+        )
+
+
 def test_unavailable_probability_method_is_a_failed_trial_not_a_fake_best_model(tmp_path):
     from sklearn.datasets import make_classification
     X, y = make_classification(n_samples=40, n_features=4, n_redundant=0, random_state=7)

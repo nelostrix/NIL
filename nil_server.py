@@ -21,6 +21,8 @@ import time
 import sqlite3
 import logging
 import urllib.request
+import urllib.error
+from urllib.parse import urlsplit
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -47,7 +49,8 @@ elif getattr(sys, "frozen", False):
 else:
     DATA_ROOT = NIL_ROOT
 
-STACC_SERVER_URL = "http://127.0.0.1:8766"
+STACC_SERVER_URL = (os.environ.get("NELO_STACC_URL") or os.environ.get("STACC_BASE")
+                    or "http://127.0.0.1:8766").rstrip("/")
 
 
 def _stacc_request(path: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -55,6 +58,10 @@ def _stacc_request(path: str, payload: Optional[Dict[str, Any]] = None) -> Dict[
     already spawned alongside this process by electron/main.js). GET when
     payload is None, POST otherwise.
     """
+    endpoint = urlsplit(STACC_SERVER_URL)
+    if (endpoint.scheme != "http" or endpoint.hostname not in ("127.0.0.1", "localhost", "::1")
+            or endpoint.username or endpoint.password or endpoint.path or endpoint.query or endpoint.fragment):
+        raise ValueError("NIL robotics tools require a local STACC HTTP endpoint")
     url = f"{STACC_SERVER_URL}{path}"
     if payload is None:
         req = urllib.request.Request(url)
@@ -75,27 +82,38 @@ try:
     from nil.agent import Agent
     from nil.config import EvolutionConfig
     from nil.tools.base import tool
+    from nil.robotics.reach import score_reach
 
     @tool
     def get_robot_status() -> dict:
         """Get the live robot's current status: physics engine, active model,
         control loop rate, and total simulation steps, from the real STACC
         simulation backend (not simulated/estimated here)."""
-        return _stacc_request("/v1/system/status")
+        status = _stacc_request("/v1/system/status")
+        if status.get("live_runtime"):
+            status["model_id"] = _stacc_request("/v1/robot/structure").get("model_id")
+        return status
+
+    @tool
+    def evaluate_arm_reach(model_id: str, target_m: List[float]) -> dict:
+        """Test a world XYZ position in metres on the current fixed RSS arm.
+        Get model_id from get_robot_status first. Isolated simulations only.
+        Report measured errors and the verdict, never physical readiness.
+        """
+        report = _stacc_request("/v1/robot/evaluate_reach",
+                                {"model_id": model_id, "target_m": target_m})
+        return score_reach(report, model_id, target_m)
 
     @tool
     def move_robot_joints(joints_deg: List[float]) -> dict:
-        """Command the live 6-DOF robot arm to a target joint configuration
-        (degrees, one per joint) and report the real resulting end-effector
-        pose, joint torques, and obstacle safety margin from the live MuJoCo
-        simulation."""
+        """Command rotary joints in the live simulation in degrees. The immediate
+        snapshot does not establish that the target was reached."""
         return _stacc_request("/v1/robot/simulate_step", {"joints": joints_deg})
 
     @tool
     def solve_inverse_kinematics(target_xyz: List[float]) -> dict:
-        """Solve for joint angles that reach a target [x, y, z] end-effector
-        position in meters, using the real damped-least-squares IK solver,
-        and drive the live arm to that solution."""
+        """Solve XYZ in metres and command the live simulated arm if solved.
+        Solver error is predicted. Use evaluate_arm_reach to measure performance."""
         return _stacc_request("/v1/robot/ik", {"target_pos": target_xyz})
 
     @tool
@@ -104,7 +122,8 @@ try:
         (stiffness, N*m/rad) and Kd (damping, N*m*s/rad)."""
         return _stacc_request("/v1/robot/tune_gains", {"kp": kp, "kd": kd})
 
-    NIL_ROBOT_TOOLS = [get_robot_status, move_robot_joints, solve_inverse_kinematics, tune_impedance_gains]
+    NIL_ROBOT_TOOLS = [get_robot_status, evaluate_arm_reach, move_robot_joints,
+                       solve_inverse_kinematics, tune_impedance_gains]
 
     NIL_DOMAIN = Domain(
         name="nelo_studio_robotics",
@@ -450,6 +469,26 @@ class NILRequestHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(content_length).decode("utf-8")
         req_data = json.loads(body) if body else {}
 
+        if self.path == "/v1/robotics/reach":
+            if not NIL_SDK_AVAILABLE:
+                return self._send_json(503, {"error": "NIL robotics tools unavailable"})
+            try:
+                if not isinstance(req_data, dict) or set(req_data) != {"model_id", "target_m"}:
+                    raise ValueError("Expected model_id and target_m")
+                result = evaluate_arm_reach.invoke(req_data)
+                result["nil_version"] = nil.__version__
+            except urllib.error.HTTPError as exc:
+                try:
+                    message = json.load(exc).get("error")
+                except (ValueError, AttributeError):
+                    message = None
+                return self._send_json(exc.code, {"error": message or "STACC rejected the comparison"})
+            except (OSError, TimeoutError):
+                return self._send_json(503, {"error": "STACC is unreachable"})
+            except (ValueError, TypeError, OverflowError) as exc:
+                return self._send_json(400, {"error": str(exc)})
+            return self._send_json(200, result)
+
         if self.path == "/v1/evolution/trigger":
             if NIL_AGENT is None:
                 self._send_json(503, {"status": "unavailable", "error": "NIL SDK not loaded on this server."})
@@ -585,7 +624,7 @@ def run_server(port: int = 8765, max_port_attempts: int = 10):
                 raise
             continue
     assert httpd is not None
-    port = bound_port
+    port = httpd.server_port  # Includes the ephemeral port selected for port=0.
     print(f"🚀 [NIL-SERVER] NIL Cognitive Backend Daemon listening on http://127.0.0.1:{port}")
     print(f"📦 [NIL-SERVER] SQLite Memory Store: {DB_PATH}")
     traces, skills = get_db_stats()

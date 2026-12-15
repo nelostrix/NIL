@@ -97,6 +97,23 @@ def test_native_device_and_dtype_metadata_cannot_be_relabelled():
     assert (value + 1).device == "cpu" and value.dtype == "float64"
 
 
+def test_native_dtype_and_empty_dimension_contract_is_explicit():
+    # Python numeric inputs, including integers mixed with floats, enter the
+    # reference engine as owned FP64 values. Other storage dtypes are refused.
+    value = n.Tensor([1, 2.5])
+    assert value.dtype == "float64" and value.tolist() == [[1.0, 2.5]]
+    for dtype in ("float32", "int64", "bool", "complex128"):
+        with pytest.raises(ValueError, match="float64 CPU only"):
+            n.Tensor([1], dtype=dtype)
+
+    # Empty dimensions and empty inferred arrays are outside the engine's
+    # reduction, broadcast, and autodiff contracts until defined together.
+    for data, shape in (([], None), ([1.0], (0,)), ([1.0], (2, 0))):
+        options = {} if shape is None else {"shape": shape}
+        with pytest.raises(ValueError):
+            n.Tensor(data, **options)
+
+
 def test_seeded_backward_matches_seeded_torch_vjp_on_broadcast_tensors():
     torch = pytest.importorskip("torch")
     rng = Random(2026)

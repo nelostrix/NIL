@@ -122,12 +122,16 @@ agent = nil.Agent(
     provider="openai",                    # auto-detected if not set
     evolution=nil.EvolutionConfig(...),    # controls how/when to evolve
     enable_rl=False,                       # reinforcement learning signals
-    enable_multi_agent=False,              # multi-agent coordination
+    rl_config=nil.rl.RLConfig(...),         # used when enable_rl=True
     enable_tool_evolution=False,           # auto-create new tools from workflows
     enable_curriculum=False,               # adaptive task difficulty
     enable_economy=False,                  # cost-aware budget tracking
 )
 ```
+
+`Agent` does not run multi-agent workflows. `nil.agents.MultiAgentNil` is a
+separate orchestration scaffold; passing `enable_multi_agent=True` to `Agent`
+raises `NotImplementedError` instead of silently ignoring the option.
 
 ### nil/tools/ — Tool System
 

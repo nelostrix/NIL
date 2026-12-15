@@ -178,10 +178,14 @@ open. Managed TLS serving has a single-tenant scope.
 
 Before promotion, build the exact candidate on the declared CI matrix and
 attach installed-wheel, offline help, example, upgrade and uninstall evidence
-to that version. Record skipped or blocked targets alongside the passing jobs.
+to that version. `scripts/release_matrix.py` writes target-scoped evidence and
+`scripts/assemble_release_evidence.py` refuses to mark a partial matrix as
+passed. Record skipped or blocked targets alongside the passing jobs.
 Use `python scripts/validation_dashboard.py --json` for a passive summary of
 validated, experimental, target-blocked and unmeasured targets.
-See the [installation checks](INSTALLATION.md#release-verification).
+See the [installation checks](INSTALLATION.md#release-verification),
+[release evidence and rollback](RELEASING.md) and
+[performance regression evidence](BENCHMARK_REGRESSION.md).
 
 ## Wave A data, selection, evaluation, interop and lifecycle contracts
 
@@ -200,7 +204,10 @@ See the [installation checks](INSTALLATION.md#release-verification).
   `nil.selection.bayesian` accepts optional `pruner='median'` for fold-level
   pruning without touching outer test sets; `nil.selection.multi_objective` and
   `pareto_front` compute non-dominated multi-metric candidate fronts;
-  `DistributedSearch` coordinates same-host SQLite workers via leases.
+  `nil.selection.distributed_search` coordinates same-host SQLite workers via
+  leases, supports deterministic `method='grid'` and multi-metric scoring, and
+  exposes per-trial score mappings, `pareto()` and `fit_count` while keeping
+  failed/expired attempts inside the reserved budget.
 - **Evaluation and uncertainty**: `nil.inspection.subgroup_report`,
   `drift_report` and `multi_seed_report` report per-group held-out metrics,
   numeric covariate shifts and multi-seed sample distributions with raw scores;

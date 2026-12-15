@@ -122,3 +122,20 @@ python scripts/verify_core_install.py ./wheels/nil_sdk-0.2.1-py3-none-any.whl
 
 This check measures installation and import isolation, not model speed, peak
 memory or compatibility with a particular old PC.
+
+For a versioned release-candidate record, wrap the same verifier and record only
+the target that actually ran:
+
+```sh
+python scripts/release_matrix.py ./dist/candidate.whl \
+  --source nil-sdk/nil --previous-wheel ./previous/nil_sdk-0.2.1-py3-none-any.whl \
+  --output ./dist/release-evidence.json
+python scripts/assemble_release_evidence.py ./evidence --output release-evidence.json
+```
+
+The assembler requires every declared OS/Python target, rejects failed or mixed
+evidence, and reports missing targets instead of inferring them. Performance
+comparisons are separate and use `scripts/check_performance_regressions.py`.
+See [releasing](RELEASING.md) and
+[performance regression evidence](BENCHMARK_REGRESSION.md) for the full evidence
+and rollback policy.

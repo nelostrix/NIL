@@ -51,10 +51,14 @@ safe loading of untrusted storage is provided. Use native Optuna for advanced
 multiworker orchestration with explicit resource management.
 
 
-## Distributed random search
+## Distributed search
 
-Distributed random search needs only the classical backend; Optuna is required
-only by the separate Bayesian TPE API.
+Distributed search needs only the classical backend; Optuna is required only by
+the separate Bayesian TPE API. `method='grid'` enumerates the explicit bounded
+grid instead of index-seeded random candidates. Pass a scorer list or mapping to
+persist multiple metrics per trial; `search.pareto()` returns the non-dominated
+front, `search.best()` remains single-metric, and `search.fit_count` reports the
+reserved fold fits for every persisted attempt.
 
 `distributed_search(estimator,X,y,space,storage='study.sqlite',max_trials=10,
 cv=3,scoring=None,max_fits=100,seed=0)` binds a shared local SQLite ledger to the

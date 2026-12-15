@@ -61,6 +61,11 @@ def main():
             "docs/USERGUIDE.md": root / "docs/USERGUIDE.md",
             "pyproject.toml": root / "pyproject.toml",
             "scripts/verify_core_install.py": root / "scripts/verify_core_install.py",
+            "scripts/release_matrix.py": root / "scripts/release_matrix.py",
+            "scripts/assemble_release_evidence.py": root / "scripts/assemble_release_evidence.py",
+            "scripts/check_performance_regressions.py": root / "scripts/check_performance_regressions.py",
+            "docs/RELEASING.md": root / "docs/RELEASING.md",
+            "docs/BENCHMARK_REGRESSION.md": root / "docs/BENCHMARK_REGRESSION.md",
         }
         files['docs/CPU_COMPLETION.md'] = root / 'docs/CPU_COMPLETION.md'
         files['docs/BACKEND_COMPATIBILITY.md'] = root / 'docs/BACKEND_COMPATIBILITY.md'

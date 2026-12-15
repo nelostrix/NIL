@@ -322,13 +322,16 @@ def reconcile_runs(root: str | Path, *, jobs_root: str | Path | None = None) -> 
                 job_record = json.loads((job_path / "job.json").read_text(encoding="utf-8"))
                 state = job_record.get("status")
                 if state in {"completed", "failed", "timed_out", "cancelled", "interrupted", "resource_limited"}:
-                    new_status = "cancelled" if state == "cancelled" else "failed"
-                    reason = job_record.get("error") or f"Reconciled from execution job {state}"
+                    new_status = {"completed": "completed", "cancelled": "cancelled"}.get(state, "failed")
+                    reason = None if new_status == "completed" else (job_record.get("error") or f"Reconciled from execution job {state}")
         elif jobs_dir is None:
             new_status = "failed"
             reason = "Reconciled unfinished local run"
         if new_status is not None:
-            metadata.update(status=new_status, reconciled_at=datetime.now(timezone.utc).isoformat(), error=reason)
+            update = {"status": new_status, "reconciled_at": datetime.now(timezone.utc).isoformat()}
+            if reason is not None:
+                update["error"] = reason
+            metadata.update(update)
             atomic_json(run_file, metadata)
             reconciled.append({"id": metadata.get("id"), "path": str(run_file.parent), "status": new_status, "error": reason})
     return reconciled

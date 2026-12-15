@@ -1,5 +1,18 @@
 # NIL/Stacc engineering log
 
+## December 13, 2026 — Wave A search and release evidence hardening
+
+- Preflight deterministic numeric grids against `max_trials` before allocating
+  stepped values or Cartesian combinations. Preflight sklearn `ParameterGrid`
+  cardinality before converting it to a list, including oversized length errors.
+- The release evidence assembler now requires a valid SDK version, verified
+  source parity, a SHA-256 wheel digest, and a host identity that matches every
+  declared verified target. Undeclared, malformed, mismatched and duplicate
+  target claims produce a failed index instead of being counted as accepted.
+- Updated the release-evidence fixture to include the host identity emitted by
+  the real matrix verifier. `git diff --check` passed. Focused tests and full
+  phase acceptance have not been run, so these implementation items remain open.
+
 ## December 10, 2026 — Baseline and native correctness
 
 - Audited NIL and STACC at `f02ba20` and `ac58188`. The NIL baseline passed
@@ -614,3 +627,53 @@ public aliasing and dtype promotion await approval.
     [validation dashboard](scripts/validation_dashboard.py), and verified offline
     wheel build, source parity, install, upgrade and uninstall via
     `scripts/verify_core_install.py`.
+
+## December 11, 2026 — Residual Wave A software closure and evidence gates
+
+- Fixed `nil.lifecycle.reconcile_runs`: a run whose execution job reports
+  `completed` now reconciles to `status="completed"` without an error record.
+  Only failed/timed-out/interrupted/resource-limited jobs become `failed`;
+  cancelled jobs remain `cancelled`. Added a completed-job regression case.
+- Extended `nil.selection.distributed_search` with `method="grid"` and
+  multi-metric scoring on the shared SQLite ledger. Trials persist score maps,
+  `search.pareto()` returns the non-dominated front, `search.best()` remains
+  single-metric, and `search.fit_count` reports reserved fold fits for every
+  persisted attempt. Existing random-search databases keep their on-disk
+  definition; the `scores` column is added additively.
+- Added concurrent-worker tests for deterministic grid restart, failed-trial
+  budget consumption, exact reserved fit accounting and fold-local pipeline
+  preprocessing under real worker processes.
+- Added `scripts/release_matrix.py`, `scripts/assemble_release_evidence.py` and
+  `.github/workflows/sdk-release.yml`: the release matrix records only the
+  OS/Python target that ran, hashes the wheel/previous wheel, and the assembler
+  refuses to mark missing or mixed-version targets as passed.
+- Added `scripts/check_performance_regressions.py`, a report-based gate with
+  direction-aware tolerances, default metadata ignores and explicit missing
+  metric failures. Added [release evidence and rollback](docs/RELEASING.md) and
+  [performance regression evidence](docs/BENCHMARK_REGRESSION.md).
+- Verification: distributed-search, Wave A contract and release-tooling tests
+  passed; the release matrix verifier built the 0.2.1 wheel, checked source
+  parity, installed it offline, exercised uninstall and wrote passed evidence
+  for macOS/Python 3.12. Other OS/Python targets, hardware classes and
+  package-index publication remain externally unverified.
+
+## December 13, 2026 — Release/search regression checks and host acceptance
+
+- Added regressions proving oversized stepped and categorical grids are rejected
+  before candidate materialization, and release evidence rejects malformed
+  versions/hashes, unverified source parity and declared/host target mismatches.
+- Fixed SQLite WAL initialization retry on supported Python builds without
+  `sqlite_errorcode`; lock/busy errors now use a bounded message-based fallback.
+  This resolved concurrent worker startup failures under Python 3.10.
+- Focused selection/release/distributed-search suite: **26 passed**. Full suite
+  using the documented root invocation: **1,362 passed, 125 skipped**.
+- Built wheels from both project roots. A clean Python 3.10 environment installed
+  the root wheel without dependencies; isolated import and CLI help succeeded.
+  The two build roots still emit different metadata: the README descriptions and
+  license representation differ, and only the repository-root wheel contains a
+  license file. Keep the repository root as the release build path until this is
+  deliberately unified or the nested path is documented as a separate build.
+- `scripts/release_matrix.py` could not complete on this host: its internal
+  temporary-venv `ensurepip` call failed before wheel installation. The direct
+  clean-venv installation succeeded. Cross-OS/Python matrix runs, hardware
+  acceptance and publication remain open.

@@ -49,6 +49,16 @@ class Agent:
         enable_curriculum: bool = False,
         enable_economy: bool = False,
     ) -> None:
+        if enable_multi_agent:
+            raise NotImplementedError(
+                "Agent does not support multi-agent execution yet; "
+                "nil.agents.MultiAgentNil is a separate orchestration scaffold."
+            )
+        if rl_config is not None and not enable_rl:
+            raise ValueError("rl_config requires enable_rl=True")
+        if rl_config is not None and not isinstance(rl_config, RLConfig):
+            raise TypeError("rl_config must be an RLConfig instance")
+
         self.domain = domain
         self.base_model = base_model
         self.config = config or NilConfig()
@@ -77,7 +87,7 @@ class Agent:
         self._rl_agent: Optional[RLEnabledAgent] = None
 
         if enable_rl:
-            self._rl_agent = RLEnabledAgent(domain=self.domain.name)
+            self._rl_agent = RLEnabledAgent(domain=self.domain.name, config=rl_config)
 
         self._tool_evolver: Optional[ToolEvolver] = ToolEvolver() if enable_tool_evolution else None
         self._curriculum_engine: Optional[CurriculumEngine] = (
@@ -154,7 +164,12 @@ class Agent:
             error=kernel_outcome.error,
         )
 
-        outcome.success = self.domain.evaluate(outcome)
+        # Without an explicit domain success predicate, preserve the kernel's
+        # own result. Domain.evaluate() keeps its legacy optimistic default for
+        # direct callers, but that default must not turn a failed run into a
+        # successful one here.
+        if self.domain.success_signal is not None:
+            outcome.success = self.domain.evaluate(outcome)
         self.memory.update_trace_success(run_id, outcome.success)
 
         if result.mode_escalations:

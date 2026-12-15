@@ -271,6 +271,19 @@ def test_lifecycle_environment_compare_reconcile_and_registry_prune(tmp_path):
     reconciled = nil.lifecycle.reconcile_runs(tmp_path / "runs", jobs_root=jobs_dir)
     assert len(reconciled) == 1 and reconciled[0]["status"] == "failed"
 
+    # A completed execution job closes the run as completed rather than failed
+    completed_dir = jobs_dir / "job-456"
+    completed_dir.mkdir(parents=True)
+    (completed_dir / "job.json").write_text(json.dumps({"schema_version": 1, "id": "job-456", "status": "completed"}))
+    r4 = nil.Run(tmp_path / "runs", name="d")
+    r4.metadata["execution_job"] = "job-456"
+    nil.lifecycle.atomic_json(r4.path / "run.json", r4.metadata)
+    reconciled = nil.lifecycle.reconcile_runs(tmp_path / "runs", jobs_root=jobs_dir)
+    assert len(reconciled) == 1 and reconciled[0]["status"] == "completed"
+    assert reconciled[0]["error"] is None
+    completed_record = json.loads((r4.path / "run.json").read_text())
+    assert completed_record["status"] == "completed" and "error" not in completed_record
+
     # Registry retention pruning preserves latest keep versions and deletes older versions
     ckpt = tmp_path / "m.pt"
     model = torch.nn.Linear(1, 1)

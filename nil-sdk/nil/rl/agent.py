@@ -28,7 +28,7 @@ class RLConfig:
 
 
 class RLEnabledAgent:
-    def __init__(self, domain: str = ""):
+    def __init__(self, domain: str = "", config: Optional[RLConfig] = None):
         self.domain = domain
         self.replay_buffer = ReplayBuffer(max_size=10000)
         self.reward_model = DenseRewardModel()
@@ -41,7 +41,7 @@ class RLEnabledAgent:
         self.dpo = DirectPreferenceOptimizer()
         self.bc = BehavioralCloning()
 
-        self.online_rl_config = RLConfig()
+        self.online_rl_config = config if config is not None else RLConfig()
         self._current_trajectory: list[StepRecord] = []
         self._current_states: list[dict] = []
         self._step_count: int = 0

@@ -1,6 +1,6 @@
 # NIL AI framework master TODO
 
-Updated December 10, 2026. This is the active backlog for the 32-area capability map.
+Updated December 13, 2026. This is the active backlog for the 32-area capability map.
 It includes extensions to existing functionality as well as new work. An unchecked
 area is not a claim that NIL has no implementation there. Audit existing modules,
 contracts and evidence before adding another implementation or dependency.
@@ -29,10 +29,13 @@ acceptance gates pass on the stated targets.
 - [x] Repair finite mean and loss overflow, protect device/dtype metadata and exercise gather.
 - [x] Validate and copy flat FP64 values without recursive scalar shape inference. Verify malformed inputs, copies and atomic overflow rejection.
 - [x] Measure FP64 storage and copy overhead in equivalent tuple, Python-buffer and extension-owned prototypes.
-- [ ] Approve and verify ownership, strided views and alias rules. Benchmark actual tensor creation, autograd, C dispatch and peak RSS before changing defaults.
+- [x] Keep owned contiguous row-major storage as the contract: reshape, permutation
+  and slicing copy; no mutable views or user-supplied strides. Verified by the
+  native ND copy-safety and stale-graph tests. Benchmark before any storage-default change.
 - [ ] Implement FP32, explicit promotion and device-storage contracts. Test FP16/BF16, integers, boolean and complex types as their backend implementations land.
 - [x] Add bounded FP64 Einstein summation with diagonals, ellipses, broadcasting and randomized forward/VJP parity.
-- [ ] Define empty-dimension semantics and benchmark optimized contraction planning.
+- [x] Define empty-dimension semantics as rejected input across constructors and operations; regression coverage pins zero-sized shapes and empty inferred arrays to this boundary.
+- [ ] Benchmark optimized contraction planning.
 
 ### Phase 2 — Native autodiff
 
@@ -333,10 +336,14 @@ target requiring resources and per-task evidence, not a promised capability.
 
 - [x] Publish a common leakage-safe pipeline/search contract for grouped, temporal,
   nested and other declared validation strategies.
-- [ ] Extend budgeted Bayesian/adaptive search, pruning, multi-objective selection
-  and distributed tuning beyond the current supported sampler/host combinations.
-- [ ] Verify deterministic recovery, fit accounting, failed-trial handling and
-  preprocessing isolation under actual concurrent workers.
+- [x] Extend budgeted multi-objective selection and distributed tuning with a
+  deterministic grid sampler and persisted per-trial metric maps on the
+  same-host SQLite ledger; expose Pareto fronts and reserved fit accounting.
+- [ ] Verify Optuna TPE/pruning runtime and multi-host/distributed tuning on
+  provisioned targets beyond the accepted same-host worker contract.
+- [x] Verify deterministic recovery, failed-trial budget consumption, reserved
+  fit accounting and fold-local preprocessing under actual concurrent worker
+  processes.
 
 ### 12. Evaluation and uncertainty — Wave A
 
@@ -518,17 +525,23 @@ target requiring resources and per-task evidence, not a promised capability.
 
 - [x] Publish API stability/versioning/deprecation and supported-Python/backend
   policies; define the release candidate acceptance checklist.
-- [ ] Extend reproducible build, source/wheel parity, install/upgrade/uninstall,
-  dependency and platform-matrix checks for declared release targets.
-- [ ] Publish versioned artifacts and evidence with rollback/migration guidance;
-  verification-branch CI artifacts are not a permanent package-index release.
+- [x] Add a reproducible release-matrix verifier and CI matrix covering declared
+  OS/Python targets, with source/wheel parity, offline dependency resolution,
+  upgrade/uninstall checks and target-scoped evidence.
+- [ ] Run and accept the release matrix on every declared OS/Python target and
+  retain the passing evidence per version.
+- [x] Define versioned artifact/evidence assembly with rollback/migration
+  guidance and an explicit package-index publication gate.
+- [ ] Publish the accepted wheel and evidence to the permanent package index.
 
 ### 32. Validation infrastructure — Wave A
 
 - [x] Map each advertised workflow to numerical references, real learning tests,
   data provenance, multiple seeds and persistence/fault/resource acceptance.
-- [ ] Expand reproducible performance regressions and actual hardware checks;
-  keep CPU constraints, physical older machines and GPUs as distinct targets.
+- [x] Add a report-based performance-regression gate with direction-aware
+  tolerances, missing-metric failures and separate hardware-class evidence.
+- [ ] Record accepted performance baselines on physical older machines and
+  actual CPU/GPU targets; modern-host evidence remains a separate class.
 - [x] Maintain a release dashboard of passing/failed/skipped/blocked combinations,
   with exact commands, versions and raw reports; never turn missing targets green.
 
@@ -559,10 +572,11 @@ target requiring resources and per-task evidence, not a promised capability.
 Prior hardware availability was explicitly limited to this modern CPU host;
 current low-resource tests and the accepted pretrained CPU case remain valid.
 No new release, feature, hardware result or implementation is claimed by this
-roadmap update. Wave A software contracts for Areas 1, 6, 12, 26, 28, 30 and
-partial Areas 11, 31, 32 are verified against [SDK contracts](../SDK_CONTRACTS.md);
-Optuna pruning (`[search]`), multi-OS release matrix/publication, physical
-older-PC, GPU and public-deployment gates remain open.
+roadmap update. Wave A software contracts for Areas 1, 6, 12, 26, 28 and 30
+plus the software-verifiable portions of Areas 11, 31 and 32 are verified against
+[SDK contracts](../SDK_CONTRACTS.md); Optuna TPE/pruning runtime, multi-host
+tuning, full multi-OS release acceptance/publication, physical older-PC, GPU and
+public-deployment gates remain open.
 
 <details>
 <summary>Earlier checklist and dated validation records (historical)</summary>
