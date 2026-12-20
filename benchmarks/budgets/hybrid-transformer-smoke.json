@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "dataset": {
+    "id": "nil-synthetic-token-cycle-v1-hybrid",
+    "license": "Apache-2.0",
+    "train": [[0, 1, 2, 3, 4], [1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [3, 4, 5, 6, 7], [4, 5, 6, 7, 0], [5, 6, 7, 0, 1], [6, 7, 0, 1, 2], [7, 0, 1, 2, 3]],
+    "validation": [[0, 1, 2, 3], [2, 3, 4, 5], [4, 5, 6, 7], [6, 7, 0, 1]]
+  },
+  "vocab_size": 8,
+  "width": 32,
+  "heads": 4,
+  "layers": 1,
+  "seed": 7,
+  "batch_size": 4,
+  "learning_rate": 0.01,
+  "max_steps": 40,
+  "evaluate_every": 2,
+  "target_validation_loss": 0.25
+}

@@ -1741,7 +1741,7 @@
         "Actual CUDA FP16/BF16/overflow/resume acceptance not run here"
       ],
       "evidence": [
-        "docs/project/PHASES.md"
+        "docs/project/TODO.md"
       ],
       "help": "training"
     },
@@ -1778,7 +1778,7 @@
         "Requires two supported GPUs/NCCL; CPU passes do not certify this target"
       ],
       "evidence": [
-        "docs/project/PHASES.md"
+        "docs/project/TODO.md"
       ],
       "help": "distributed"
     },
@@ -1812,7 +1812,7 @@
         "Device-specific kernels/aggregate VRAM quotas are not implemented/validated"
       ],
       "evidence": [
-        "docs/project/PHASES.md"
+        "docs/project/TODO.md"
       ],
       "help": "native"
     },
@@ -1846,7 +1846,7 @@
         "Constrained modern-host benchmarks do not certify old ISA/cache/storage"
       ],
       "evidence": [
-        "docs/project/PHASES.md"
+        "docs/project/TODO.md"
       ],
       "help": "coverage"
     },
@@ -1880,7 +1880,7 @@
         "Actual deployment host, authorization/revocation and workload SLO acceptance remain open"
       ],
       "evidence": [
-        "docs/project/PHASES.md"
+        "docs/project/TODO.md"
       ],
       "help": "serving"
     },

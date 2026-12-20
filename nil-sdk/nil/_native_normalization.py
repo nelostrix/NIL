@@ -1,4 +1,4 @@
-"""Stable trailing-axis normalization for native FP64 CPU tensors."""
+"""Stable trailing-axis normalization for native CPU tensors."""
 
 import math
 from sys import float_info
@@ -99,6 +99,8 @@ def layer_norm(values: Tensor, normalized_shape: int | tuple[int, ...] | list[in
     for name, parameter in (('weight', weight), ('bias', bias)):
         if parameter is not None and (not isinstance(parameter, Tensor) or parameter.shape != shape):
             raise ValueError(f'Layer normalization {name} must be a native Tensor of the normalized shape')
+        if parameter is not None and parameter.dtype != values.dtype:
+            raise ValueError(f'Layer normalization {name} must match the input dtype')
 
     width = math.prod(shape)
     sqrt_eps = math.sqrt(eps)
@@ -122,7 +124,7 @@ def layer_norm(values: Tensor, normalized_shape: int | tuple[int, ...] | list[in
         return output
 
     result = Tensor._op_flat(normalized, values.shape, (values,),
-                             lambda g: [(values, propagate(g))], jvp=propagate)
+                             lambda g: [(values, propagate(g))], jvp=propagate, fp32=True)
     if weight is not None:
         result = result * weight
     if bias is not None:

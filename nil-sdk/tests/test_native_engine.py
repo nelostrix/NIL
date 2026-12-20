@@ -29,7 +29,7 @@ def test_stale_graph_nonfinite_and_unsupported_device_rejected_before_mutation()
     x=native.tensor([[2.]],requires_grad=True); loss=(x*x).sum(); x.assign([[3.]])
     with pytest.raises(RuntimeError,match='changed'): loss.backward()
     assert x.grad is None
-    for options in ({'dtype':'float32'},{'device':'cuda'}):
+    for options in ({'dtype':'float16'},{'device':'cuda'}):
         with pytest.raises(ValueError): native.tensor([[1]],**options)
     for values in ([[float('nan')]],[[float('inf')]],[[True]],[[1],[2,3]]):
         with pytest.raises(ValueError): native.tensor(values)

@@ -1,4 +1,5 @@
 """Actual local compilation and independent matmul/VJP parity, no numerical runtime."""
+from array import array
 import concurrent.futures
 import math
 import random
@@ -107,3 +108,132 @@ def test_kernel_loader_refuses_foreign_abi_or_changed_binary_metadata(kernel,tmp
     if sys.platform == 'linux':
         sidecar.write_text(json.dumps({key: value for key, value in metadata.items() if key != 'machine'}))
         assert n.load_cpu_kernel(target).matmul([2.], [3.], 1, 1, 1) == [6.]
+
+
+def test_float32_owned_storage_round_trip(tmp_path):
+    source = array('f', [1, .1, -2, 4])
+    tensor = n.Tensor(memoryview(source), shape=(2, 2), dtype='float32', requires_grad=True)
+    expected = [[1., source[1]], [-2., 4.]]
+    source[0] = 99
+    returned = tensor.tolist()
+    returned[0][0] = 99
+    assert tensor.tolist() == expected
+    assert tensor._flat.itemsize * tensor.numel() == 16
+    detached = tensor.detach()
+    path = n.save_tensor(tensor, tmp_path / 'fp32.json')
+    restored = n.load_tensor(path)
+    assert restored.dtype == 'float32' and restored.requires_grad and restored.tolist() == expected
+    tensor.assign([[5, 6], [7, 8]])
+    assert detached.dtype == 'float32' and not detached.requires_grad and detached.tolist() == expected
+    with pytest.raises((ValueError, OverflowError)):
+        tensor.assign([[1e39, 6], [7, 8]])
+    assert tensor.tolist() == [[5., 6.], [7., 8.]]
+
+
+@pytest.mark.parametrize('shape', [(3, 4, 2), (1, 13, 1), (9, 37, 17)])
+def test_float32_compiled_forward_and_both_gradients(kernel, shape):
+    rows, inner, columns = shape
+    rng = random.Random(7)
+    a = n.Tensor(array('f', (rng.uniform(-1, 1) for _ in range(rows * inner))),
+                 shape=(rows, inner), dtype='float32', requires_grad=True)
+    b = n.Tensor(array('f', (rng.uniform(-1, 1) for _ in range(inner * columns))),
+                 shape=(inner, columns), dtype='float32', requires_grad=True)
+    seed = n.Tensor(array('f', (rng.uniform(-1, 1) for _ in range(rows * columns))),
+                    shape=(rows, columns), dtype='float32')
+    ref_a = n.Tensor(a.tolist(), requires_grad=True)
+    ref_b = n.Tensor(b.tolist(), requires_grad=True)
+    expected = ref_a @ ref_b
+    expected.backward(seed.tolist())
+    actual = a.matmul(b, kernel=kernel)
+    actual.backward(seed)
+    assert actual.dtype == 'float32'
+    assert actual._flat.tolist() == pytest.approx(expected._flat, rel=2e-5, abs=2e-6)
+    for tensor, reference in ((a, ref_a), (b, ref_b)):
+        assert isinstance(tensor._grad, array)
+        assert unpack(tensor.grad)[1] == pytest.approx(unpack(reference.grad)[1], rel=2e-5, abs=2e-6)
+
+
+def test_float32_shared_leaf_accumulation_and_graph_lifetime(kernel):
+    leaf = n.Tensor([[2.]], dtype='float32', requires_grad=True)
+    squared = leaf.matmul(leaf, kernel=kernel)
+    output = squared.matmul(leaf, kernel=kernel)
+    output.backward()
+    assert leaf.grad == ((12.,),)
+    output.backward(retain_graph=False)
+    assert leaf.grad == ((24.,),)
+    with pytest.raises(RuntimeError, match='released'):
+        output.backward()
+    leaf.zero_grad()
+    output = leaf.matmul(leaf, kernel=kernel)
+    leaf.assign([[3.]])
+    with pytest.raises(RuntimeError, match='changed'):
+        output.backward()
+    assert leaf.grad is None
+
+
+def test_float32_accumulates_in_fp32(kernel):
+    left = n.Tensor([[2**24, 1, -(2**24)]], dtype='float32', requires_grad=True)
+    right = n.Tensor([[1], [1], [1]], dtype='float32', requires_grad=True)
+    output = left.matmul(right, kernel=kernel)
+    assert output.item() == 0.
+    output.backward()
+    assert left.grad == ((1., 1., 1.),)
+    assert right.grad == ((2**24,), (1.,), (-(2**24),))
+
+
+def test_float32_backward_failure_preserves_all_leaf_gradients(kernel):
+    a = n.Tensor([[1e38]], dtype='float32', requires_grad=True)
+    b = n.Tensor([[0.]], dtype='float32', requires_grad=True)
+    a.grad = [[3.]]
+    with pytest.raises(ValueError, match='Nonfinite'):
+        a.matmul(b, kernel=kernel).backward(4.)
+    assert a.grad == ((3.,),) and b.grad is None
+    a.matmul(b.detach(), kernel=kernel).backward(4.)
+    assert a.grad == ((3.,),)
+
+
+def test_float32_refuses_unsupported_dispatch_and_buffers(kernel):
+    operand = n.Tensor([[1.]], dtype='float32', requires_grad=True)
+    with pytest.raises(ValueError, match='newly built'):
+        operand.matmul(operand)
+    with pytest.raises(ValueError, match='matching'):
+        operand.matmul(n.Tensor([[1.]]), kernel=kernel)
+    with pytest.raises(NotImplementedError, match='does not support float32'):
+        operand.sum()
+    assert n.Adam([operand]).steps == 0
+    with pytest.raises(ValueError, match='contiguous'):
+        n.Tensor(memoryview(array('f', [1, 2, 3, 4]))[::2], dtype='float32')
+    a, b, output = (array('f', [value]) for value in (1, 2, 0))
+    with pytest.raises(ValueError, match='overlaps'):
+        kernel.matmul_f32(a, b, a, 1, 1, 1, False, False)
+    with pytest.raises(ValueError, match='FP32 buffer'):
+        kernel.matmul_f32(array('d', [1]), b, output, 1, 1, 1, False, False)
+    with pytest.raises(ValueError, match='aligned'):
+        unaligned = memoryview(bytearray(5))[1:].cast('f')
+        kernel.matmul_f32(unaligned, b, output, 1, 1, 1, False, False)
+    with pytest.raises(ValueError, match='Nonfinite'):
+        kernel.matmul_f32(array('f', [float('nan')]), b, output, 1, 1, 1, False, False)
+
+
+def test_float32_gather_scatter_layout_and_broadcast():
+    source = n.Tensor([[1, 2], [3, 4], [5, 6]], dtype='float32', requires_grad=True)
+    bias = n.Tensor([10, 20, 30], shape=(3,), dtype='float32', requires_grad=True)
+    gathered = source.take([2, 0, 2]).T
+    result = gathered + bias
+    assert result.dtype == 'float32'
+    assert result.tolist() == [[15., 21., 35.], [16., 22., 36.]]
+    result.backward([[1, 2, 3], [4, 5, 6]])
+    assert source.grad == ((2., 5.), (0., 0.), (4., 10.))
+    assert bias.grad == (5., 7., 9.)
+
+
+def test_float32_masked_softmax_excludes_masked_columns_and_rejects_empty_rows():
+    logits = n.Tensor([[1000., -1000.], [2., 3.]], dtype='float32', requires_grad=True)
+    with pytest.raises(ValueError, match='must retain'):
+        logits.softmax(mask=[False, True, False, False])
+    probabilities = logits.softmax(mask=[False, True, True, True])
+    assert probabilities.dtype == 'float32'
+    assert probabilities.tolist()[0] == [0., 1.]
+    probabilities.backward([[5., 4.], [1., 0.]])
+    assert logits.grad[0] == (0., 0.)
+    assert logits.grad[1] == pytest.approx((0.19661193, -0.19661193), rel=1e-6)

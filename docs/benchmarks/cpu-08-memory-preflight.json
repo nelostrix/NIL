@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "recipe": "benchmarks/budgets/native-decoder-smoke.json",
+  "recipe_sha256": "30b065adbc49c51dc38fa81a9f7492baa8d84f6368d511f952f97a012408ba04",
+  "host": "Apple M5, macOS 27.2.1 arm64",
+  "python": "3.12.16",
+  "measurement": "external /usr/bin/time -l maximum resident set size for a fresh benchmark process",
+  "process_peak_rss_bytes": 32276480,
+  "process_peak_rss_mib": 30.78,
+  "swap_operations": 0,
+  "model_parameters": 1252,
+  "logical_training_estimate_bytes": 54912,
+  "validation_loss": 0.09753761944662682,
+  "exact_resume": true,
+  "result": "CPU-08 local allocation gate validated for logical native storage; process RSS is reported independently because interpreter/runtime overhead is platform dependent",
+  "limitations": [
+    "Three small workloads on one host; they do not calibrate whole-process RAM guarantees for other Python builds or platforms.",
+    "Process RSS includes interpreter and imported runtime overhead; no model-independent baseline is subtracted.",
+    "The native FP64 optimizer stages validated updates transactionally, so its staging buffers cannot be overwritten in place safely.",
+    "This run used the eager CPU path without a compiled kernel."
+  ],
+  "scaling_samples": [
+    {
+      "model": {
+        "vocab_size": 8,
+        "width": 8,
+        "layers": 1,
+        "max_length": 4,
+        "batch_size": 2
+      },
+      "logical_estimate_bytes": 28288,
+      "process_peak_rss_bytes": 18743296
+    },
+    {
+      "model": {
+        "vocab_size": 16,
+        "width": 16,
+        "layers": 1,
+        "max_length": 8,
+        "batch_size": 2
+      },
+      "logical_estimate_bytes": 105728,
+      "process_peak_rss_bytes": 19709952
+    },
+    {
+      "model": {
+        "vocab_size": 32,
+        "width": 32,
+        "layers": 2,
+        "max_length": 8,
+        "batch_size": 2
+      },
+      "logical_estimate_bytes": 662784,
+      "process_peak_rss_bytes": 24887296
+    }
+  ]
+}

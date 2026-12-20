@@ -1,9 +1,10 @@
 # Independent numerical engine stages
 
-The dependency-free CPU engine now supports general nonempty tensors, explicit
-sparse matrices and an optional NIL-owned compiled matmul kernel. These are
-bounded float64 reference workflows; they are not a complete accelerated DL engine.
-No optional package, compiler invocation or native library load occurs on import.
+The dependency-free CPU engine supports general nonempty FP64 reference tensors,
+explicit sparse matrices, and optional NIL-owned compiled matmul kernels. The
+[FP32 decoder path](#native-fp32-decoder) uses owned FP32 buffers for the full
+decoder forward pass, categorical loss, and first-order gradients. No optional
+package, compiler invocation or native library load occurs on import.
 
 | Stage | Implemented contract | Validation |
 | --- | --- | --- |
@@ -44,9 +45,44 @@ Use `output.backward(gradient=seed)` for a first-order vector-Jacobian
 product. The numeric seed must match the output shape. A scalar seed is
 also accepted for one-element outputs. Leaf gradients accumulate and a
 failed backward leaves previous gradients intact. Seeds are constant.
-`dtype` and `device` describe owned FP64 CPU storage and are read-only.
-FP32, FP16, BF16, INT8/16/32/64, boolean and complex tensor storage and type
-promotion remain open. Python integers used as data are converted to FP64.
+`dtype` and `device` describe the actual CPU storage and are read-only.
+Python integers used as tensor data are converted to the requested dtype.
+FP16, BF16, integer, boolean and complex storage and mixed-dtype promotion remain open.
+
+### Compiled FP32 matmul
+
+Build and explicitly load the CPU kernel with `build_cpu_kernel` and
+`load_cpu_kernel`. Then pass two FP32 tensors and the kernel to
+`left.matmul(right, kernel=kernel)`. It supports vector, matrix, and broadcast
+batch shapes. Inputs can be rectangular Python
+sequences or flat contiguous native `array('f')` / `memoryview` buffers with a
+declared shape. Construction copies input and narrows values to FP32.
+
+Forward, both matrix pullbacks, and gradient accumulation operate on contiguous
+four-byte buffers. Backward accepts a matching constant FP32 seed or nested
+values and uses the usual graph version checks and transactional leaf commit.
+Reading `data`, `tolist()`, or `grad` materializes Python values. Individual
+tensors are bounded to 100,000 elements and use the existing JSON tensor
+archive format. Existing FP64 kernels and archives remain readable.
+
+FP32 matmul uses a single-threaded kernel.
+
+### Native FP32 decoder
+
+`CausalLM(..., dtype='float32')` runs rectangular token batches with an explicit
+CPU kernel. Pass `attention_tile_rows` to use tiled causal attention. Use
+`cross_entropy(logits, targets).backward()` to accumulate gradients in the
+FP32 parameters. Tied or untied output projections, grouped-query attention,
+token gather and layout, residual addition, `tanh`, and affine layer
+normalization preserve FP32 tensor storage. Some scalar calculations and
+reductions use wider Python intermediates for stability and round once at the
+tensor or gradient boundary.
+
+Save and load FP32 model weights with the existing dtype-tagged native model
+format. Invoke the reloaded model with the CPU kernel. The cached `decode`
+entry point and the native optimizers still require FP64. The
+[CPU runbook](project/CPU_NVME_RUNBOOK.md#verify-the-fp32-decoder-against-fp64)
+compares held-out logits, loss, and every gradient with the trained FP64 baseline.
 
 Mean reductions keep representable results when their intermediate sum
 exceeds float64. The denominator VJP scales exponents without squaring
@@ -68,13 +104,28 @@ gradient; assigning into differentiable intermediates is rejected immediately.
 Explicit compiled matmul evaluates only the pullbacks needed by its
 differentiable operands.
 
-SGD/Adam accept unique differentiable leaves of any supported rank. All updates
-and moment buffers are validated before commit. State loaders reject mismatched
-configuration, count, shape or nonfinite moments without mutation. Adam has bias
-correction and coupled L2 decay; AdamW/AMSGrad are not implemented. JSON tensor
+SGD accepts unique differentiable FP64 leaves; Adam accepts uniform FP64 or FP32
+leaves. Adam supports a bounded chunk size and computes the global gradient norm
+before clipping or staging any parameter update. It validates staged weights and
+moments before commit. State loaders reject mismatched configuration, count,
+shape or nonfinite moments without mutation. Adam has bias correction and coupled
+L2 decay; AdamW/AMSGrad are not implemented. FP32 Adam rounds parameters and
+moments to FP32 each step. JSON tensor
 archives preserve shape/dtype/device/requires_grad, not graphs or accumulated
 gradients: `save_tensor(tensor,path)` and `load_tensor(path)`.
 Existing model/optimizer archives and model save/load remain supported.
+
+`FileBackedAdam` is FP32-only. It requires explicit RAM and disk budgets plus
+the caller's training-RAM estimate. `plan_capacity(..., parameter_sizes=[p.numel()
+for p in parameters])` counts two aligned
+moment files, chunk staging, checkpoint generations and headroom before the
+scratch directory is created. The store uses a new private, exclusively owned
+directory and synchronous positioned I/O. Its checkpoint state can be saved in
+the standard native JSON checkpoint and restored into resident Adam; create a
+new file store by passing `offload_options={...}` to `SequenceTrainer.load()`
+to resume offloaded execution. A partial
+storage failure poisons the optimizer and requires restoring a previous
+checkpoint.
 
 ## Custom operators and gradient history
 
@@ -490,8 +541,9 @@ remains open.
 ## Resumable native minibatch training
 
 `SequenceTrainer` runs shuffled minibatches for `CausalLM` with
-native Adam or SGD. It holds an immutable copy of token and next-token
-target rows whose lengths match within each pair. It keeps the last short batch
+native Adam or SGD. In-memory inputs are copied and frozen. Alternatively,
+pass a `TokenShardDataset` with `targets=None` for bounded-memory streaming
+from validated local shards. It keeps the last short batch
 of each epoch. Each epoch shuffles with a local RNG seeded from
 the configured seed and epoch. `step()` returns the minibatch
 loss and advances the cursor only after a successful update.
@@ -517,6 +569,20 @@ the original token and target rows. Supply those rows in their
 original order when loading. If training uses an explicitly loaded
 C kernel, supply the same kernel binary at resume. Exact numerical
 continuation was tested on the same Python runtime and CPU.
+
+### Versioned native token shards
+
+`nil.data.write_token_shards(path, samples, tokenizer_id=..., split=...,
+vocab_size=..., max_sequence_length=...)` writes immutable JSONL shards plus
+a versioned manifest. Each row stores `tokens` and `targets`; the manifest pins
+tokenizer identity, split, vocabulary size, maximum sequence length, counts and
+SHA-256 for each shard. `TokenShardDataset(manifest_path, expected_split=...,
+vocab_size=..., max_sequence_length=..., shuffle_buffer=256)` checks the complete
+manifest and shard contents before training. It decodes one row at a time and
+uses a deterministic bounded shuffle buffer. A checkpoint stores the manifest
+digest, seed and completed update count; resume reconstructs the epoch stream
+and skips to the saved minibatch. If an optimizer update fails, the current
+shard batch remains cached and the training cursor does not move.
 
 ```sh
 PYTHONPATH=nil-sdk python -S nil-sdk/examples/native_sequence_resume.py \

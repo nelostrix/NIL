@@ -1,12 +1,14 @@
-"""Dependency-free float64 CPU reference tensors/autodiff; no numerical backend imports."""
+"""Dependency-free native CPU tensors and autodiff; no numerical backend imports."""
 import json
 import math
+from array import array
 from pathlib import Path
 import random
 from sys import float_info
 from weakref import ref
 
 from ._native_artifact import load_json as _load_json, save_json as _save_json
+from ._native_offload import plan_capacity
 from ._native_attention import _check_attention_work, _check_tile_rows, tiled_grouped_attention as _tiled_grouped_attention
 from ._native_sequence import SequenceTrainer
 from ._native_autodiff import jacobian, vjp
@@ -17,7 +19,7 @@ from ._native_module import Module
 from ._native_normalization import _normalization_config, layer_norm
 from ._native_recurrent import GRUCell, LSTMCell
 from ._native_tensor import (
-    Tensor, _has_tangent, _log_normalizer, _mean_values, _tracks_grad, _weighted_exp,
+    Tensor, _has_tangent, _log_normalizer, _mean_values, _require_fp32_kernel, _tracks_grad, _weighted_exp,
     broadcast_map, broadcast_shape,
     custom_vjp, jvp, nest, same_shape_values, unpack,
 )
@@ -64,6 +66,8 @@ def grouped_query_attention(query, key, value, *, causal=False, kernel=None, til
     """Attention over contiguous groups of query heads sharing one key/value head."""
     if not all(isinstance(tensor, Tensor) and tensor.ndim >= 3 for tensor in (query, key, value)):
         raise ValueError('Grouped attention needs native tensors with head, sequence and feature axes')
+    if query.dtype != key.dtype or query.dtype != value.dtype:
+        raise ValueError('Grouped attention requires matching tensor dtypes')
     heads, kv_heads = query.shape[-3], key.shape[-3]
     if kv_heads != value.shape[-3] or heads % kv_heads:
         raise ValueError('Grouped attention needs matching key/value heads that divide the query heads')
@@ -203,32 +207,34 @@ def cross_entropy(logits,targets):
         return [math.fsum(row_terms())]
 
     shape = (1, 1) if logits.ndim == 2 else ()
-    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward, jvp=propagate)
+    return Tensor._op_flat([_mean_values(terms)], shape, (logits,), backward, jvp=propagate, fp32=True)
 
 
 class Linear(Module):
-    def __init__(self,inputs,outputs,*,seed=0):
+    def __init__(self,inputs,outputs,*,seed=0,dtype='float64'):
         super().__init__()
         if type(inputs) is not int or type(outputs) is not int or min(inputs,outputs)<1 or inputs*outputs>_MAX_ELEMENTS: raise ValueError('Positive integer dimensions required')
         rng=random.Random(seed); scale=1/math.sqrt(inputs)
         self.register_parameter('weight', Tensor([[rng.uniform(-scale,scale) for _ in range(outputs)]
-                                                  for _ in range(inputs)], requires_grad=True))
-        self.register_parameter('bias', Tensor([[0.0]*outputs], requires_grad=True))
+                                                  for _ in range(inputs)], requires_grad=True, dtype=dtype))
+        self.register_parameter('bias', Tensor([[0.0]*outputs], requires_grad=True, dtype=dtype))
     def __call__(self,x,*,kernel=None):
         projected = x @ self.weight if kernel is None else x.matmul(self.weight, kernel=kernel)
         return projected + (self.bias.reshape(self.bias.shape[1]) if x.ndim == 1 else self.bias)
-    def state_dict(self): return {'format':'nil-native-linear-v1','dtype':'float64','device':'cpu','weight':self.weight.tolist(),'bias':self.bias.tolist()}
+    def state_dict(self): return {'format':'nil-native-linear-v1','dtype':self.weight.dtype,'device':'cpu','weight':self.weight.tolist(),'bias':self.bias.tolist()}
     def load_state_dict(self,state):
-        if state.get('format')!='nil-native-linear-v1' or state.get('dtype')!='float64' or state.get('device')!='cpu': raise ValueError('Unsupported native model format/dtype/device')
+        if state.get('format')!='nil-native-linear-v1' or state.get('dtype')!=self.weight.dtype or state.get('device')!='cpu': raise ValueError('Unsupported native model format/dtype/device')
         weights,bias=_matrix(state['weight']),_matrix(state['bias'])
         if (len(weights),len(weights[0]))!=self.weight.shape or (len(bias),len(bias[0]))!=self.bias.shape: raise ValueError('Model shape differs')
-        self.weight.assign(weights); self.bias.assign(bias)
+        self.load_parameter_state_dict({'weight': weights, 'bias': bias})
 
 
 class SGD:
     def __init__(self,parameters,*,lr=.01,momentum=0,weight_decay=0):
         self.parameters=list(parameters)
         if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or not p._is_leaf() for p in self.parameters): raise ValueError('Optimizer needs unique differentiable leaf tensors')
+        if any(p.dtype != 'float64' for p in self.parameters):
+            raise NotImplementedError('Native SGD requires float64 parameters')
         if not all(type(v) in (int,float) and math.isfinite(v) for v in (lr,momentum,weight_decay)) or lr<=0 or not 0<=momentum<1 or weight_decay<0: raise ValueError('Invalid optimizer configuration')
         self.lr,self.momentum,self.weight_decay=lr,momentum,weight_decay; self.steps=0
         self.velocity=[_zeros(p.shape) for p in self.parameters]
@@ -254,47 +260,89 @@ class SGD:
 
 
 class Adam:
-    """Float64 CPU Adam with coupled L2 decay and transactional parameter updates."""
-    def __init__(self, parameters, *, lr=.001, betas=(.9,.999), eps=1e-8, weight_decay=0):
+    """Native Adam with deterministic global clipping and staged parameter commits."""
+    def __init__(self, parameters, *, lr=.001, betas=(.9,.999), eps=1e-8, weight_decay=0,
+                 max_grad_norm=None, chunk_size=4096):
         self.parameters=list(parameters)
         if not self.parameters or len({id(p) for p in self.parameters})!=len(self.parameters) or any(not isinstance(p,Tensor) or not p.requires_grad or not p._is_leaf() for p in self.parameters):
             raise ValueError('Optimizer needs unique differentiable leaf tensors')
+        if len({p.dtype for p in self.parameters}) != 1:
+            raise ValueError('Native Adam parameters must use one dtype')
+        if type(chunk_size) is not int or chunk_size <= 0:
+            raise ValueError('Adam chunk_size must be a positive integer')
+        if max_grad_norm is not None and (type(max_grad_norm) not in (int, float)
+                                           or not math.isfinite(max_grad_norm) or max_grad_norm <= 0):
+            raise ValueError('max_grad_norm must be a finite positive number')
         if not isinstance(betas,(list,tuple)) or len(betas)!=2:
             raise ValueError('Provide two Adam decay coefficients')
         if not all(type(value) in (int,float) and math.isfinite(value) for value in (lr,eps,weight_decay,*betas)) or lr<=0 or eps<=0 or weight_decay<0 or any(not 0<=beta<1 for beta in betas):
             raise ValueError('Invalid Adam configuration')
         self.lr,self.betas,self.eps,self.weight_decay=lr,tuple(betas),eps,weight_decay
+        self.max_grad_norm,self.chunk_size=max_grad_norm,chunk_size
         self.steps=0
-        self.first=[_zeros(p.shape) for p in self.parameters]
-        self.second=[_zeros(p.shape) for p in self.parameters]
+        self.first=[array('f', [0]) * p.numel() if p.dtype == 'float32' else _zeros(p.shape)
+                    for p in self.parameters]
+        self.second=[array('f', [0]) * p.numel() if p.dtype == 'float32' else _zeros(p.shape)
+                     for p in self.parameters]
 
     def zero_grad(self):
         for parameter in self.parameters:parameter.zero_grad()
 
     def step(self):
         staged=[];next_step=self.steps+1;b1,b2=self.betas
-        for p,first,second in zip(self.parameters,self.first,self.second):
-            if p.grad is None:raise ValueError('All optimized parameters need gradients')
-            gradient=same_shape_values(p.grad,p.shape)
-            previous=same_shape_values(first,p.shape);variances=same_shape_values(second,p.shape)
-            moment=[];variance=[];values=[]
-            for value,g,old_m,old_v in zip(p._flat,gradient,previous,variances):
-                g+=self.weight_decay*value
-                m=b1*old_m+(1-b1)*g;v=b2*old_v+(1-b2)*g*g
-                moment.append(m);variance.append(v)
-                values.append(value-self.lr*(m/(1-b1**next_step))/(math.sqrt(v/(1-b2**next_step))+self.eps))
-            unpack(moment);unpack(variance);unpack(values)
-            staged.append((p,nest(values,p.shape),_lists(nest(moment,p.shape)),_lists(nest(variance,p.shape))))
+        gradients=[]
+        for parameter in self.parameters:
+            if parameter.grad is None: raise ValueError('All optimized parameters need gradients')
+            gradients.append(parameter._grad if parameter.dtype == 'float32'
+                             else same_shape_values(parameter.grad, parameter.shape))
+        if self.max_grad_norm is not None:
+            norm = 0.
+            for gradient in gradients:
+                for value in gradient:
+                    norm = math.hypot(norm, value)
+            scale = min(1., self.max_grad_norm / norm) if norm else 1.
+            if scale < 1:
+                gradients = [[value * scale for value in gradient] for gradient in gradients]
+        for p,first,second,gradient in zip(self.parameters,self.first,self.second,gradients):
+            previous=first if p.dtype == 'float32' else same_shape_values(first,p.shape)
+            variances=second if p.dtype == 'float32' else same_shape_values(second,p.shape)
+            moment=array('f') if p.dtype == 'float32' else []
+            variance=array('f') if p.dtype == 'float32' else []
+            values=array('f') if p.dtype == 'float32' else []
+            for start in range(0, p.numel(), self.chunk_size):
+                stop = min(start + self.chunk_size, p.numel())
+                for index in range(start, stop):
+                    value,g,old_m,old_v = p._flat[index],gradient[index],previous[index],variances[index]
+                    g += self.weight_decay * value
+                    m=b1*old_m+(1-b1)*g;v=b2*old_v+(1-b2)*g*g
+                    moment.append(m);variance.append(v)
+                    values.append(value-self.lr*(m/(1-b1**next_step))/(math.sqrt(v/(1-b2**next_step))+self.eps))
+            if p.dtype == 'float32':
+                if not all(math.isfinite(value) for buffer in (moment, variance, values) for value in buffer):
+                    raise ValueError('Adam update contains nonfinite FP32 values')
+                staged.append((p,values,moment,variance))
+            else:
+                unpack(moment);unpack(variance);unpack(values)
+                staged.append((p,nest(values,p.shape),_lists(nest(moment,p.shape)),_lists(nest(variance,p.shape))))
         for index,(p,values,first,second) in enumerate(staged):
-            p.assign(values);self.first[index]=first;self.second[index]=second
+            if p.dtype == 'float32':
+                p._assign_owned_float32(values)
+                self.first[index],self.second[index]=first,second
+            else:
+                p.assign(values);self.first[index]=first;self.second[index]=second
         self.steps=next_step
 
     def state_dict(self):
         return {'format':'nil-native-adam-v1','lr':self.lr,'betas':list(self.betas),'eps':self.eps,
-                'weight_decay':self.weight_decay,'steps':self.steps,'first':_lists(self.first),'second':_lists(self.second)}
+                'weight_decay':self.weight_decay,'steps':self.steps,
+                'first':[_lists(nest(value,p.shape)) if p.dtype == 'float32' else _lists(value)
+                         for p,value in zip(self.parameters,self.first)],
+                'second':[_lists(nest(value,p.shape)) if p.dtype == 'float32' else _lists(value)
+                          for p,value in zip(self.parameters,self.second)],
+                'max_grad_norm':self.max_grad_norm,'chunk_size':self.chunk_size}
 
     def load_state_dict(self, state):
-        if not isinstance(state,dict) or state.get('format')!='nil-native-adam-v1' or any(state.get(key)!=getattr(self,key) for key in ('lr','eps','weight_decay')) or state.get('betas')!=list(self.betas) or type(state.get('steps')) is not int or state['steps']<0:
+        if not isinstance(state,dict) or state.get('format')!='nil-native-adam-v1' or any(state.get(key)!=getattr(self,key) for key in ('lr','eps','weight_decay')) or state.get('betas')!=list(self.betas) or type(state.get('steps')) is not int or state['steps']<0 or state.get('max_grad_norm') != self.max_grad_norm or state.get('chunk_size', 4096) != self.chunk_size:
             raise ValueError('Adam state/config differs')
         buffers=[]
         for key in ('first','second'):
@@ -302,8 +350,162 @@ class Adam:
             if not isinstance(values,list) or len(values)!=len(self.parameters):raise ValueError('Adam state parameter count differs')
             matrices=[same_shape_values(value,p.shape) for value,p in zip(values,self.parameters)]
             if key=='second' and any(value<0 for matrix in matrices for value in matrix):raise ValueError('Adam variance must be nonnegative')
-            buffers.append([_lists(nest(value,p.shape)) for value,p in zip(matrices,self.parameters)])
+            buffers.append([array('f', value) if p.dtype == 'float32'
+                            else _lists(nest(value,p.shape))
+                            for value,p in zip(matrices,self.parameters)])
         self.first,self.second=buffers;self.steps=state['steps']
+
+
+class FileBackedAdam:
+    """Synchronous FP32 Adam whose moment tiles live in private files."""
+    def __init__(self, parameters, path, *, lr=.001, betas=(.9,.999), eps=1e-8,
+                 weight_decay=0, max_grad_norm=None, chunk_size=4096,
+                 disk_budget_bytes, ram_budget_bytes, training_ram_bytes,
+                 checkpoint_generation_bytes=None, retained_generations=2, headroom_bytes=0):
+        from ._native_offload import FileMomentStore
+
+        self.parameters = list(parameters)
+        if (not self.parameters or len({id(p) for p in self.parameters}) != len(self.parameters)
+                or any(not isinstance(p, Tensor) or not p.requires_grad or not p._is_leaf()
+                       or p.dtype != 'float32' for p in self.parameters)):
+            raise ValueError('FileBackedAdam requires unique differentiable FP32 leaf tensors')
+        if not isinstance(betas, (list, tuple)) or len(betas) != 2:
+            raise ValueError('Provide two Adam decay coefficients')
+        if not all(type(value) in (int, float) and math.isfinite(value)
+                   for value in (lr, eps, weight_decay, *betas)) or lr <= 0 or eps <= 0 or weight_decay < 0 or any(not 0 <= beta < 1 for beta in betas):
+            raise ValueError('Invalid Adam configuration')
+        if max_grad_norm is not None and (type(max_grad_norm) not in (int, float)
+                                          or not math.isfinite(max_grad_norm) or max_grad_norm <= 0):
+            raise ValueError('max_grad_norm must be a finite positive number')
+        if type(chunk_size) is not int or chunk_size <= 0:
+            raise ValueError('Adam chunk_size must be a positive integer')
+        if chunk_size * 4 % 4096:
+            raise ValueError('FileBackedAdam chunk_size must be 4 KiB aligned')
+        if type(training_ram_bytes) is not int or training_ram_bytes <= 0:
+            raise ValueError('FileBackedAdam requires a positive training_ram_bytes estimate')
+        if type(ram_budget_bytes) is not int or ram_budget_bytes <= 0:
+            raise ValueError('FileBackedAdam requires a positive ram_budget_bytes limit')
+        self.lr, self.betas, self.eps, self.weight_decay = lr, tuple(betas), eps, weight_decay
+        self.max_grad_norm, self.chunk_size, self.steps = max_grad_norm, chunk_size, 0
+        self._offsets = []
+        offset = 0
+        for parameter in self.parameters:
+            offset = ((offset + chunk_size - 1) // chunk_size) * chunk_size
+            self._offsets.append(offset)
+            offset += parameter.numel()
+        offset = ((offset + chunk_size - 1) // chunk_size) * chunk_size
+        self.store = FileMomentStore(
+            path, parameter_count=offset, chunk_elements=chunk_size, disk_budget_bytes=disk_budget_bytes,
+            training_ram_bytes=training_ram_bytes, checkpoint_generation_bytes=checkpoint_generation_bytes,
+            retained_generations=retained_generations, headroom_bytes=headroom_bytes,
+            ram_budget_bytes=ram_budget_bytes)
+        self.capacity_plan = self.store.plan
+        self._failed = False
+
+    def zero_grad(self):
+        for parameter in self.parameters:
+            parameter.zero_grad()
+
+    def step(self):
+        if self._failed:
+            raise RuntimeError('File-backed Adam is damaged; restore from the last checkpoint')
+        gradients = []
+        for parameter in self.parameters:
+            if parameter.grad is None:
+                raise ValueError('All optimized parameters need gradients')
+            gradients.append(parameter._grad)
+        scale = 1.
+        if self.max_grad_norm is not None:
+            norm = 0.
+            for gradient in gradients:
+                for value in gradient:
+                    norm = math.hypot(norm, value)
+            if norm > self.max_grad_norm:
+                scale = self.max_grad_norm / norm
+        b1, b2 = self.betas
+        next_step = self.steps + 1
+        first = array('f', [0]) * self.chunk_size
+        second = array('f', [0]) * self.chunk_size
+        first_next = array('f', [0]) * self.chunk_size
+        second_next = array('f', [0]) * self.chunk_size
+        values = array('f', [0]) * self.chunk_size
+        try:
+            for parameter, gradient, offset in zip(self.parameters, gradients, self._offsets):
+                for start in range(0, parameter.numel(), self.chunk_size):
+                    count = min(self.chunk_size, parameter.numel() - start)
+                    global_offset = offset + start
+                    self.store.read_tile(0, global_offset, count, first)
+                    self.store.read_tile(1, global_offset, count, second)
+                    for i in range(count):
+                        value = parameter._flat[start + i]
+                        grad = gradient[start + i] * scale + self.weight_decay * value
+                        moment = b1 * first[i] + (1 - b1) * grad
+                        variance = b2 * second[i] + (1 - b2) * grad * grad
+                        first_next[i] = moment
+                        second_next[i] = variance
+                        values[i] = value - self.lr * (moment / (1 - b1 ** next_step)) / (
+                            math.sqrt(variance / (1 - b2 ** next_step)) + self.eps)
+                    if not all(math.isfinite(buffer[i]) for buffer in (first_next, second_next, values)
+                               for i in range(count)):
+                        raise ValueError('File-backed Adam update contains nonfinite FP32 values')
+                    self.store.write_tile(0, global_offset, first_next, count)
+                    self.store.write_tile(1, global_offset, second_next, count)
+                    for i in range(count):
+                        parameter._flat[start + i] = values[i]
+                    parameter._mark_mutated()
+            self.store.flush()
+        except BaseException:
+            self._failed = True
+            raise
+        self.steps = next_step
+
+    def state_dict(self):
+        if self._failed:
+            raise RuntimeError('Cannot checkpoint damaged file-backed Adam state')
+        moments = [[], []]
+        for offset, parameter in zip(self._offsets, self.parameters):
+            for kind in (0, 1):
+                flat = array('f')
+                for start in range(0, parameter.numel(), self.chunk_size):
+                    count = min(self.chunk_size, parameter.numel() - start)
+                    flat.extend(self.store.read_tile(kind, offset + start, count))
+                moments[kind].append(_lists(nest(flat, parameter.shape)))
+        return {'format': 'nil-native-adam-v1', 'lr': self.lr, 'betas': list(self.betas),
+                'eps': self.eps, 'weight_decay': self.weight_decay, 'steps': self.steps,
+                'first': moments[0], 'second': moments[1], 'max_grad_norm': self.max_grad_norm,
+                'chunk_size': self.chunk_size}
+
+    def load_state_dict(self, state):
+        if (not isinstance(state, dict) or state.get('format') != 'nil-native-adam-v1'
+                or any(state.get(key) != getattr(self, key) for key in ('lr', 'eps', 'weight_decay'))
+                or state.get('betas') != list(self.betas)
+                or state.get('max_grad_norm') != self.max_grad_norm
+                or state.get('chunk_size', 4096) != self.chunk_size
+                or type(state.get('steps')) is not int or state['steps'] < 0):
+            raise ValueError('File-backed Adam state/config differs')
+        try:
+            for kind, name in enumerate(('first', 'second')):
+                values = state.get(name)
+                if not isinstance(values, list) or len(values) != len(self.parameters):
+                    raise ValueError('File-backed Adam state parameter count differs')
+                for offset, parameter, value in zip(self._offsets, self.parameters, values):
+                    flat = same_shape_values(value, parameter.shape)
+                    if kind == 1 and any(x < 0 for x in flat):
+                        raise ValueError('Adam variance must be nonnegative')
+                    for start in range(0, len(flat), self.chunk_size):
+                        self.store.write_tile(kind, offset + start,
+                                              array('f', flat[start:start + self.chunk_size]))
+            self.store.flush()
+            self.steps = state['steps']
+        except BaseException:
+            self._failed = True
+            raise
+
+    def close(self):
+        self.store.close()
+
+    def cleanup(self):
+        self.store.cleanup()
 
 
 def fit(model,features,targets,*,epochs=100,lr=.01,loss='mse',optimizer='sgd'):
@@ -341,7 +543,9 @@ def _restore_model(state):
     if state.get('optimizer') is not None:
         config=state['optimizer']
         if config.get('format')=='nil-native-adam-v1':
-            optimizer=Adam(model.parameters(),lr=config['lr'],betas=config['betas'],eps=config['eps'],weight_decay=config['weight_decay'])
+            optimizer=Adam(model.parameters(),lr=config['lr'],betas=config['betas'],eps=config['eps'],
+                           weight_decay=config['weight_decay'],max_grad_norm=config.get('max_grad_norm'),
+                           chunk_size=config.get('chunk_size', 4096))
         elif config.get('format')=='nil-native-sgd-v1':
             optimizer=SGD(model.parameters(),lr=config['lr'],momentum=config['momentum'],weight_decay=config['weight_decay'])
         else:raise ValueError('Unsupported native optimizer format')
@@ -364,27 +568,34 @@ class ReLU:
 class LayerNorm(Module):
     """Native trailing-axis normalization with optional trainable affine parameters."""
 
-    def __init__(self, normalized_shape, *, eps=1e-5, elementwise_affine=True):
+    def __init__(self, normalized_shape, *, eps=1e-5, elementwise_affine=True, dtype='float64'):
         super().__init__()
         self.normalized_shape, self.eps = _normalization_config(normalized_shape, eps)
         if type(elementwise_affine) is not bool:
             raise TypeError('LayerNorm elementwise_affine must be boolean')
+        if dtype not in ('float32', 'float64'):
+            raise ValueError('LayerNorm supports float32 and float64 on CPU')
+        self._dtype = dtype
         self.elementwise_affine = elementwise_affine
         if elementwise_affine:
             size = math.prod(self.normalized_shape)
-            self.register_parameter('weight', Tensor([1.] * size, shape=self.normalized_shape, requires_grad=True))
-            self.register_parameter('bias', Tensor([0.] * size, shape=self.normalized_shape, requires_grad=True))
+            self.register_parameter('weight', Tensor([1.] * size, shape=self.normalized_shape,
+                                                     requires_grad=True, dtype=dtype))
+            self.register_parameter('bias', Tensor([0.] * size, shape=self.normalized_shape,
+                                                   requires_grad=True, dtype=dtype))
         else:
             self.weight = self.bias = None
 
     def __call__(self, values):
+        if isinstance(values, Tensor) and values.dtype != self._dtype:
+            raise ValueError('LayerNorm requires the input to match its dtype')
         return layer_norm(values, self.normalized_shape, self.weight, self.bias, eps=self.eps)
 
     def _config(self):
-        return self.normalized_shape, self.eps, self.elementwise_affine
+        return self.normalized_shape, self.eps, self.elementwise_affine, self._dtype
 
     def state_dict(self):
-        return {'format': 'nil-native-layernorm-v1', 'dtype': 'float64', 'device': 'cpu',
+        return {'format': 'nil-native-layernorm-v1', 'dtype': self._dtype, 'device': 'cpu',
                 'normalized_shape': list(self.normalized_shape), 'eps': self.eps,
                 'elementwise_affine': self.elementwise_affine,
                 'weight': self.weight.tolist() if self.elementwise_affine else None,
@@ -392,10 +603,11 @@ class LayerNorm(Module):
 
     def load_state_dict(self, state):
         if (not isinstance(state, dict) or state.get('format') != 'nil-native-layernorm-v1'
-                or state.get('dtype') != 'float64' or state.get('device') != 'cpu'):
+                or state.get('dtype') != self._dtype or state.get('device') != 'cpu'):
             raise ValueError('Unsupported native LayerNorm format, dtype or device')
         shape, eps = _normalization_config(state.get('normalized_shape'), state.get('eps'))
-        if (shape, eps, state.get('elementwise_affine')) != self._config() or type(state.get('elementwise_affine')) is not bool:
+        if ((shape, eps, state.get('elementwise_affine'), state['dtype']) != self._config()
+                or type(state.get('elementwise_affine')) is not bool):
             raise ValueError('Native LayerNorm configuration differs')
         saved = state.get('weight'), state.get('bias')
         if not self.elementwise_affine:
@@ -405,8 +617,7 @@ class LayerNorm(Module):
         for value in saved:
             if unpack(value)[0] != self.normalized_shape:
                 raise ValueError('Native LayerNorm parameter shape differs')
-        for parameter, value in zip(self.parameters(), saved):
-            parameter.assign(value)
+        self.load_parameter_state_dict({'weight': saved[0], 'bias': saved[1]})
 
 
 class Sequential:
@@ -421,7 +632,7 @@ class Sequential:
     def state_dict(self): return {'format':'nil-native-sequential-v1','layers':[layer.state_dict() for layer in self.layers]}
     def load_state_dict(self,state):
         restored=_from_state(state)
-        if type(restored) is not Sequential or [type(layer) for layer in restored.layers]!=[type(layer) for layer in self.layers] or [p.shape for p in restored.parameters()]!=[p.shape for p in self.parameters()]: raise ValueError('Native network structure differs')
+        if type(restored) is not Sequential or [type(layer) for layer in restored.layers]!=[type(layer) for layer in self.layers] or [(p.shape, p.dtype) for p in restored.parameters()]!=[(p.shape, p.dtype) for p in self.parameters()]: raise ValueError('Native network structure differs')
         for layer, saved in zip(self.layers, restored.layers):
             if isinstance(layer, (LayerNorm, Conv2d)) and layer._config() != saved._config():
                 raise ValueError(f'Native network {type(layer).__name__} configuration differs')
@@ -429,18 +640,18 @@ class Sequential:
 
 
 class _CausalBlock(Module):
-    def __init__(self, width, heads, kv_heads, hidden_width, rng):
+    def __init__(self, width, heads, kv_heads, hidden_width, rng, dtype):
         super().__init__()
         self.heads = heads
         self.kv_heads = kv_heads
-        self.register_module('attention_norm', LayerNorm(width))
+        self.register_module('attention_norm', LayerNorm(width, dtype=dtype))
         kv_width = width // heads * kv_heads
         for name in ('query', 'key', 'value', 'projection'):
             projected_width = kv_width if name in ('key', 'value') else width
-            self.register_module(name, Linear(width, projected_width, seed=rng.getrandbits(64)))
-        self.register_module('feedforward_norm', LayerNorm(width))
-        self.register_module('expand', Linear(width, hidden_width, seed=rng.getrandbits(64)))
-        self.register_module('contract', Linear(hidden_width, width, seed=rng.getrandbits(64)))
+            self.register_module(name, Linear(width, projected_width, seed=rng.getrandbits(64), dtype=dtype))
+        self.register_module('feedforward_norm', LayerNorm(width, dtype=dtype))
+        self.register_module('expand', Linear(width, hidden_width, seed=rng.getrandbits(64), dtype=dtype))
+        self.register_module('contract', Linear(hidden_width, width, seed=rng.getrandbits(64), dtype=dtype))
 
     def _project_attention(self, values, kernel):
         batch, length, width = values.shape
@@ -477,7 +688,7 @@ class CausalLM(Module):
     """Bounded native decoder-only language model with resumable optimizer state."""
 
     def __init__(self, vocab_size, width, heads, *, max_length=32, layers=1,
-                 hidden_width=None, tie_weights=False, seed=0, kv_heads=None):
+                 hidden_width=None, tie_weights=False, seed=0, kv_heads=None, dtype='float64'):
         super().__init__()
         if any(type(value) is not int or value <= 0
                for value in (vocab_size, width, heads, max_length, layers)):
@@ -511,16 +722,16 @@ class CausalLM(Module):
         scale = 1 / math.sqrt(width)
         for name, count in (('embedding', vocab_size), ('position', max_length)):
             data = [rng.uniform(-scale, scale) for _ in range(count * width)]
-            self.register_parameter(name, Tensor(data, shape=(count, width), requires_grad=True))
+            self.register_parameter(name, Tensor(data, shape=(count, width), requires_grad=True, dtype=dtype))
         self._blocks = tuple(f'block{index}' for index in range(layers))
         for name in self._blocks:
-            self.register_module(name, _CausalBlock(width, heads, kv_heads, hidden_width, rng))
-        self.register_module('final_norm', LayerNorm(width))
+            self.register_module(name, _CausalBlock(width, heads, kv_heads, hidden_width, rng, dtype))
+        self.register_module('final_norm', LayerNorm(width, dtype=dtype))
         if tie_weights:
             self.register_parameter('output_bias', Tensor([0.] * vocab_size, shape=(vocab_size,),
-                                                          requires_grad=True))
+                                                          requires_grad=True, dtype=dtype))
         else:
-            self.register_module('output', Linear(width, vocab_size, seed=rng.getrandbits(64)))
+            self.register_module('output', Linear(width, vocab_size, seed=rng.getrandbits(64), dtype=dtype))
 
     def _check_token_ids(self, row):
         vocab = self._config['vocab_size']
@@ -538,6 +749,30 @@ class CausalLM(Module):
             _check_attention_work(batch, config['heads'], length, length, head_width, head_width)
         if batch * length * width > _MAX_ELEMENTS:
             raise ValueError('Token batch exceeds the native activation budget')
+
+    def estimate_training_bytes(self, batch_size, length=None, *, optimizer='adam',
+                                dataset_tokens=0, attention_tile_rows=None):
+        """Conservative tensor-storage estimate for one training step, in bytes."""
+        if (type(batch_size) is not int or batch_size <= 0 or type(dataset_tokens) is not int
+                or dataset_tokens < 0 or optimizer not in ('adam', 'sgd')):
+            raise ValueError('Invalid native training memory estimate inputs')
+        config = self._config
+        length = config['max_length'] if length is None else length
+        if type(length) is not int or not 0 < length <= config['max_length']:
+            raise ValueError('Invalid native training estimate sequence length')
+        self._check_activation_budget(batch_size, length, attention_tile_rows=attention_tile_rows)
+        parameters = sum(tensor.numel() for tensor in self.parameters())
+        element_bytes = 4 if self.embedding.dtype == 'float32' else 8
+        batch_values = batch_size * length
+        width = config['width']
+        # Keep one layer's hidden/intermediate tensors per layer plus logits and the larger attention workspace.
+        activation = batch_values * (config['layers'] * (4 * width + 2 * config['hidden_width'])
+                                     + config['vocab_size'])
+        attention = (batch_size * config['heads'] * length *
+                     (min(length, attention_tile_rows) if attention_tile_rows else length))
+        optimizer_values = parameters * (1 + (2 if optimizer == 'adam' else 0))
+        # Gradients, optimizer moments, activations, attention workspace, and compact queued token IDs.
+        return element_bytes * (parameters + optimizer_values + activation + attention) + dataset_tokens * 16
 
     def _prepare_tokens(self, tokens, *, cache_length=None, attention_tile_rows=None):
         if not isinstance(tokens, (tuple, list)) or not tokens or not isinstance(tokens[0], (tuple, list)):
@@ -564,6 +799,8 @@ class CausalLM(Module):
         return batch, length, flat
 
     def __call__(self, tokens, *, kernel=None, attention_tile_rows=None):
+        if self.embedding.dtype == 'float32':
+            _require_fp32_kernel(kernel)
         batch, length, flat = self._prepare_tokens(tokens, attention_tile_rows=attention_tile_rows)
         values = self.embedding.take(flat).reshape(batch, length, self._config['width']) + self.position[:length]
         for name in self._blocks:
@@ -581,6 +818,8 @@ class CausalLM(Module):
 
     def decode(self, tokens, cache=None, *, kernel=None):
         """Return inference logits and a reusable cache for the supplied token chunk."""
+        if self.embedding.dtype != 'float64':
+            raise NotImplementedError('Cached native decoding requires float64')
         versions = self._parameter_versions()
         if cache is not None:
             if not isinstance(cache, _DecoderCache) or cache._model() is not self:
@@ -612,12 +851,12 @@ class CausalLM(Module):
         return logits, _DecoderCache(past + length, batch, elements, ref(self), versions, kernel, tuple(blocks))
 
     def state_dict(self):
-        return {'format': self._checkpoint_format, 'dtype': 'float64', 'device': 'cpu',
+        return {'format': self._checkpoint_format, 'dtype': self.embedding.dtype, 'device': 'cpu',
                 'config': dict(self._config), 'parameters': self.parameter_state_dict()}
 
     def load_state_dict(self, state):
         if (not isinstance(state, dict) or state.get('format') != self._checkpoint_format
-                or state.get('dtype') != 'float64' or state.get('device') != 'cpu'):
+                or state.get('dtype') != self.embedding.dtype or state.get('device') != 'cpu'):
             raise ValueError('Unsupported native CausalLM format, dtype or device')
         config = state.get('config')
         if (not isinstance(config, dict) or config != self._config
@@ -628,7 +867,7 @@ class CausalLM(Module):
 
 def _from_state(state):
     if state.get('format')=='nil-native-linear-v1':
-        weights=_matrix(state['weight']); model=Linear(len(weights),len(weights[0])); model.load_state_dict(state); return model
+        weights=_matrix(state['weight']); model=Linear(len(weights),len(weights[0]),dtype=state.get('dtype')); model.load_state_dict(state); return model
     if state.get('format')=='nil-native-tanh-v1': return Tanh()
     if state.get('format')=='nil-native-relu-v1': return ReLU()
     if state.get('format') in ('nil-native-causal-lm-v1', 'nil-native-causal-lm-v2'):
@@ -640,12 +879,12 @@ def _from_state(state):
             fields.add('kv_heads')
         if not isinstance(config, dict) or config.keys() != fields:
             raise ValueError('Invalid native CausalLM checkpoint configuration')
-        model = CausalLM(**config)
+        model = CausalLM(**config, dtype=state.get('dtype'))
         model.load_state_dict(state)
         return model
     if state.get('format') == 'nil-native-layernorm-v1':
         model = LayerNorm(state.get('normalized_shape'), eps=state.get('eps'),
-                          elementwise_affine=state.get('elementwise_affine'))
+                          elementwise_affine=state.get('elementwise_affine'), dtype=state.get('dtype'))
         model.load_state_dict(state)
         return model
     if state.get('format') == 'nil-native-conv2d-v1':

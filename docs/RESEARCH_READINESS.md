@@ -192,9 +192,11 @@ supported installation is defined. Do not sell an unmeasured speedup or charge f
 
 ## Work tracking
 
-[RESEARCH_TODO.md](project/RESEARCH_TODO.md) is the ordered, checkable research and
-infrastructure plan. The [32-area master](project/TODO.md) remains the broader SDK
-backlog, including all seven previously requested workflow areas. A checked smoke
+The unified [project TODO](project/TODO.md) contains the native CPU/NVMe runtime
+backlog, GPU roadmap, research program, and detailed acceptance ledgers.
+
+The same unified TODO is the source of truth for the broader SDK backlog and
+all seven previously requested workflow areas. A checked smoke
 item never closes a whole research track, hardware target or framework area.
 
 

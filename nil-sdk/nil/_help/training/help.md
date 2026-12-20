@@ -118,4 +118,4 @@ contracts apply; encode reuse depth in architecture identity because tied-depth
 changes can leave parameter shapes unchanged. Teacher logits are frozen dataset
 entries and are not teacher model checkpoints. Learned halting, token/process
 objectives and shared-model distributed acceptance are not implemented by that
-example. See docs/RESEARCH_READINESS.md and docs/project/RESEARCH_TODO.md.
+example. See docs/RESEARCH_READINESS.md and docs/project/TODO.md.

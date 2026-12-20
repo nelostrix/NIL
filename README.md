@@ -43,8 +43,9 @@ print(model(nil.native.Tensor([[3.]])).tolist())  # Approximately [[7.0]]
 checkpoint continuation. See the [independent engine scope](docs/NATIVE_ENGINE.md).
 It now includes nonempty multidimensional tensors, explicit COO/CSR sparse
 algebra and an optional locally compiled NIL-owned CPU matrix kernel.
-It is a bounded float64 CPU reference engine. Larger classical,
-neural and specialized workflows use explicitly installed backends:
+It has a bounded float64 CPU reference engine and a native float32 decoder
+forward and backward path with compiled matrix multiplication. Larger
+classical, neural and specialized workflows use explicitly installed backends:
 
 | Install | Enables |
 | --- | --- |
@@ -188,8 +189,8 @@ Small core, classical and neural workloads passed under actual one-CPU quota,
 1 GiB memory and zero-swap limits on the current host. See the
 [hardware evidence and reproduction steps](docs/HARDWARE_ACCEPTANCE.md).
 
-The [ordered phase checklist](docs/project/PHASES.md) and
-[live TODO](docs/project/TODO.md) distinguish implemented code, passing tests,
+The [unified project TODO](docs/project/TODO.md) includes the ordered phase
+checklist and distinguishes implemented code, passing tests,
 unsupported combinations and unrun hardware gates. Detailed historical evidence
 is in the [implementation report](docs/project/SDK_IMPLEMENTATION_REPORT.md).
 The [installed backend profiles](docs/BACKEND_COMPATIBILITY.md) document separate
@@ -209,12 +210,15 @@ Windows acceptance requires Windows rather than portable mocks.
 
 ## Research readiness
 
+The unified TODO tracks the independent CPU runtime, SSD-backed training, GPU
+runtime work, and later TPU interoperability.
+
 NIL is being prepared for efficient training and compact-model experiments:
 shared/repeated computation, adaptive depth, distillation, retrieval/tools, low-bit
 execution and alternative architectures. The [readiness audit](docs/RESEARCH_READINESS.md)
 distinguishes existing support from missing acceptance, and the
-[research TODO](docs/project/RESEARCH_TODO.md) orders the work. Address-based
-multi-host orchestration and SSD training offload remain future implementations.
+unified TODO orders the research work. Address-based multi-host orchestration and
+SSD training offload remain future implementations.
 A 10–20B model matching a named 100B–1T baseline is a research target, not a current
 capability or a guaranteed outcome.
 

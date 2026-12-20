@@ -92,7 +92,7 @@ attachment is checked again at startup. Real OOM/new-session tests require
 Run `scripts/accept_execution.py --require-rss --output report.json` for actual
 local checks; add `--cgroup-root ...` to require real kernel containment. Missing
 required capabilities produce exit 2 and a failed report, never a skipped pass.
-Cross-platform and GPU acceptance still follow PHASES.md.
+Cross-platform and GPU acceptance follow the unified project TODO.
 
 
 ## Windows owned process trees

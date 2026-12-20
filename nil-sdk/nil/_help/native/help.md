@@ -1,7 +1,10 @@
 # native
 
-A dependency-free CPU/float64 reference engine for small dense models. Importing
-and training here needs only Python, including `python -S`.
+A dependency-free CPU reference engine for small dense FP64 models. Importing
+and reference training need only Python, including `python -S`.
+`CausalLM(..., dtype='float32')` accepts a newly built CPU kernel for its
+forward pass. `cross_entropy(logits, labels).backward()` accumulates FP32
+parameter gradients. The native optimizer and cached decoder still use FP64.
 
 ## Usage
 
@@ -35,13 +38,21 @@ result = nil.native.fit(model, [[1, 0], [0, 1], [-1, -1]], [0, 1, 2],
 probabilities = model(nil.native.Tensor([[1, 0]])).softmax().tolist()
 ```
 
-`Adam(parameters, lr=.001, betas=(.9,.999), eps=1e-8, weight_decay=0)`
-uses bias correction and coupled L2 decay, matching standard Adam (not AdamW).
+`Adam(parameters, lr=.001, betas=(.9,.999), eps=1e-8, weight_decay=0,
+max_grad_norm=None, chunk_size=4096)` accepts uniform FP64 or FP32 leaves.
+It uses bias correction and coupled L2 decay, matching standard Adam (not AdamW).
+Global gradient clipping runs before chunked updates. FP32 weights and moments
+are rounded to FP32 on every update.
 All parameters must have finite gradients. Steps validate all updates before
 mutating parameters or moments. `state_dict()` returns independent buffers;
 `load_state_dict()` rejects mismatched configuration/shapes transactionally.
 `save(model, path, optimizer=optimizer)` preserves exact supported continuation
 for both SGD and Adam. Optimizer parameters must match the model in order.
+
+`FileBackedAdam(parameters, path, ..., training_ram_bytes=...,
+ram_budget_bytes=..., disk_budget_bytes=...)` stores FP32 moments in two
+aligned private files. Use `plan_capacity(...)` to inspect the RAM/disk plan
+before construction. Failed scratch updates require restoring a checkpoint.
 
 ## Output
 
@@ -58,7 +69,9 @@ parity tests, never engine execution.
 ## Limitations
 
 Reference subset, bounded at 100,000 elements per Tensor, 16 layers and 10,000
-fit epochs. CPU float64 only; implicit sparse conversion, other dtypes/devices and ragged/nonfinite
+fit epochs. `fit` remains CPU float64; `CausalLM` supports native FP32 with
+an explicit compiled CPU kernel and FP32 Adam. Implicit sparse conversion,
+unsupported dtypes/devices and ragged/nonfinite
 values are rejected. Explicit COO/CSR is supported below. Supports row/column/scalar broadcasting, matmul, arithmetic,
 ReLU/tanh/sigmoid/exp/log, reductions, MSE, stable BCE/categorical losses and Adam.
 No convolution, GPU, mixed precision or unbounded large tensor engine.
@@ -82,6 +95,11 @@ Set `attention_tile_rows=8` to train with bounded attention
 workspace. The training checkpoint records the tile size.
 `SequenceTrainer.load(path, tokens, targets)` restores the
 model, optimizer, minibatch cursor and learning-rate schedule.
+For bounded input memory, pass a `TokenShardDataset` and `targets=None`.
+Use `write_token_shards` to create immutable versioned JSONL shards with a
+tokenizer ID, split, vocabulary, row counts and SHA-256 digests. Shard training
+uses a deterministic bounded shuffle buffer and restores its stream position
+from the saved update count and seed.
 Set `kv_heads` to a divisor of `heads` to share key/value projections.
 `Module.named_parameters()` lists unique parameters with dotted names.
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from nil.runtime import require
+from nil.data.native_tokens import TokenShardDataset, write_token_shards
 
 
 class Records:

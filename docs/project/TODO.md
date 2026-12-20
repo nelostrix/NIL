@@ -1,15 +1,30 @@
 # NIL AI framework master TODO
 
-Updated December 13, 2026. This is the active backlog for the 32-area capability map.
-It includes extensions to existing functionality as well as new work. An unchecked
-area is not a claim that NIL has no implementation there. Audit existing modules,
-contracts and evidence before adding another implementation or dependency.
+Updated December 20, 2026. This is the single source of truth for active NIL TODOs.
+It includes the 32-area capability map, CPU/NVMe work, GPU runtime and CUDA
+competitiveness, research milestones, and detailed phase acceptance gates. Legacy
+checklist paths now point here. Unchecked items do not imply that no code exists;
+audit implementation and evidence before adding more code or dependencies.
 
-[PHASES.md](PHASES.md) retains the concrete implementation/target acceptance gates
-for the existing phases. The earlier checklist and dated reports are preserved in
-the historical section below; their old open boxes are not the current master status.
+## Roadmap index
+
+- [32-area capability backlog](#capability-backlog--all-32-areas)
+- [Native CPU/NVMe training](#native-cpu-and-nvme-training-workstream)
+- [GPU runtime and CUDA competitiveness](#gpu-runtime-and-cuda-competitiveness-roadmap)
+- [Efficient learning and compact intelligence](#efficient-learning-and-compact-intelligence-roadmap)
+- [Detailed engineering phase acceptance](#detailed-engineering-phase-acceptance-ledger)
+
+The historical evidence remains in the dated sections below; current status lives
+in these consolidated checklists.
 
 ## NIL/Stacc engineering program
+
+The [native CPU and NVMe training backlog](TODO.md#native-cpu-and-nvme-training-workstream) specifies the
+implementation order, code paths, and acceptance gates for the independent
+CPU runtime, SSD optimizer offload, and later framework and TPU support.
+The [hybrid Transformer comparison](TODO.md#hybrid-training-comparison)
+tracks CUDA-resident, CPU/RAM, and NVMe-backed optimizer runs at matched validation
+loss.
 
 Use this checklist for the 14-phase program. Evidence and severity are in
 [FRAMEWORK_AUDIT.md](../../FRAMEWORK_AUDIT.md). Record each completed cycle in
@@ -212,7 +227,7 @@ These checks certify their documented subsets, not the full categories below.
 
 Current user priority: establish research readiness for efficient training,
 address-based cross-computer execution, explicit RAM/SSD offload and compact
-intelligence. Follow the [ordered research TODO](RESEARCH_TODO.md) and
+intelligence. Follow the [ordered research TODO](TODO.md#efficient-learning-and-compact-intelligence-roadmap) and
 [capability audit](../RESEARCH_READINESS.md) before claiming larger-model readiness.
 The first foundation and classification deliverables remain complete; this does
 not close every Wave A gate, all computer-vision work or the research program.
@@ -224,7 +239,7 @@ release. Revisit priorities using actual supported user workloads.
 
 ## Research program and previously requested workflows
 
-The [research TODO](RESEARCH_TODO.md) covers recursive computation, adaptive
+The [research TODO](TODO.md#efficient-learning-and-compact-intelligence-roadmap) covers recursive computation, adaptive
 thinking, external knowledge, low-bit execution, neuro-symbolic tools,
 distillation and alternative architectures; it also tracks cross-computer
 orchestration, configurable memory/storage budgets, measurement and scale gates.
@@ -583,7 +598,7 @@ public-deployment gates remain open.
 
 The records below are preserved from the preceding implementation batches. Their
 checkboxes and target availability describe those batches; use the master backlog
-above and the current PHASES.md gates for present planning and status.
+above and the current detailed phase acceptance gates for present planning and status.
 
 ## Validated foundation (existing work)
 
@@ -926,7 +941,7 @@ passes again. No additional dependency was installed during either wheel update.
 
 ## Ordered follow-on: phases 1–2 — 2026-11-22
 
-The nine-phase follow-on is [PHASES.md](PHASES.md). Seven broad parent acceptance
+The nine-phase follow-on is [detailed phase acceptance ledger](#detailed-engineering-phase-acceptance-ledger). Seven broad parent acceptance
 gates above remain open. Phase 1 software adds opt-in Linux summed process-group
 RSS enforcement with typed resource_limited status, peak/limit evidence, Run
 reconciliation and cleanup that survives client exit. It is a sampled guard,
@@ -988,7 +1003,7 @@ was base-package installation/refusal. The later Windows implementation batch
 below replaces that scope with required native containment tests.
 
 Scope, commands and limits: docs/benchmarks/2026-11-22-sharding-gates.md.
-PHASES.md distinguishes the now-validated CPU FSDP software from open GPU,
+The detailed phase acceptance ledger distinguishes the now-validated CPU FSDP software from open GPU,
 large-model, other-OS and production target acceptance.
 
 
@@ -1133,7 +1148,7 @@ CPU-only Torch2.15, no CUDA/HIP runtime, no configured GPU runners.
 Commands used systemd-run --user --wait --pipe --collect with the above limits,
 explicit existing backend interpreters and scripts/accept_low_resource.py.
 No permanent service, global controller change, driver or backend installation.
-The selected fallback is completed; actual target gates remain open in PHASES.md.
+The selected fallback is completed; actual target gates remain open in the detailed phase acceptance ledger.
 
 Final harness retains one self-contained report per profile and removes temporary
 child outputs. Repeated actual-unit acceptance passes all three profiles again;
@@ -1261,3 +1276,843 @@ The actual pretrained snapshot stays outside the distribution. Final runtime
 updates were published only on the already approved verification branch.
 
 </details>
+
+---
+
+## Native CPU and NVMe training workstream
+
+### NIL native CPU and NVMe training backlog
+
+Start here for the independent training runtime. This is the implementation queue for CPU and NVMe work in the [master backlog](TODO.md). The [runtime design](CPU_NVME_DESIGN.md) defines the invariants and the [runbook](CPU_NVME_RUNBOOK.md) defines the evidence required to close each milestone.
+
+### First release boundary
+
+Train one decoder-only Transformer from a pinned local dataset using NIL-owned CPU kernels. Ship a RAM-only mode and an NVMe mode that puts Adam's two moment arrays on disk. Both modes load a committed checkpoint, resume from the same sample, and export a model that runs on a fresh NIL install. Use a single Linux x86-64 host and a local NVMe filesystem as the first acceptance target. Keep Apple Silicon as a development target and add supported wheel targets after verifying each one.
+
+In the first storage mode, weights, gradients, and the active computation must fit in RAM. The measurable capacity win is a model whose **complete training state** exceeds the RAM cap but whose active state fits. Parameter streaming is a separate milestone for models whose weights or gradients exceed RAM. Performance claims name the workload, training precision, CPU, storage, and GPU comparison hardware.
+
+### Staffing and dependencies
+
+| Milestone | Planning range | Main dependency |
+| --- | --- | --- |
+| M0 baseline and recipe | 1–2 engineer-weeks | Linux CPU/NVMe machine and a small reproducible dataset |
+| M1 native FP32 training | 6–12 engineer-weeks | C/kernel and numerical testing expertise |
+| M2 optimizer offload | 3–6 engineer-weeks | Working native optimizer and access to a measured NVMe target |
+| M3 recovery and beta release | 3–6 engineer-weeks | Installed-wheel CI and repeated Linux fault and soak runs |
+| M4 beyond the first RAM envelope | 2–6 engineer-months for one additional scale target | Profiles establishing how much state and traffic can be eliminated |
+| M5 initial framework and TPU interoperability | 2–6 engineer-months for one supported graph and TPU target | Stable execution boundary, provisioned TPU, and compiler/runtime expertise |
+
+These are planning ranges for the scoped deliverables. Re-estimate after M0. Dataset and benchmark work can overlap with CPU implementation. Start checkpoint schema and crash testing alongside the first file-backed optimizer so recovery requirements shape the implementation.
+
+### Existing code and gaps
+
+| Area | What to reuse | Gap to close |
+| --- | --- | --- |
+| CPU tensors and autodiff | [FP64 eager tensor and gradient engine](../../nil-sdk/nil/_native_tensor.py), [CPU matmul extension](../../nil-sdk/nil/_kernels/cpu.c), [storage prototype](../../benchmarks/prototypes/measure_fp64_storage.py) | Contiguous typed storage through the whole hot path, FP32 kernels, allocation budgets, and prebuilt wheels |
+| Training | [Native models and optimizers](../../nil-sdk/nil/native.py), [SequenceTrainer](../../nil-sdk/nil/_native_sequence.py), [tiled attention](../../nil-sdk/nil/_native_attention.py) | Streaming dataset, fixed-memory training step, chunked optimizer updates, and budget-aware scheduling |
+| Input | [Dataset manifests](../../nil-sdk/nil/datasets.py), [Torch-backed JSONL streams](../../nil-sdk/nil/data/_stream.py) as behavior references | Backend-free token shards, split manifests, and resumable cursor with bounded cache and shuffle |
+| Storage and recovery | [Native artifact publication](../../nil-sdk/nil/_native_artifact.py), [sequence resume tests](../../nil-sdk/tests/test_native_sequence.py) | Binary shards, bounded I/O, storage budgets, durable manifests, recovery, and large-artifact export |
+| Evidence | [Native CPU benchmarks](../../BENCHMARKS.md), [Linux resource acceptance](../../scripts/accept_low_resource.py), [wheel verifier](../../scripts/verify_core_install.py) | Matched training benchmarks, actual NVMe and page-cache evidence, and a release-candidate test from a wheel |
+| Portability | [Runtime device selection](../../nil-sdk/nil/runtime.py), [Torch compilation adapter](../../nil-sdk/nil/training/_compile.py) as integration references | Owned native device and executable contracts, graph import, and a verified TPU backend |
+
+### M0 — Establish the baseline
+
+- [x] **CPU-01 · Pin the development target and training recipe.** The [versioned smoke recipe](../../benchmarks/budgets/native-decoder-smoke.json) pins a synthetic token cycle, disjoint sequence lengths, model, optimizer, shuffle seed, and held-out loss threshold. The [FP64 report](../benchmarks/native-decoder-fp64-baseline.json) identifies the Apple M5 development host. Linux x86-64 with local NVMe is the release target. Provisioning that host and pinning a real licensed corpus remain CPU-03 and CPU-11 acceptance work.
+- [x] **CPU-02 · Repeat the existing native evidence.** A fresh offline wheel passed install/uninstall verification. Eager and C-matmul FP64 runs passed the loss and byte-identical resume gates. The [FP64 report](../benchmarks/native-decoder-fp64-baseline.json) includes per-step forward, backward and optimizer timings, plus the existing matmul benchmark against its NumPy oracle.
+- [ ] **CPU-03 · Characterize the disks and baselines.** Local work is complete. The [CPU-03 evidence](../benchmarks/cpu-03-local-storage-and-references.json) contains 36 bounded sequential and mixed APFS passes at two chunk sizes and three fresh-process PyTorch CPU decoder runs at the pinned loss threshold. The direct Linux NVMe and matched CUDA probes returned `target_blocked`. Run those same probes on the target hardware to close the gate.
+- [x] **CPU-04 · Land the benchmark report contract.** The [decoder runner](../../scripts/benchmark_hybrid_transformer.py) reports stage timings, raw repetitions, logical scratch bytes per step, process peak RSS, and Linux cgroup v2 snapshots when available. The [pinned budget](../../benchmarks/budgets/hybrid-transformer-local-gate.json) ties acceptance to the recipe, finite ordered validation results, correct I/O accounting, throughput, elapsed time, and resource limits. The [contract report](../benchmarks/cpu-04-decoder-contract.json) records 18 passing local trials and a live Linux cgroup collector check. Tests cover missing or malformed evidence and budget failures. [Acceptance procedure](CPU_NVME_RUNBOOK.md#gate-the-decoder-benchmark)
+
+**Exit gate** — One reproducible recipe, a checked FP64 baseline, and a recorded test host and storage profile. Reports distinguish hardware measurements from estimates.
+
+### M1 — Own the CPU training hot path
+
+- [x] **CPU-05 · Add contiguous, owned FP32 storage for the matrix path.** [`Tensor(dtype='float32')`](../../nil-sdk/nil/_native_tensor.py) uses owned four-byte buffers, checks narrowing and shapes, and round-trips through the existing tensor archive. Tested copies, finite values, mutation versions, and bounded shape acceptance. FP64 remains the default.
+- [x] **CPU-06 · Accept compiled FP32 matrix forward and backward.** The [C kernel](../../nil-sdk/nil/_kernels/cpu.c) computes rank-2 matmul, both pullbacks, and gradient accumulation directly on buffers. [Native CPU tests](../../nil-sdk/tests/test_native_cpu.py) cover FP64-reference parity, FP32 rounding, tails, shared leaves, invalid buffers and transactional failure. The Apple M5 compiled path passed from a fresh wheel.
+- [x] **CPU-07 · Land the decoder operator set.** [The FP32 decoder](../../nil-sdk/nil/native.py) runs embedding gather/scatter, layout, residuals, `tanh`, normalization, dense or tiled causal attention, and cross-entropy with first-order backward. The [decoder tests](../../nil-sdk/tests/test_native_causal_lm.py) cover mixed-length loss masking, tied and untied heads, parameter restore, and all parameter gradients. The [runbook](CPU_NVME_RUNBOOK.md#verify-the-fp32-decoder-against-fp64) records scope, memory needs and matched FP64 tolerances.
+- [x] **CPU-08 · Bound the step's temporary allocations (logical native-storage gate).** `CausalLM.estimate_training_bytes()` accounts for parameters, gradients, optimizer state, layer activations, attention workspace and queued token IDs. `SequenceTrainer(memory_budget_bytes=...)` rejects before dataset copies or forward work. Backward releases its graph; attention tiling bounds score workspace. Native optimizer updates retain staging buffers to preserve all-or-nothing commits. The [CPU-08 report](../benchmarks/cpu-08-memory-preflight.json) records outside-process peak RSS for four smoke workloads. RSS is reported separately because interpreter and runtime overhead varies by host; this gate is not a whole-process RAM guarantee.
+- [x] **CPU-09 · Keep optimizer updates native and chunkable.** Adam now supports uniform FP32 and FP64 leaves, global clipping before staged updates, bias correction, weight decay, checkpointed step count and bounded chunk loops. Tests compare multiple FP32 updates and moments against FP64 and Torch FP32 references within tolerance, and verify optimizer resume. The FP32 CausalLM path still requires its explicit compiled CPU kernel.
+- [x] **CPU-10 · Feed token shards without a framework import.** [`TokenShardDataset`](../../nil-sdk/nil/data/native_tokens.py) reads versioned JSONL shards with tokenizer ID, split, vocabulary, sequence/token counts and per-shard SHA-256. It validates all rows before use and streams one row at a time through a deterministic bounded shuffle buffer. [`SequenceTrainer`](../../nil-sdk/nil/_native_sequence.py) checkpoints the manifest digest and reconstructs its sample cursor from seed and completed steps; existing in-memory inputs remain supported. Integrity, fresh-process dependency-free import, deterministic resume and failed-update cursor tests pass.
+- [x] **CPU-11 · Pass a full RAM training run.** [`benchmark_native_shards.py`](../../scripts/benchmark_native_shards.py) trains the pinned shard recipe with the compiled FP32 path, validates and exports/reloads the model, and records the kernel and recipe hashes. It reached loss 0.06428791 versus 0.06428793 in FP64, had no fallback entries, and measured 1.09× faster steps than the recorded compiled FP64 reference. Raw report: [CPU-11 shard run](../benchmarks/native-decoder-shard-fp32.json).
+
+**Exit gate** — Fresh-wheel native CPU training learns on held-out data and exports a reloadable model. The reference and compiled CPU paths have explicit parity tests.
+
+### M2 — Train with optimizer state on NVMe
+
+- [x] **CPU-12 · Calculate capacity before allocating.** [`plan_capacity`](../../nil-sdk/nil/_native_offload.py) accounts for aligned moment files, five chunk buffers, RAM training estimate, checkpoint/staging generations and explicit headroom. `FileBackedAdam` requires RAM/disk limits and rejects before creating scratch. It exposes the plan and observed logical/allocated file high-water marks.
+- [x] **CPU-13 · Add a synchronous file-backed optimizer store.** [`FileMomentStore`](../../nil-sdk/nil/_native_offload.py) uses two private 4 KiB-aligned FP32 moment files, checked positioned I/O with complete short-read/write loops, fsync, disk-space preflight and exclusive directory ownership. It calls `posix_fallocate` where available and records `ftruncate` otherwise; Linux reservation behavior still needs the CPU-16 host check. `FileBackedAdam` uses it while resident Adam remains supported.
+- [x] **CPU-14 · Update one chunk at a time.** `FileBackedAdam` computes global clipping before tiled updates, uses bounded read/update arrays, synchronously writes both moment tiles and weights, then advances its step after flush. Any partial failure poisons the optimizer and trainer; recovery loads the previous complete checkpoint and discards scratch. Tests match resident Adam over three updates, cover a one-element final tile, and inject a mid-update storage failure to verify cursor rollback and checkpoint recovery.
+- [x] **CPU-15 · Add bounded I/O overlap (hybrid benchmark scope).** [`benchmark_hybrid_transformer.py`](../../scripts/benchmark_hybrid_transformer.py) compares synchronous and pipelined Adam, uses bounded queues and reusable tiles, waits for tile I/O before reuse, and drains worker futures before completing an update. CPU parity and ordering are covered by [`test_hybrid_transformer_benchmark.py`](../../nil-sdk/tests/test_hybrid_transformer_benchmark.py) and the [pipeline smoke report](../benchmarks/hybrid-transformer-pipeline-smoke.json). This does not implement overlap in the independent native CPU/NVMe runtime; that remains a separate CPU-15 follow-up.
+- [ ] **CPU-16 · Demonstrate a genuine capacity win.** Under the same Linux cgroup RAM cap with swap disabled, run both storage modes on one recipe. RAM-only must fail preflight with the required bytes. NVMe must reach the agreed loss target within memory and disk budgets. Capture file-backed memory and actual device I/O so a warm page cache cannot stand in for storage.
+- [ ] **CPU-17 · Set operational limits.** The current native store has free-space preflight, exclusive scratch-directory ownership, full-transfer loops, and cleanup, but acceptance still needs injected slow/short/disk-full/cancel failures, competing-writer and failure-cleanup tests, sustained-write projections, and explicit per-run disk/log limits. Linux device write-rate evidence remains part of the hardware run.
+
+**Exit gate** — One useful run succeeds under a measured RAM cap because it uses NVMe. A separate both-fit comparison reports the throughput cost or benefit of offload.
+
+### Hybrid training comparison
+
+This workstream uses Torch/CUDA to establish a reference for one causal Transformer while NIL's independent CPU runtime proceeds through CPU-08 and CPU-09. Keep GPU forward/backward identical across modes. Change optimizer placement and require each run to reach the same held-out loss threshold. [Benchmark procedure](CPU_NVME_RUNBOOK.md#run-the-hybrid-transformer-comparison)
+
+- [x] **HYB-01 · Pin the first comparison recipe.** The [smoke recipe](../../benchmarks/budgets/hybrid-transformer-smoke.json) fixes the decoder, inputs, seed, batch order, evaluation cadence, and held-out loss target. The runner can also consume larger rectangular pretokenized train/validation splits.
+- [x] **HYB-02 · Add three optimizer placements and validate the update boundary.** The [reference runner](../../scripts/benchmark_hybrid_transformer.py) uses fused Torch Adam for CUDA-resident training and a synchronous, bounded CPU Adam updater for RAM or file-backed moments. CPU tests check both host modes against Torch Adam across multiple updates and compare all three at the same loss target. Record the runtime and Linux scratch block device for CUDA runs.
+- [ ] **HYB-03 · Publish the first CUDA and NVMe benchmark.** Use one named Linux NVIDIA host with a direct NVMe volume and a larger pinned local dataset. Run at least three fresh starts per placement. Publish time and useful tokens to validation target, peak GPU and host RAM, process and device I/O, and measured storage stalls. Record insufficient-memory cases as capacity results.
+- [x] **HYB-04 · Implement bounded overlap and CPU parity.** The [pipeline implementation](../../scripts/benchmark_hybrid_transformer.py) queues completed leaf gradients from backward, stages them through two pinned CUDA buffers, and prefetches the next SSD moment tile on a separate worker. CPU Adam updates a host weight shadow until the backward stream barrier, then publishes weights before the next forward pass. The [CPU report](../benchmarks/hybrid-transformer-pipeline-smoke.json) records six identical paired validation histories. Tests cover identical optimizer state, ordering, and failed scratch reads. **Hardware acceptance remains open** until real CUDA/NVMe parity and a timeline confirm overlap. Dataset input prefetch remains a separate optimization. [Pipeline procedure](CPU_NVME_RUNBOOK.md#compare-pipelined-and-synchronous-optimizer-updates)
+- [ ] **HYB-05 · Compare against tuned baselines at both-fit and limited-memory settings.** Include tuned GPU-resident Torch/CUDA and one established CPU/NVMe optimizer offload baseline. Use matched data, precision, batch, stop threshold, and evaluation cadence. Report measured GPU idle time, time to quality, peak tier usage, and optional energy or cost independently. Claim a speedup only for the tested setup.
+- [ ] **HYB-06 · Move the selected policy into NIL's native runtime.** Reuse the buffer and recovery contracts from CPU-09 through CPU-19, implement an NVIDIA device backend, and gate asynchronous or automatic tier placement on real hardware and checkpoint recovery tests.
+
+**HYB-03 and HYB-04 hardware status** — The paired CUDA invocation exited with `target_blocked` before any trial on the Apple M5 host. GitHub reported zero repository-level self-hosted runners. Organization runner visibility requires additional permissions. The [preflight report](../benchmarks/hybrid-transformer-nvidia-nvme-preflight.json) records the exact runner, recipe, and blocked result. Keep both gates open until a Linux NVIDIA host and direct NVMe scratch volume are available.
+
+### M3 — Make interruption and releases routine
+
+- [x] **CPU-18 · Publish binary checkpoints.** `SequenceTrainer.save_binary()` writes bounded little-endian FP64 shards and an exclusive versioned manifest containing model/optimizer formats, tensor shapes and lengths, shard digests, data identity, resumable cursor, seed-derived shuffle configuration, committed step, and execution config. `SequenceTrainer.load()` accepts both binary directories and legacy JSON files. Corrupt/truncated shard detection and exact optimizer/model continuation have a focused self-check in `test_native_sequence.py`. Export inference weights independently with the existing `nil.native.save(model, path)` API; it serializes model state without optimizer scratch.
+- [ ] **CPU-19 · Prove recovery at every write boundary.** Test kill/restart before and after each commit, missing or truncated shard, corrupt manifest, low disk, cancellation, and a competing writer. Require the last committed generation to remain usable. Verify exact resume in the declared deterministic configuration and tolerance-based resume where documented. Record process-kill and physical power-loss evidence independently.
+- [ ] **CPU-20 · Ship one user-facing workflow.** Extend [offline native help](../../nil-sdk/nil/_help/native/help.md) and build a runnable local example for prepare, preflight, train, inspect, resume, evaluate, export, and inference. Include minimal fixtures and an operator runbook for tuning, moving checkpoints, errors, retention, and safe cleanup.
+- [ ] **CPU-21 · Verify installed wheels and release evidence.** Add the compiled kernel to eligible wheels through the [package configuration](../../pyproject.toml) and update [wheel verification](../../scripts/verify_core_install.py) to allow and validate the intended binary on those targets. Test fresh install, unsupported ISA/platform handling, migration, uninstall, and an offline run with no ML framework imports. Apply the [release process](../RELEASING.md) to the exact tested wheel.
+- [ ] **CPU-22 · Run the soak and publish the support matrix.** Exercise repeated resume, retention, and steady-state writes over a declared long run. Publish quality, end-to-end timing, I/O and memory raw reports for each accepted OS/ISA/filesystem/device. Ship the CPU/NVMe beta after the declared targets meet the gates.
+
+**Exit gate** — A clean install completes and recovers the training pipeline using the documented RAM and disk limits.
+
+### M4 — Scale the working set and performance
+
+- [ ] **CPU-23 · Tune end-to-end throughput.** Use profile evidence to rank SIMD or matrix instructions, threading, NUMA locality, attention workspace, queue depth, cache retention, and kernel fusion. Compare compile/setup cost and steady-state throughput. Add BF16 with declared accumulation and optimizer precision only after FP32 acceptance.
+- [ ] **CPU-24 · Support weights or gradients that exceed RAM.** Prototype one streamed decoder block and measure reuse across microbatches and backward. Specify residency, recomputation, stale-write protection, shard scheduling, and global update semantics before scaling. Admit the feature only if a real model exceeds the earlier active-RAM envelope and still passes the time-to-quality gate.
+- [ ] **CPU-25 · Scale one axis at a time.** Increase model size, sequence length, or token budget in separate trials. Prove a meaningful cost, memory, or speed result on a named CPU/GPU pair at matched quality. Add extra CPU targets and multi-host execution only after single-host measurements establish where the bottleneck lies.
+
+### M5 — Make it a runtime across frameworks and TPUs
+
+For the broader single-GPU backend and CUDA-competitiveness path, see the ordered [GPU runtime roadmap](TODO.md#gpu-runtime-and-cuda-competitiveness-roadmap). This section tracks the narrower executable/StableHLO/TPU milestones.
+
+- [ ] **CPU-26 · Define a native executable boundary.** Specify buffers, devices, layouts, moves, executable inputs/outputs, synchronization, error reporting, and lifetime. Lower the existing CPU recipe from a small fixed-shape graph and compare outputs, gradients, updates, and memory with eager mode.
+- [ ] **CPU-27 · Execute a declared StableHLO subset.** Publish one versioned training-step artifact with explicit weights, optimizer state, loss and gradients or updates. Exercise it with an external producer and list supported operations and shape constraints. Reject unsupported operations at load. Publish equivalence tests and end-to-end compile/run timings.
+- [ ] **CPU-28 · Bring up one real TPU target through PJRT.** Pin plugin and ABI versions, test device discovery and transfers, then run a forward, backward and optimizer step and a checkpoint continuation on physical hardware. Track host RAM/NVMe traffic and TPU HBM separately. Measure host-to-device transfer and time-to-quality.
+- [ ] **CPU-29 · Accept framework compatibility per recipe.** Test one JAX or PyTorch/XLA-produced graph through the NIL execution boundary. Add a second producer only after the first recipe is stable. Document what's supported across each training graph, pre/postprocessing, artifacts and device, including version and numerical differences.
+
+#### Kernel performance work
+
+Keep the Python API, model definition, validation, and training orchestration. Move profiled elementwise and matrix work behind the existing native extension boundary; use C or C++ based on implementation fit, not as a performance claim by itself. Every item uses the pinned recipe, records raw stage timings and peak memory, and passes existing numerical and exact-resume gates. Compare compiled and reference paths on the same host and report compile/setup separately from steady-state training.
+
+- [ ] **CPU-30 · Pin a stage-level performance baseline.** Profile forward, backward, optimizer, data, checkpoint, and total step on the existing native decoder recipe in FP64 reference and compiled FP32 paths. Record parameters, tokens, CPU, compiler/build flags, kernel selection, median and tail latency, and peak RSS. Use profiling evidence to order later kernel work.
+- [ ] **CPU-31 · Keep dense tensors native through matmul and gradients.** Remove repeated Python-list conversion from the hot compiled path and add native-buffer matmul plus both backward products for supported dtypes. Preserve checked shape, finite-value and overlap validation. Require output, gradient and training-loss parity, exact resume, and a measured end-to-end gain against CPU-30.
+- [ ] **CPU-32 · Fuse native Adam updates.** Move clipping, moment updates, bias correction and parameter writes into a bounded compiled operation with staged all-or-nothing publication. Cover RAM Adam first and retain chunked file-backed behavior. Require multi-step parity with the reference optimizer, failure atomicity, bounded working memory, and an end-to-end gain on the pinned recipe.
+- [ ] **CPU-33 · Compile remaining measured decoder hotspots.** Add attention/softmax, normalization and cross-entropy kernels only where CPU-30 profiles show material Python or allocation cost after CPU-31/32. Keep the Python reference for parity. Require per-op and whole-step speed reports, gradient parity, finite/error-path coverage, and no regression on the pinned supported shapes.
+
+### First implementation PR
+
+CPU-01, CPU-02, and CPU-05 through CPU-10 are complete for the local development slice. CPU-03 still needs real Linux NVMe measurements. CPU-08's logical storage estimate and process RSS have distinct meanings, as recorded in its runbook section.
+
+Post each change with the issue ID, changed modules, reproduction command, report location and remaining gates. The order above is architectural, with recovery design beginning alongside the first mutable storage prototype. Estimates should follow the first measured training and I/O profiles. Treat full CPU/TPU portability and complete framework replacement as separate release tracks with their own target lists.
+
+---
+
+## GPU runtime and CUDA competitiveness roadmap
+
+### NIL GPU runtime and CUDA competitiveness roadmap
+
+This roadmap defines a practical path from NIL's native CPU runtime to GPU training. It targets a useful, reliable NIL-owned runtime interface and measured workload competitiveness. It does **not** assume NIL can replace NVIDIA's CUDA ecosystem or match every CUDA workload. CUDA-level portability, tooling, and performance are separate long-term goals.
+
+### Success criteria
+
+Before implementation, choose one workload and one GPU target. For that workload, success means:
+
+- A fresh NIL install runs training and inference without users rewriting their model around a different framework API.
+- Forward values, gradients, optimizer updates, checkpoint continuation, and validation quality meet declared tolerances against a trusted reference.
+- The benchmark reports time to the same quality target, steady-state throughput, peak device and host memory, startup/compile time, transfer traffic, and failures.
+- The GPU path beats the NIL CPU path on at least one declared workload, and its gap to a tuned CUDA framework baseline is published without generalizing beyond the tested hardware and recipe.
+- Unsupported operations or hardware fail clearly before training, with no silent CPU fallback on a path declared as GPU execution.
+
+### Stage 0 — Pick the target and narrow the claim
+
+- [ ] Choose one hardware vendor and one physical GPU target. Record model, VRAM, host CPU/RAM, interconnect, driver, OS, compiler/runtime versions, and power limits.
+- [ ] Choose one training recipe already supported by NIL: model, data, tokenizer, sequence length, batch, precision, optimizer, seed, evaluation set, and quality threshold.
+- [ ] Establish a trusted reference run in a mature framework on the same GPU. Record raw repeated runs and time to the fixed quality target.
+- [ ] Separate three claims in reports: model fits and runs, model trains faster than NIL CPU, and performance compares favorably with a tuned CUDA framework.
+- [ ] Decide whether the first target is NVIDIA CUDA, AMD ROCm, or another vendor runtime. Do not claim one backend represents all GPUs.
+
+**Gate:** Frozen recipe and reproducible reference report; hardware and software versions recorded.
+
+### Stage 1 — Define NIL's GPU boundary
+
+- [ ] Specify device identity, owned buffers, dtype, shape, strides, layout, allocation lifetime, host/device transfer, stream/queue, event, synchronization, and error contracts.
+- [ ] Define which operations are asynchronous and where an API call guarantees completion. Prevent buffer reuse or checkpoint publication before consumers finish.
+- [ ] Specify unsupported-operation behavior, device loss, out-of-memory behavior, and cleanup after failed work.
+- [ ] Add backend discovery and capability reporting without importing a heavyweight framework on the CPU-only path.
+- [ ] Keep the backend interface small: allocate/free, copy, launch, synchronize, query capabilities, and report errors. Avoid a general compiler IR until one fixed graph needs it.
+
+**Gate:** Interface document and CPU mock/reference contract tests; no vendor implementation required yet.
+
+### Stage 2 — Bring up one GPU backend
+
+- [ ] Add an optional backend package/build that does not break CPU-only installs.
+- [ ] Initialize the device, allocate and release buffers, copy host-to-device and device-to-host, launch a trivial kernel, synchronize, and report device identity.
+- [ ] Test non-contiguous and invalid buffers, repeated allocation, concurrent streams/queues if supported, out-of-memory, cancellation, and device errors.
+- [ ] Prove CPU-only import and use do not load the GPU runtime or require a GPU SDK.
+- [ ] Add a clean-install check on the exact supported wheel and an explicit unsupported-platform error.
+
+**Gate:** Small end-to-end executable runs on physical hardware from a clean install and returns correct data.
+
+### Stage 3 — Implement the first training kernel set
+
+Implement only operations used by the chosen recipe. Keep CPU reference operations for comparison.
+
+- [ ] Dense matrix multiply and its two gradient products with supported layouts, dtype, and accumulation rules.
+- [ ] Elementwise add, residual, activation, and gradient accumulation.
+- [ ] Reduction, normalization, and cross-entropy forward/backward.
+- [ ] Embedding gather/scatter and token-loss masking if the selected recipe needs them.
+- [ ] Attention forward/backward, first using a bounded correct implementation, then a tiled/fused kernel after profiling.
+- [ ] Add fused optimizer update only after separate kernels are correct and profiling shows launch or memory traffic warrants fusion.
+- [ ] Validate finite values, overflow, index bounds, shape limits, aliasing, and output-buffer writes at the trust boundary.
+
+**Gate:** Per-operator output and gradient parity against the NIL CPU reference, boundary tests, sanitizer/debug checks where available, and repeatable kernel timings.
+
+### Stage 4 — Execute a complete training step
+
+- [ ] Run forward, loss, backward, optimizer update, and evaluation on GPU for one fixed-shape recipe.
+- [ ] Keep parameters and optimizer state resident where possible; make every host/device transfer explicit and count bytes.
+- [ ] Define deterministic mode, random-number ownership, reduction order, accumulation precision, non-finite behavior, and acceptable nondeterminism.
+- [ ] Verify multiple optimizer updates and compare model quality, not only a single operator result.
+- [ ] Add synchronization only at real dependencies; avoid global device barriers in the hot path.
+- [ ] Reject an unsupported operator before the first update. Report every kernel and fallback selected.
+
+**Gate:** Same validation threshold as reference, gradients and updates within declared tolerances, and successful exact or documented tolerance-based continuation.
+
+### Stage 5 — Add memory planning and checkpoint safety
+
+- [ ] Estimate parameter, gradient, optimizer, activation, workspace, staging, and checkpoint memory before allocations.
+- [ ] Bound temporary buffers and reuse them only after recorded device events complete.
+- [ ] Handle GPU out-of-memory without advancing the committed training step or corrupting the last checkpoint.
+- [ ] Save model, optimizer, cursor, RNG, execution config, backend/kernel versions, and data identity. Validate all metadata before restoring.
+- [ ] Test interruption around every checkpoint publication boundary and recovery from missing, truncated, and corrupt data.
+- [ ] Export inference weights separately from training optimizer state and verify load on a clean install.
+
+**Gate:** Resource plan is respected; interrupted runs recover at the last committed step and continue under the declared numerical policy.
+
+### Stage 6 — Measure and tune end-to-end
+
+- [ ] Benchmark several fresh runs after warmup; publish raw samples and median/tail time per step and time to the quality target.
+- [ ] Separate install, compilation, graph setup, data loading, transfer, forward, backward, optimizer, evaluation, and checkpoint time.
+- [ ] Record GPU utilization, peak VRAM, host RAM, transfer bytes, kernel launches, and idle/stall time using vendor tools.
+- [ ] Compare first with NIL CPU, then with a tuned mature framework using identical data, precision, batch, seed policy, and target quality.
+- [ ] Optimize the largest measured bottleneck: kernel fusion, tiling, layout, launch count, transfer overlap, or precision. Keep a change only if whole-step results improve without violating parity or memory gates.
+- [ ] Publish negative results and regressions as well as wins. Do not extrapolate beyond the tested model, device, and software versions.
+
+**Gate:** Reproducible end-to-end report with a declared advantage over NIL CPU on the target workload and an honest measured comparison to the tuned reference.
+
+### Stage 7 — Make the backend usable
+
+- [ ] Provide a minimal example for device selection, training, evaluation, save, resume, and inference.
+- [ ] Document supported operations, shapes, dtypes, devices, numerical differences, known limits, and troubleshooting.
+- [ ] Add backend diagnostics that show device, selected kernels, memory plan, transfers, and checkpoint generation.
+- [ ] Add wheel/CI coverage for each explicitly supported OS, architecture, driver/runtime combination. Keep unsupported combinations explicit.
+- [ ] Run a long training/resume soak and record device resets, leaks, memory growth, checkpoint reliability, and sustained performance.
+
+**Gate:** Another developer can install, run, interrupt, resume, and reproduce the accepted recipe using only the documented workflow.
+
+### Stage 8 — Expand carefully
+
+- [ ] Add another model family only after its full training graph is specified and profiled.
+- [ ] Add mixed precision only with explicit accumulation, optimizer precision, overflow handling, parity, and quality gates.
+- [ ] Add multi-GPU communication only after one GPU is stable; specify collectives, topology, synchronization, failure, and restart semantics.
+- [ ] Add a second vendor backend only through the same interface and with its own physical hardware evidence.
+- [ ] Consider graph capture or a compiler/IR after fixed-shape profiling shows dispatch overhead is material and the graph boundary is stable.
+- [ ] Reassess whether a proprietary compiler/runtime is justified by concrete workloads; avoid recreating drivers, debuggers, profilers, libraries, and a general compiler stack without sustained engineering resources.
+
+**Gate:** Each added target independently passes correctness, reliability, and performance acceptance. No backend inherits another backend's performance claim.
+
+### Parallel track — CPU/NVMe capacity
+
+Continue the [CPU/NVMe backlog](TODO.md#native-cpu-and-nvme-training-workstream) independently. Its goal is to train under constrained RAM by using storage tiers; it is not a substitute for GPU compute and does not establish CUDA competitiveness. Measure time to quality and capacity separately.
+
+### What would make NIL CUDA-like?
+
+A small vendor backend can make NIL a GPU-using framework. CUDA-like breadth is much larger: compiler/toolchain, device runtime, numerical libraries, kernel ecosystem, profilers/debuggers, packaging, multi-GPU collectives, hardware support, and years of tuning. Treat that as a separate multi-year program with explicit staffing, target hardware, and compatibility policy. The first meaningful success is one dependable NIL GPU training recipe with transparent measurements.
+
+---
+
+## Efficient learning and compact intelligence roadmap
+
+### NIL efficient-learning and compact-intelligence TODO
+
+Updated 2026-11-24. Status is acceptance-based. Research hypotheses and hardware
+requests remain open until measured evidence exists. This plan supplements the
+[32-area master](TODO.md), never replaces its unchecked requirements. See the
+[readiness audit, protocols and scope](../RESEARCH_READINESS.md).
+
+### P0 — Establish the actual framework boundary
+
+- [x] **R001** Audit the seven proposed compact-intelligence directions against
+  actual SDK interfaces; document local support and distributed/profile gaps.
+- [x] **R002** Define capacity versus speed, parameter count versus compute, dense
+  versus MoE and native implementation versus optional integration distinctions.
+- [x] **R003** Define experimental score/resource reporting and staged scale gates;
+  do not describe 10–20B-to-1T capability equivalence as an implemented feature.
+- [x] **R004** Run and record the small offline shared-model/distillation readiness
+  recipe with seeds 7/11/19, real updates, reload and exact resume/gradient tests.
+  [Recorded smoke evidence](../benchmarks/2026-11-24-compact-readiness.json): 10 tests
+  passed; distillation did not improve on the ordinary shared student.
+- [ ] **R005** Publish a first1M-versus 10M experiment specification with selected
+  tasks, pinned data, baselines (including relevant published compact-recursive
+  work), margins, seeds and a real resource budget.
+- [ ] **R006** Complete research model/data/objective/config/error contracts and
+  reusable type hints; preserve existing classical/neural/RL interfaces.
+- [ ] **R007** Define portable architecture manifests including block sharing,
+  recurrence depth, halting config, tokenizer/processors and schema migrations.
+- [ ] **R008** Validate altered objective/teacher/data/architecture rejection before
+  model, optimizer, RNG, cache or dataset state mutation on resume.
+
+Exit: local experiments are repeatable and report their limits. Large-model or
+multi-host readiness is not inferred from this gate.
+
+### P1 — Reproducible measurement before speed or intelligence claims
+
+- [ ] **R010** Add a versioned research run schema for model/data/code/environment,
+  config, raw metrics, random seeds and immutable artifact lineage.
+- [ ] **R011** Count unique/activated parameters, shared storage, buffers, packed
+  quantized state and all neural components used in the inference system.
+- [ ] **R012** Measure training steps/tokens, useful examples, FLOPs with documented
+  method, wall time and optimizer work; expose missing measurements explicitly.
+- [ ] **R013** Measure process-tree RAM, device allocated/reserved/peak memory,
+  I/O and communication; hardware-specific limits require actual devices.
+- [ ] **R014** Measure cold/warm inference throughput and median/tail latency with
+  fixed context, output, recursion and tool-call budgets.
+- [ ] **R015** Integrate energy measurement only on supported instruments/devices;
+  track any estimate separately from observed energy and hardware provenance.
+- [ ] **R016** Add per-task capability floors, uncertainty/calibration and failure
+  reports; define aggregation before testing and retain per-task raw scores.
+- [ ] **R017** Add parameter-matched and compute-matched comparisons, seed variation,
+  data contamination controls and held-out length/distribution generalization.
+- [ ] **R018** Report complete teacher/retrieval/tool/API/index/network costs and
+  publish negative results; do not optimize only the score/parameter ratio.
+- [ ] **R019** Build a release/research dashboard separating implemented, validated,
+  failed, experimental, unmeasured and target-blocked combinations.
+
+Exit: a smaller/slower system cannot be presented as a training-speed win, and a
+small denominator alone cannot pass a capability threshold.
+
+### P2 — Recursive computation and adaptive thinking
+
+- [ ] **R020** Implement a versioned recursive attention architecture/recipe with
+  explicit state injection, positional/depth encoding and bounded work controls.
+- [ ] **R021** Compare shared versus untied blocks at fixed data and declared
+  parameter/compute budgets; count all embedding/head parameters.
+- [ ] **R022** Validate gradients, initialization, normalization, numerical stability,
+  masks and memory at increasing recurrence depths and sequence lengths.
+- [ ] **R023** Add learned halting with halt probabilities, residual mass, pondering
+  regularization, forced termination and train/eval semantics.
+- [ ] **R024** Add per-example/token work accounting and deterministic inference
+  ceilings; test empty/completed sequences and batch-dependent halting behavior.
+- [ ] **R025** Validate recurrent/halting state checkpoints, exact supported resume,
+  cancellation and changed-config refusal before mutation.
+- [ ] **R026** Evaluate fixed-depth, recursive and adaptive baselines on held-out
+  algorithmic, language and reasoning tasks with at least 3 prespecified seeds.
+- [ ] **R027** Publish E1 results, including failures and compute overhead; proceed
+  to E2 only if evidence and available budget justify it.
+
+Exit: the small readiness example alone does not establish a new architecture or
+adaptive-halting implementation.
+
+### P3 — Distillation, external knowledge and executable reasoning
+
+- [ ] **R030** Generalize the offline-logit recipe into an explicit distillation
+  contract: teacher identity, tokenizer alignment, masks and temperature.
+- [ ] **R031** Add token/sequence/representation objectives, correct denominators,
+  frozen teacher behavior and validated accumulation/precision combinations.
+- [ ] **R032** Add bounded versioned teacher caches with provenance, checksums,
+  resumable generation, stale-cache rejection and no evaluation leakage.
+- [ ] **R033** Compare identical students with/without teacher supervision; count
+  teacher training/generation/API cost and report quality retention per task.
+- [ ] **R034** Complete retrieval/RAG ingestion, chunking, embedding/index/reranking
+  and provenance contracts using existing memory components where suitable.
+- [ ] **R035** Validate retrieval freshness, updates/deletes, missing/conflicting
+  knowledge, access boundaries, citations and index restart/migration.
+- [ ] **R036** Add grounded-answer/retrieval evaluation with fixed corpora and
+  compact-model-alone versus retrieval-assisted comparisons.
+- [ ] **R037** Complete agent/planning tool schemas, argument/result validation,
+  permissions, budgets, deadlines, cancellation and restart/replay contracts.
+- [ ] **R038** Add selected calculator/code/logic/search/solver adapters with typed
+  errors and independently verified outcomes; test real execution boundaries.
+- [ ] **R039** Compare tool-assisted versus tool-free models at explicit latency,
+  call and resource budgets; track every external model and store.
+
+Exit: document where capability comes from, including external components;
+retrieval or tool access is not a claim of capability stored in student weights.
+
+### P4 — Low-bit execution and alternative architectures
+
+- [ ] **R040** Define ternary/low-bit forward/backward, scaling, rounding and
+  optimizer/master-state semantics before training support is advertised.
+- [ ] **R041** Implement reference low-bit operators and independently check
+  gradients/surrogates, saturation and numerical error against FP baselines.
+- [ ] **R042** Define packed storage, serialization/migration and metadata accounting;
+  theoretical 1.58-bit entropy must not be reported as actual training RAM.
+- [ ] **R043** Add real selected CPU/GPU low-bit kernels with correctness, shape,
+  device and measured latency acceptance; no simulated integer speed claims.
+- [ ] **R044** Compare from-scratch and adapted low-bit models under declared data,
+  compute and fidelity gates; preserve failed quantization configurations.
+- [ ] **R045** Add independently scoped recurrent/state-space/hierarchical/sparse
+  architecture recipes without making all backends mandatory.
+- [ ] **R046** Validate architecture-specific state, masks, gradients, checkpoint
+  identity and streaming behavior before comparing capability.
+- [ ] **R047** Compare selected alternatives against a strong Transformer baseline
+  at equal declared data/compute and report task-specific limitations.
+
+Exit: successful packing or a reference forward is not a useful training kernel
+or proof of increased intelligence density.
+
+### P5 — Cross-computer execution by address
+
+An OpenSSH subsystem dispatches independent approved JSON jobs with pinned
+host keys, durable IDs, admission limits and local deadline ownership.
+Enrollment and revocation use operator-managed SSH keys. Large artifact
+transfer, central scheduling, distributed FSDP and two-machine acceptance
+remain open. See [SSH worker setup](../DEPLOYMENT.md#ssh-workers-for-independent-experiments).
+
+- [ ] **R050** Define a supported initial topology/backend/OS set and a lightweight
+  opt-in worker with explicit pairing/credentials, permissions and revocation.
+- [ ] **R051** Add address-based discovery/enrollment plus version/hardware/network/
+  storage preflight; no process/network listener starts on normal SDK import.
+- [ ] **R052** Add owned remote job lifecycle, bounded logs, dependency manifests,
+  authenticated artifact/data transfer and cleanup on cancel/disconnect.
+- [ ] **R053** Distribute independent experiments/search/evaluation first, including
+  leases, retries, idempotency, resource limits and committed result ownership.
+- [ ] **R054** Add real multi-host training launch/rendezvous, rank/device mapping,
+  data sharding, deterministic seeds and compatible backend selection.
+- [ ] **R055** Support shared/tied parameters and chosen recursive architectures in
+  selected distributed strategies; current scoped FSDP rejection remains a gate.
+  Add integer token IDs and structured batch support rather than converting all
+  input features to float; test repeated blocks separately from aliased names.
+- [ ] **R056** Implement shard/checkpoint ownership, coordinated failure handling,
+  interruption/rejoin and tested continuation at explicitly defined boundaries.
+- [ ] **R057** Measure compute/communication balance and recommend local/distributed
+  placement; an extra slow worker must not imply an automatic speedup.
+- [ ] **R058** Validate on at least two actual machines; keep same-host multi-process
+  tests separate from real network, firewall and host-failure acceptance.
+- [ ] **R059** Scope heterogeneous hardware/internet operation as separate later
+  targets; measure stragglers, bottlenecks and data consistency before release.
+
+Exit: entering IP addresses is a usable interface backed by actual lifecycle and
+security contracts, not a claim that IP addresses alone establish a cluster.
+
+### P6 — Configurable GPU/RAM/SSD budgets and offload
+
+- [ ] **R060** Profile model state, activations, optimizer, data and transfer buffers;
+  define independent physical-memory and storage budgets with safety headroom.
+- [ ] **R061** Define explicit memory tiers and bounded CPU/NVMe offload adapters;
+  never silently enable whole-system swap or describe disk as new physical RAM.
+- [ ] **R062** Add asynchronous bounded transfer/prefetch, pinned-memory accounting,
+  synchronization and allocator ownership with numerical correctness tests.
+- [ ] **R063** Add offload-file locking, integrity, durable checkpoints, disk-full/
+  corrupt/read-failure behavior, cancellation and owned scratch cleanup.
+- [ ] **R064** Compare in-memory, checkpointed and offloaded training for identical
+  results, model capacity, wall time, transfer volume and peak live resources.
+- [ ] **R065** Measure actual storage device throughput/endurance implications and
+  contention; reject unsafe budgets rather than promise arbitrary capacity.
+- [ ] **R066** Accept selected offload configurations on actual target hardware;
+  distinguish larger-model feasibility from lower time-to-quality or cost.
+- [ ] **R067** Combine distributed/offload only after each contract passes, then
+  test aggregate device/host/storage limits and worker-loss recovery.
+
+Exit: no universal speed claim, no “SSD becomes RAM” claim and no configuration-
+only acceptance for hardware we do not have.
+
+### P7 — Complete the previously requested missing workflow areas
+
+These remain authorized scope. They support future experiments but do not all
+block P0–P2. Keep detailed algorithm requirements in their master-area checklists.
+
+- [ ] **R070** Complete area14 retrieval/RAG workflows and acceptance (R034–R036).
+- [ ] **R071** Complete area20 agents/planning execution and acceptance (R037–R039).
+- [ ] **R072** Complete area22 probabilistic/causal workflows: selected inference,
+  identification assumptions, diagnostics and statistical reference validation.
+- [ ] **R073** Complete area23 self/semi-supervised, active, few-shot and continual
+  recipes, including held-out data efficiency/forgetting and state recovery.
+- [ ] **R074** Complete area16 speech/audio waveform/processors, selected tasks,
+  streaming boundaries, metrics, artifacts and real-data acceptance.
+- [ ] **R075** Complete area17 video/multimodal sampling/alignment/processors,
+  selected tasks, absent/corrupt modalities, artifacts and real-data acceptance.
+- [ ] **R076** Complete area21 graph storage/sampling/batching, selected message-
+  passing/node/edge/graph tasks, leakage-safe splits and real-data acceptance.
+
+Exit: adding a custom-model example or backend alias does not complete a modality.
+
+### P8 — Scale, packaging and customer value
+
+- [ ] **R080** Run E2–E4 only after lower gates, data access and compute budgets are
+  accepted; publish all task/seed and negative results.
+- [ ] **R081** Provision real GPU/multi-host/older-PC targets and selected larger
+  checkpoints; current host constraints remain unchanged until supplied.
+- [ ] **R082** Run E5/E6 with named baseline revisions, total/active parameter counts,
+  per-task equivalence margins and full-system compute/resource accounting.
+- [ ] **R083** Independently replicate meaningful improvements; publish configs,
+  code/data provenance, checkpoints where distributable and reproduction commands.
+- [ ] **R084** Verify NIL-only base wheels, lazy imports, offline help/examples,
+  source/wheel parity, supported Python/backend matrix and artifact migrations.
+- [ ] **R085** Add bounded research modules and help only when reusable interfaces
+  are justified; avoid seven separate overlapping engines or mandatory extras.
+- [ ] **R086** Validate customer workflows through interviews and paid pilots;
+  measure engineering time, task quality, reliability and total operating cost.
+- [ ] **R087** Define paid orchestration/support or supplied-compute plans only
+  against demonstrated value, service ownership, metering and failure policy.
+- [ ] **R088** Keep a dated public scope/results report: no unsupported “1T-level,”
+  universal acceleration or zero-overhead promises based on small smoke tests.
+
+### Immediate execution order
+
+R004 → R005–R008 → P1 measurement → P2 recursive/adaptive study. Run independent
+job orchestration (P5) and offload design (P6) when their target machines exist.
+P3/P4 and the seven missing workflow areas progress through explicit scoped gates;
+P8 scale requires prior evidence and resources. This ordering can be revised from
+actual experiments and customer feedback, with the revision recorded explicitly.
+
+---
+
+## Detailed engineering phase acceptance ledger
+
+### NIL remaining development phases
+
+The [NIL/Stacc engineering program](TODO.md#nilstacc-engineering-program)
+tracks the current Phases 0–13. The sections below retain the earlier
+execution and deployment acceptance tracks.
+
+This is the ordered follow-on to TODO.md. A checked implementation task means its
+stated software tests passed. Hardware, OS and deployment acceptance are separate
+checkboxes: writing a runner or encountering a skip does not pass them. Preserve
+NIL-only installation, passive imports, shallow public modules and per-module
+help. Existing optional integrations remain available while native work expands.
+
+The expanded [32-area master TODO](TODO.md) now defines the broader framework
+backlog and Waves A–E. The numbered phases below retain their concrete existing
+implementation and target-acceptance gates; they are not an exhaustive list of
+the expanded scope. Start new software work with the master coverage/API audit,
+and preserve open hardware/deployment gates while progressing independent tasks.
+
+### Phase 1 — Execution containment and resource budgets (active)
+
+- [x] Add optional Linux process-group RSS monitoring with typed resource-limit
+  failure, durable peak/limit evidence and owned descendant cleanup.
+- [x] Add explicit cgroup-v2 request configuration and fail-closed preflight;
+  invalid-root and actual missing-delegation refusal checks pass. Worker
+  attachment and kernel containment passed the delegated-unit acceptance below.
+- [x] Test normal completion, limit breach, cancellation, descendant cleanup,
+  missing permissions and supervisor survival after client exit.
+- [x] Publish a dependency-free platform acceptance runner with required-capability
+  preflight; unsupported targets must fail acceptance rather than silently skip.
+- [x] Validate worker attachment, kernel memory/swap/group-OOM limits and
+  escaped-session descendant cleanup in an owned delegated transient user unit.
+  All eight real kernel tests pass; recorded peak reaches the 128 MiB job cap.
+- [x] Implement Windows Job Object process-tree ownership, creation-time assignment,
+  handle cleanup and portable launch/failure contracts.
+- [x] Run actual Windows kernel acceptance on Python 3.10, 3.11 and 3.12;
+  installed-wheel acceptance and native Job Object tests passed in hosted CI.
+- [x] Run actual macOS timeout/cancel/process-tree acceptance on Python 3.10–3.12.
+- [ ] Specify and validate device-specific aggregate GPU memory containment;
+  allocator preferences alone must not be advertised as hard GPU quotas.
+
+Exit: publish software and real-platform evidence separately. Full cross-platform
+and hard aggregate-memory acceptance remains open until the target checks pass.
+
+### Phase 2 — Performance and older-computer acceptance (local software validated)
+
+- [x] Define small/medium workload sizes and explicit small-profile import,
+  latency and peak-RSS budgets; preserve raw samples, host details and backend versions.
+- [x] Extend the fresh-process benchmark runner with bounded time, per-sample
+  failures, distribution summaries and machine-readable budget decisions.
+- [x] Run core/native, classical and neural profiles on the current host.
+- [x] Run all three small installed-wheel profiles under real CPUQuota100%,
+  MemoryMax1GiB, zero-swap and TasksMax64 limits. Accuracy/learning, latency/RSS
+  budgets and zero OOM kills pass in three fresh transient user units.
+- [ ] Run the same workload/budgets on an identified ten-year-old PC; publish raw
+  samples and compare NIL wrapper overhead against the corresponding backend.
+
+Exit: current-host evidence can pass independently; old-PC certification cannot.
+
+### Phase 3 — Actual CUDA mixed-precision training (runner built; GPU gate open)
+
+- [x] Build a required-device acceptance runner and GPU tests; missing hardware
+  refusal is tested on this CPU-only host.
+- [ ] Accept actual GPU/driver/Torch reports and positive CUDA test results.
+- [ ] Exercise FP16/BF16 learning, overflow/GradScaler adaptation, clipping after
+  unscale, accumulation and exact supported checkpoint continuation on GPU.
+- [ ] Publish measured memory/latency and unsupported dtype/device combinations.
+
+### Phase 4 — GPU distributed training (target tests built; GPU gate open)
+
+- [x] Add explicit two-GPU DDP/FSDP acceptance cases and per-worker memory
+  diagnostics. CPU rank fault/deadline cleanup tests pass; GPU cases remain unrun.
+- [ ] Run at least two real NCCL ranks with serial/global-batch parity, uneven
+  batches, rank-zero callbacks and exact supported epoch resume.
+- [ ] Test failed/hung ranks, timeout, group cleanup and last-valid checkpoint.
+- [ ] Publish single-host/device restrictions; expand multi-host only with tests.
+
+### Phase 5 — Large-model sharding
+
+- [x] Implement explicit optional FSDP construction with bounded model/data policy.
+  Real two-rank CPU FULL_SHARD, local partition counts and serial parity pass.
+- [x] Implement sharded model/optimizer checkpoint publication and recovery.
+  CPU exact resume, rank error, publication exception, tamper and data/world
+  rejection pass; native partition metadata requires explicit trusted resume.
+- [x] Test CPU FP32 distributed save/load and same-world/version contracts.
+- [ ] Accept GPU sharded save/load, supported precision and rank failure recovery.
+- [ ] Measure actual GPU peak memory with/without sharding and checkpointing.
+
+### Phase 6 — Production service acceptance
+
+- [x] Define a managed single-tenant Linux/CPU target and warm inference budgets
+  (four clients, zero failures, observed p95 <=250 ms for the declared affine model).
+- [x] Add explicit service lifecycle/systemd examples, TLS/mTLS gateway, protected
+  credentials and bounded HTTPS client retries. No additional base dependency.
+- [x] Test the managed reference: stalled TLS/body deadlines, framing, native
+  worker crash/restart, signal shutdown and 30-second load under real 1 GiB,
+  zero-swap, one-CPU and 128-task kernel limits. 3,141 requests, zero failures,
+  observed p95 about 91 ms. Public Internet ingress and arbitrary-model SLOs remain open.
+- [x] Validate managed-reference observability, secret handling and declared Linux
+  CPU deployment matrix. Authenticated counters, periodic/final snapshots,
+  descriptor-validated credentials and sanitized CLI failures pass. Public ingress
+  and other service targets remain separate acceptance.
+- [ ] Accept an actual public-facing or multi-tenant deployment, revocation/
+  authorization policy and model-specific reliability targets on its chosen host.
+
+### Phase 7 — Release compatibility matrix
+
+- [x] Define isolated Python 3.10–3.12 base-wheel CI checks on Linux/macOS/Windows.
+  Fresh base-wheel installation and execution passed in all nine remote cells.
+- [x] Run and publish all nine platform/Python matrix cells.
+- [x] Add tested minimum/current classical and Torch CPU profiles and installed
+  examples on Linux/Python3.12. All four hosted cells pass; other extras remain open.
+- [x] Define manual-only GPU acceptance on explicitly provisioned trusted runners.
+  GPU job execution remains pending; no workflow was dispatched by this session.
+- [x] Publish verification wheel/bundle artifacts and evidence for all nine passing
+  cells; indexed SHA-256 digests and CI retention are recorded. Stable release/tag
+  publication is separate; failed first-run evidence is retained.
+
+### Phase 8 — Expand the independent numerical engine
+
+- [x] Define benchmarked stages beyond the existing CPU float64 reference engine:
+  N-dimensional shape/stride semantics, dtype policy and parameter/state contracts.
+- [x] Implement nonempty rank0–8 tensors, owned shape transforms/slicing,
+  axis reductions, batched/vector matmul and scalar/vector/ND SGD/Adam state.
+- [x] Add selected dense operators and optimizers with independent numerical
+  gradients, persistence and reference-backend parity before expanding further.
+- [x] Add bounded COO/CSR, duplicate coalescing, sparse×dense gradients, explicit
+  densification and JSON persistence; sparse×sparse/other ranks remain unsupported.
+- [x] Add an explicit NIL-owned Linux C matrix/VJP kernel, ABI/hash guards and
+  actual workload measurements. Default import/install never compiles or loads it.
+- [ ] Add device/kernel management and GPU operators only with real-device tests.
+- [x] Map which workflows can run using NIL alone; do not present adapters as
+  independent engines or force optional dependencies into base installation.
+
+Phase8 CPU scope is implemented and tested in [the engine contract](../NATIVE_ENGINE.md).
+Compiled acceleration currently covers matmul/VJPs, not every operator. The engine
+remains bounded float64 CPU; zero-sized tensors and GPU/device execution are open.
+
+### Phase 9 — Broader RL and model compatibility
+
+- [x] Implement/test masked parallel multi-agent collection including terminal
+  masks, heterogeneous spaces and recurrent state lifecycle.
+- [x] Add a separately scoped centralized-critic multi-agent learning algorithm
+  with real environments and multi-seed baseline comparisons.
+- [x] Extend exact simulator-state continuation beyond the existing CPU DQN
+  contract only for explicitly supported env/wrapper/algorithm combinations.
+- [x] Add offline CQL/IQL-style algorithms if required by the declared coverage
+  target, with dataset/OOD-action contracts and real held-out learning evidence.
+- [x] Broaden RL learning benchmarks beyond the tiny bandit to discrete,
+  continuous, recurrent/masked and multi-agent tasks with seed-level intervals.
+- [x] Add real bundled-digit classification with INT8/ONNX parity and local
+  held-out-document causal training/LoRA/merged reload checks on the CPU host.
+- [x] Accept a pinned external134.5M SmolLM2/Llama checkpoint for CPU inference,
+  LoRA/adapter-only reload and INT8 weight storage under actual2GiB/no-swap/
+  one-CPU limits. Dynamic activation INT8 fails this target's unchanged fidelity
+  threshold; weight-only storage passes and is distinguished from INT8 compute.
+- [ ] Broaden downloaded pretrained architectures and large-model/quantization
+  coverage on declared hardware; local tiny models do not close this target gate.
+
+Phase9 completed contracts are scoped: offline centralized-value AWR with fixed
+aligned agents/explicit team returns; discrete CQL (not continuous CQL or IQL);
+CPU PPO/A2C ordinary-rollout continuation with flat Box/discrete protocol envs;
+five three-seed learning tasks. These do not imply MAPPO, arbitrary simulator
+snapshots, partially observed memory learning or general benchmark superiority.
+
+Every phase must update TODO.md with exact commands, outcomes, versions and known
+limits before its acceptance checkbox can be closed. Do not infer a percentage
+of global library coverage from a constructor count or these phase checkboxes.
+
+
+### Local batch evidence — 2026-11-22
+
+Phase 1 Linux software and Phase 2 portable software are implemented. Actual
+nondelegated-kernel, other-OS, GPU and older-target acceptance remains open.
+Initial resource/runners/help acceptance: 24 passed/three explicit skips (two
+real-kernel tests without delegation, one unrelated missing Torch test). Later
+full-suite and installed-wheel validation is recorded in TODO.md. Raw local
+execution and small/medium classical/neural reports plus commands are in
+[docs/benchmarks/2026-11-22-phases-1-2.md](../benchmarks/2026-11-22-phases-1-2.md).
+
+Phase 3 is the next ordered development target. This host cannot run its actual
+CUDA acceptance; the existing verifier must reject --cuda here. No phase is
+closed merely because its runner exists.
+
+
+Final current batch acceptance: full classical **1045 passed/17 skips**; full
+neural/RL **979 passed/15 skips**. Installed execution/resource/runner checks
+outside the source tree: **20 passed/three explicit skips**. Installed stdlib
+acceptance runner passes actual completion/deadline/cancel/child/RSS checks.
+The clean offline base resolver adds only nil-sdk and runs the new RSS path.
+195 Python sources match the tested wheel; all 103 help guides and this phase
+list ship in the bundle. Other-target acceptance remains unchanged.
+
+
+### Sharding and target-gate implementation — 2026-11-22
+
+Focused CPU sharding/DDP/runner acceptance: **12 passed**. Includes actual two-rank
+FSDP serial parity/exact resume, rank and publication faults, hash/data/world
+preflight, DDP hung-worker deadline and caller immutability. New GPU cases are
+executable target tests, not GPU passes. The current-host GPU report must fail
+with exit 2. CI definitions are unexecuted configurations, not matrix acceptance.
+Limits and commands: [docs/benchmarks/2026-11-22-sharding-gates.md](../benchmarks/2026-11-22-sharding-gates.md).
+
+
+Full classical source acceptance: **1046 passed, 19 optional/target skips**.
+Full neural/RL source acceptance: **985 passed, 20 optional/target skips**.
+Final bounded-input/help/runner checks validate complex-input rejection and
+the public FSDP documentation after the full-suite runs.
+
+
+Installed initial acceptance outside the source tree: **12 passed**, and the
+installed --fsdp example passes actual two-rank training and checkpoint export.
+Final recovery handling also permits exporting an already-completed shard epoch
+without another optimizer update; the resumable manifest stays at its original
+location and the full export is written to the requested new output directory.
+The rebuilt distribution is revalidated for that final path below.
+
+
+Final rebuilt-wheel recovery acceptance outside the source tree: **3 passed**,
+including zero-update export of a completed epoch with a valid resumable manifest
+reference. Initial installed sharding/DDP/runner suite passed 12 tests; the FSDP
+example also passed. Both development environments use the final regular wheel
+without adding dependencies. Clean offline installation adds only nil-sdk;
+196 Python sources match and 103 help guides remain bundled. Installed offline
+help does not load Torch/NumPy/sklearn. CI YAML parses, but no remote jobs were
+executed. Hardware/OS/large-model acceptance remains open as listed above.
+
+
+### Windows containment implementation — 2026-11-22
+
+The Windows backend is implemented using ctypes and CPython _winapi only; no
+third-party package is added. Suspended launch/assignment and inherited-handle
+policy are documented in docs/WINDOWS_EXECUTION.md. Required Windows acceptance
+now replaces the earlier unsupported-feature refusal check in CI. Windows kernel
+tests are present, but this Linux host cannot run them. Keep that gate open.
+
+
+Final creation-time launch contracts/help/runner checks: **20 passed**. Installed
+Linux execution/resource/portable-Windows contracts outside the source tree:
+**26 passed, three explicit skips**. Installed stdlib execution acceptance passes
+including successful/timeout child cleanup and the RSS guard. Fresh offline
+installation adds only nil-sdk. Both development environments use the rebuilt
+regular wheel; 197 Python sources match and 103 help guides are bundled.
+Native Windows acceptance is still unrun; ten real-kernel cases and three Windows
+CI cells require a target host. The Linux --require-windows report fails with
+exit 2, so portable test success is not mistaken for Windows certification.
+
+
+### Approved CI and workspace cleanup — 2026-11-23
+
+Published verification branch codex/verify-nil-platforms-20261122 with user approval.
+Initial Linux base cells and Torch2.6 CPU development workflow passed. Windows
+legacy-code-page CLI output, outdated preinstalled build tooling and macOS
+zombie-group signalling exposed failures; targeted fixes are under a second CI run.
+No Windows/macOS acceptance is checked before its required tests actually pass.
+
+Workspace validation logs/scratch exports now live under ../artifacts from the
+workspace root; audit reports are under docs/audits and planning/checklists under
+docs/project. The project root retains README, source/packaging entry points and
+standard community files. Old generated outputs were moved with a recovery map,
+not deleted. README examples execute successfully in their declared backend envs.
+
+### Hosted platform acceptance — 2026-11-23
+
+[Platform run 45113943448](https://github.com/nelostrix/NIL/actions/runs/45113943448)
+passed all nine Linux/macOS/Windows × Python 3.10–3.12 cells at commit c663114.
+Each cell builds a fresh NIL-only wheel and runs actual owned-worker acceptance;
+Windows also runs native Job Object and launcher tests against the installed wheel.
+[CPU SDK run 45113943452](https://github.com/nelostrix/NIL/actions/runs/45113943452)
+also passed. These results cover the base SDK and declared CPU workflows, not GPU
+acceptance or every optional backend/platform combination.
+
+### Native engine and installed backend acceptance — 2026-11-23
+
+[Backend run45116372373](https://github.com/nelostrix/NIL/actions/runs/45116372373)
+passed all four minimum/current profiles at 7fc1943. Each Torch CPU cell passed
+70 tests, zero skips, and three architecture examples; classical cells passed
+67/69 tests, zero skips, and two examples each. This includes the native Adam and
+multiclass additions. [Base run45116372289](https://github.com/nelostrix/NIL/actions/runs/45116372289)
+also passed all nine target cells with dependency-free multiclass training in the
+fresh-wheel verifier. Local full neural/RL source regression: 1026 passed/30
+explicit skips. Local final regular-wheel checks: 70 Torch and 67 minimum-classical
+tests plus installed examples, all with zero skips. No base dependency was added.
+
+### Final phase8–9 verification — 2026-11-23
+
+At commit761ca07, [all nine base cells](https://github.com/nelostrix/NIL/actions/runs/45145136514),
+[all ten backend cells](https://github.com/nelostrix/NIL/actions/runs/45145136494)
+and [full SDK CI](https://github.com/nelostrix/NIL/actions/runs/45145136525) pass.
+The final ordinary wheel matches203 Python sources, includes the optional kernel's
+C source, contains no compiled binary and installs only nil-sdk in a fresh offline
+environment. Explicit existing dev environments use the rebuilt regular wheel.
+The ND engine's core/native workload also passed again under actual CPUQuota100%,
+MemoryMax1GiB, no-swap and TasksMax64 limits; unit peak32.6MiB, zero swap/OOM kills.
+Actual GPU/device quotas, a physical old PC, external large pretrained targets and
+public/multi-tenant deployment acceptance remain open as listed above.
+
+### Pinned pretrained CPU follow-on — 2026-11-23
+
+The external134.5M SmolLM2/Llama gate passes installed-wheel FP32 inference,
+LoRA/frozen-base/adapter-only reload and explicit INT8 weight storage under actual
+2GiB/no-swap/one-CPU limits. [Exact source, fidelity limits and failed dynamic
+configuration](../PRETRAINED_CPU.md) remain separate from tiny local models and
+from GPU/billion-scale targets. Model/tokenizer pinning now shares revision/cache/
+auth options; optional weight-only conversion reduces storage with FP32 compute.
+
+At commit93d8937, [all nine base cells](https://github.com/nelostrix/NIL/actions/runs/45151221151),
+[all ten backend cells](https://github.com/nelostrix/NIL/actions/runs/45151221178)
+and [full SDK CI](https://github.com/nelostrix/NIL/actions/runs/45151221134) pass.
+Installed Torch/native/service/preparation checks pass131 tests with zero skips.
+The final pure wheel matches204 Python sources, includes no model/native binary
+payload and installs only nil-sdk through a fresh offline resolver. Actual GPU,
+physical older-PC, broader large architectures and public deployment remain open.
+
+
+### 2026-11-24 expanded roadmap: foundations, then images
+
+Implemented the first framework boundary: versioned passive workflow inventory,
+CLI/package discovery, structural protocols and schema-1 result metadata. Fixed
+neural TrainingResult dispatch in shared prediction/evaluation. Defined the alpha
+release/stability boundary and separate independent-engine milestones in
+[SDK_CONTRACTS.md](../SDK_CONTRACTS.md); declarations are bounded by
+[WORKFLOWS.md](../WORKFLOWS.md).
+
+Then implemented local image classification: lazy bounded preprocessing, shared
+labels, training/evaluation, manifest and exact checkpoint inference. Real held-out
+digit acceptance reached 89.33% (300 images), 29.93 seconds and 333,979,648-byte
+peak child RSS on the current CPU host. See [VISION.md](../VISION.md).
+
+These are checked subitems in the 32-area master, not completion of all SDK or
+vision requirements. Callback/cancellation convergence, broader data/evaluation
+and artifact contracts, detection/segmentation/OCR/tracking/retrieval, pretrained
+visual backbones and export/serving acceptance remain open. Existing actual GPU,
+older-PC and public deployment gates remain unchanged.
+
+
+### Research-readiness priority — 2026-11-24
+
+The compact-intelligence and efficient-learning objectives now have a separate
+[capability audit](../RESEARCH_READINESS.md) and [ordered research TODO](TODO.md#efficient-learning-and-compact-intelligence-roadmap).
+The order is local framework proof, experiment protocol, measurement, recursive/
+adaptive research, then justified retrieval/tools/distillation/low-bit extensions
+and actual multi-host/offload acceptance. Previously requested audio/video/graph,
+probabilistic/causal and other learning-regime workflows remain tracked.
+
+A CPU recipe tests repeated shared attention, frozen-logit distillation, real
+training and checkpoint reload; dedicated tests verify shared gradient accounting,
+loss normalization, exact resume and depth-mismatch rejection. This is a tiny
+synthetic compatibility check, not the proposed 1M/10M experiment or evidence of
+1T-level intelligence. Current strict distributed FSDP does not support this
+shared-parameter architecture, and training FLOP/energy measurement and SSD
+training offload still need implementation and target acceptance.

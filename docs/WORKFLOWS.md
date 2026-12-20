@@ -829,7 +829,7 @@ Targets: `[{"device": "cuda", "os": [], "python": []}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [PHASES.md](../docs/project/PHASES.md)
+Evidence: [unified TODO](../docs/project/TODO.md)
 
 ## gpu.distributed
 
@@ -851,7 +851,7 @@ Targets: `[{"device": "cuda", "os": [], "python": []}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [PHASES.md](../docs/project/PHASES.md)
+Evidence: [unified TODO](../docs/project/TODO.md)
 
 ## gpu.native_engine
 
@@ -873,7 +873,7 @@ Targets: `[{"device": "cuda", "os": [], "python": []}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [PHASES.md](../docs/project/PHASES.md)
+Evidence: [unified TODO](../docs/project/TODO.md)
 
 ## hardware.old_pc
 
@@ -895,7 +895,7 @@ Targets: `[{"device": "target-specific", "os": [], "python": []}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [PHASES.md](../docs/project/PHASES.md)
+Evidence: [unified TODO](../docs/project/TODO.md)
 
 ## serving.public
 
@@ -917,7 +917,7 @@ Targets: `[{"device": "target-specific", "os": [], "python": []}]`
 
 Recorded profiles: See workflow-specific evidence; no backend-matrix acceptance claimed.
 
-Evidence: [PHASES.md](../docs/project/PHASES.md)
+Evidence: [unified TODO](../docs/project/TODO.md)
 
 ## vision.classification
 

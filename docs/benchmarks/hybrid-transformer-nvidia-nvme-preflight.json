@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "cpu_smoke": false,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "threads": 1,
+  "runs": [],
+  "recipe_sha256": "65c618a8fc50296b3f50aa532fdd830331177cf07ca279fbb5d66d27261dc64a",
+  "status": "target_blocked",
+  "error": "CUDA-enabled PyTorch and a visible NVIDIA GPU required",
+  "recorded_utc": "2026-12-20T16:35:07+00:00",
+  "runner": "scripts/benchmark_hybrid_transformer.py",
+  "runner_sha256": "c4e1bdfddba3af1453ac4e29d5ec282d7d799c995b66e39cd01b0e4993e67021",
+  "recipe": "benchmarks/budgets/hybrid-transformer-smoke.json",
+  "comparison_requested": {
+    "repeats": 3,
+    "compare_pipeline": true,
+    "scratch_bytes": 1073741824
+  },
+  "preflight_exit_code": 2,
+  "host": {
+    "accelerator": "Apple M5",
+    "torch": "2.15.0",
+    "cuda_build": null,
+    "cuda_available": false,
+    "visible_cuda_devices": 0
+  },
+  "github_actions": {
+    "repository": "nelostrix/NIL",
+    "repository_self_hosted_runners": 0,
+    "gpu_workflow_runs_listed": 0,
+    "organization_runner_listing_http_status": 403
+  },
+  "validation_loss_comparison": null,
+  "pipeline_speedup_vs_sync": null
+}

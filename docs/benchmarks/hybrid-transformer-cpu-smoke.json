@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "torch": "2.15.0",
+  "recipe_sha256": "65c618a8fc50296b3f50aa532fdd830331177cf07ca279fbb5d66d27261dc64a",
+  "compute_device": "cpu",
+  "threads": 1,
+  "target_validation_loss": 0.25,
+  "chunk_elements": 77,
+  "scope": "CPU placement and optimizer correctness smoke",
+  "cuda_preflight": {
+    "status": "target_blocked",
+    "error": "CUDA-enabled PyTorch and a visible NVIDIA GPU required"
+  },
+  "runs": [
+    {
+      "mode": "gpu",
+      "replica": 0,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ram",
+      "replica": 0,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ssd",
+      "replica": 0,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 73536,
+      "scratch_bytes_read": 514752,
+      "scratch_bytes_written": 588288,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ram",
+      "replica": 1,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ssd",
+      "replica": 1,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 73536,
+      "scratch_bytes_read": 514752,
+      "scratch_bytes_written": 588288,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "gpu",
+      "replica": 1,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ssd",
+      "replica": 2,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 73536,
+      "scratch_bytes_read": 514752,
+      "scratch_bytes_written": 588288,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "gpu",
+      "replica": 2,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    },
+    {
+      "mode": "ram",
+      "replica": 2,
+      "status": "target_reached",
+      "parameters": 9192,
+      "scratch_file_bytes": 0,
+      "scratch_bytes_read": 0,
+      "scratch_bytes_written": 0,
+      "tokens_processed": 128,
+      "step_at_target": 8,
+      "loss_at_target": 0.10693991184234619
+    }
+  ]
+}

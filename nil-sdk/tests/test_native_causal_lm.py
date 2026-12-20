@@ -146,6 +146,67 @@ def test_causal_lm_guards_input_budgets_and_configuration_before_state_updates()
     assert model.state_dict() == original
 
 
+def test_sequence_training_memory_budget_rejects_before_freezing_data(monkeypatch):
+    model = n.CausalLM(4, 8, 2, max_length=4)
+    optimizer = n.Adam(model.parameters(), lr=.01)
+    tokens, targets = [[0, 1, 2]], [[1, 2, 3]]
+    estimate = model.estimate_training_bytes(1, 3, optimizer='adam', dataset_tokens=3)
+    assert estimate > model.estimate_training_bytes(1, 3, optimizer='sgd', dataset_tokens=3)
+    import nil._native_sequence as sequence
+    monkeypatch.setattr(sequence, '_freeze_dataset', lambda *args: pytest.fail('budget checked after data copy'))
+    with pytest.raises(ValueError, match='exceeds memory budget'):
+        n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=1,
+                          memory_budget_bytes=estimate - 1)
+    monkeypatch.undo()
+    trainer = n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=1,
+                                memory_budget_bytes=estimate)
+    assert trainer.estimated_training_bytes == estimate
+    with pytest.raises(ValueError, match='positive integer'):
+        n.SequenceTrainer(model, optimizer, tokens, targets, batch_size=1, memory_budget_bytes=True)
+
+
+def test_fp32_adam_matches_fp64_updates_with_global_clip_and_resume():
+    fp64 = n.Tensor([1., -2., .5], requires_grad=True)
+    fp32 = n.Tensor([1., -2., .5], requires_grad=True, dtype='float32')
+    ref = n.Adam([fp64], lr=.01, max_grad_norm=.7, chunk_size=2)
+    actual = n.Adam([fp32], lr=.01, max_grad_norm=.7, chunk_size=1)
+    gradients = ([3., -4., 12.], [-.4, .2, .7], [1.5, -.8, .3], [0.1, 0.2, -0.4])
+    for gradient in gradients[:3]:
+        fp64.grad = gradient
+        fp32.grad = gradient
+        ref.step()
+        actual.step()
+    state = actual.state_dict()
+    resumed = n.Adam([fp32], lr=.01, max_grad_norm=.7, chunk_size=1)
+    resumed.load_state_dict(state)
+    assert resumed.state_dict() == state
+    fp64.grad = gradients[3]
+    fp32.grad = gradients[3]
+    ref.step()
+    resumed.step()
+    assert resumed.steps == ref.steps == 4
+    assert list(fp32._flat) == pytest.approx(list(fp64._flat), rel=2e-6, abs=2e-7)
+    assert list(resumed.first[0]) == pytest.approx(unpack(ref.first[0])[1], rel=2e-6, abs=2e-7)
+    assert list(resumed.second[0]) == pytest.approx(unpack(ref.second[0])[1], rel=2e-6, abs=2e-7)
+
+
+def test_fp32_adam_matches_torch_reference_when_available():
+    torch = pytest.importorskip('torch')
+    values = [1., -2., .5]
+    native = n.Tensor(values, requires_grad=True, dtype='float32')
+    optimizer = n.Adam([native], lr=.01, max_grad_norm=.7, chunk_size=2)
+    reference = torch.tensor(values, dtype=torch.float32, requires_grad=True)
+    torch_optimizer = torch.optim.Adam([reference], lr=.01)
+    for gradient in ([3., -4., 12.], [-.4, .2, .7], [1.5, -.8, .3], [.1, .2, -.4]):
+        native.grad = gradient
+        optimizer.step()
+        torch_optimizer.zero_grad(set_to_none=True)
+        reference.grad = torch.tensor(gradient, dtype=torch.float32)
+        torch.nn.utils.clip_grad_norm_([reference], .7)
+        torch_optimizer.step()
+    assert list(native._flat) == pytest.approx(reference.detach().tolist(), rel=2e-6, abs=2e-7)
+
+
 @pytest.mark.skipif(sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')),
                     reason='requires supported native C compiler')
 def test_native_causal_lm_accepts_explicit_c_kernel(tmp_path):
@@ -161,6 +222,64 @@ def test_native_causal_lm_accepts_explicit_c_kernel(tmp_path):
     (compiled**2).mean().backward()
     for parameter, reference in zip(model.parameters(), expected):
         assert unpack(parameter.grad)[1] == pytest.approx(reference, rel=1e-8, abs=1e-10)
+
+
+@pytest.fixture(scope='module')
+def fp32_kernel(tmp_path_factory):
+    if sys.platform not in ('linux', 'darwin') or not (shutil.which('cc') or shutil.which('clang')):
+        pytest.skip('Requires supported native C compiler')
+    return n.load_cpu_kernel(n.build_cpu_kernel(tmp_path_factory.mktemp('fp32-decoder-kernel')))
+
+
+@pytest.mark.parametrize(('tile_rows', 'tie_weights'), [(None, True), (2, True), (2, False)])
+def test_float32_decoder_values_and_all_parameter_gradients(fp32_kernel, tile_rows, tie_weights):
+    options = dict(vocab_size=8, width=12, heads=3, kv_heads=1, max_length=4,
+                   hidden_width=24, seed=7, tie_weights=tie_weights)
+    eager = n.CausalLM(**options)
+    native = n.CausalLM(**options, dtype='float32')
+    tokens = [[1, 2, 1, 0], [0, 1, 0, 0]]
+    changed = [[1, 2, 1, 7], [0, 1, 7, 7]]
+    # The mixed-length loss uses only the six real positions.
+    positions, labels = [0, 1, 2, 3, 4, 5], [2, 1, 0, 1, 1, 0]
+    expected = eager(tokens, attention_tile_rows=tile_rows)
+    actual = native(tokens, kernel=fp32_kernel, attention_tile_rows=tile_rows)
+    assert actual.dtype == 'float32'
+    assert unpack(actual.data)[1] == pytest.approx(unpack(expected.data)[1], rel=1e-4, abs=3e-6)
+    future = native(changed, kernel=fp32_kernel, attention_tile_rows=tile_rows)
+    assert actual.data[0][:3] == future.data[0][:3]
+    assert actual.data[1][:2] == future.data[1][:2]
+
+    def loss(output):
+        return n.cross_entropy(output.reshape(-1, 8).take(positions), labels)
+
+    actual_loss, expected_loss = loss(actual), loss(expected)
+    assert actual_loss.dtype == 'float32'
+    assert actual_loss.item() == pytest.approx(expected_loss.item(), rel=1e-5, abs=1e-6)
+    actual_loss.backward(retain_graph=False)
+    expected_loss.backward(retain_graph=False)
+    reference = dict(eager.named_parameters())
+    for name, parameter in native.named_parameters():
+        assert parameter.dtype == 'float32'
+        assert unpack(parameter.grad)[1] == pytest.approx(
+            unpack(reference[name].grad)[1], rel=1e-4, abs=3e-6), name
+
+
+def test_float32_decoder_archive_and_atomic_validation(tmp_path, fp32_kernel):
+    model = n.CausalLM(8, 12, 3, kv_heads=1, dtype='float32', seed=7, tie_weights=True)
+    tokens = [[1, 2, 1]]
+    original = model.state_dict()
+    restored, optimizer = n.load(n.save(model, tmp_path / 'decoder-fp32.json'))
+    assert optimizer is None
+    assert restored.state_dict() == original
+    assert restored(tokens, kernel=fp32_kernel).data == model(tokens, kernel=fp32_kernel).data
+    corrupt = copy.deepcopy(original)
+    corrupt['parameters']['embedding'][0][0] = 0.5
+    corrupt['parameters']['output_bias'][0] = 1e39
+    with pytest.raises((ValueError, OverflowError)):
+        model.load_state_dict(corrupt)
+    assert model.state_dict() == original
+    with pytest.raises(NotImplementedError, match='Cached native decoding requires float64'):
+        model.decode(tokens, kernel=fp32_kernel)
 
 
 def test_sequence_cli_resumes_in_fresh_dependency_free_processes(tmp_path):

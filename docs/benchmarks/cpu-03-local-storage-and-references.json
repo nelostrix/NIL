@@ -1,0 +1,903 @@
+{
+  "schema_version": 1,
+  "host": {
+    "cpu": "Apple M5",
+    "filesystem": "APFS",
+    "storage": "internal Apple Fabric SSD"
+  },
+  "status": "local_complete_hardware_blocked",
+  "storage": {
+    "schema_version": 1,
+    "status": "passed",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "storage": {
+      "block_device": null,
+      "direct_nvme": null
+    },
+    "file_bytes": 33554432,
+    "chunk_bytes": [
+      65536,
+      1048576
+    ],
+    "repeats": 3,
+    "cooldown_s": 1,
+    "queue_depth": 1,
+    "passes": [
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.002423292,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 13205.177089678007,
+        "p50_chunk_ms": 0.0045,
+        "p95_chunk_ms": 0.005833,
+        "p99_chunk_ms": 0.0075,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.002039125,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 15693.005578373075,
+        "p50_chunk_ms": 0.003875,
+        "p95_chunk_ms": 0.00425,
+        "p99_chunk_ms": 0.0045,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.011406292,
+        "fsync_seconds": 0.001330375,
+        "aggregate_mib_per_second": 2805.469121779453,
+        "p50_chunk_ms": 0.0142085,
+        "p95_chunk_ms": 0.034083,
+        "p99_chunk_ms": 0.067708,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009145083,
+        "fsync_seconds": 0.001381,
+        "aggregate_mib_per_second": 3499.148121454994,
+        "p50_chunk_ms": 0.010541,
+        "p95_chunk_ms": 0.033667,
+        "p99_chunk_ms": 0.05875,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.01584875,
+        "fsync_seconds": 0.001370041,
+        "aggregate_mib_per_second": 4038.173357520309,
+        "p50_chunk_ms": 0.021479,
+        "p95_chunk_ms": 0.045125,
+        "p99_chunk_ms": 0.076291,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.010508333,
+        "fsync_seconds": 0.001397917,
+        "aggregate_mib_per_second": 6090.404634112756,
+        "p50_chunk_ms": 0.015417,
+        "p95_chunk_ms": 0.021792,
+        "p99_chunk_ms": 0.054833,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.006695708,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 4779.180932023917,
+        "p50_chunk_ms": 0.0108335,
+        "p95_chunk_ms": 0.018958,
+        "p99_chunk_ms": 0.024625,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.004802709,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 6662.906288929852,
+        "p50_chunk_ms": 0.0089795,
+        "p95_chunk_ms": 0.011584,
+        "p99_chunk_ms": 0.013959,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.012037458,
+        "fsync_seconds": 0.001669,
+        "aggregate_mib_per_second": 2658.368569177978,
+        "p50_chunk_ms": 0.0139375,
+        "p95_chunk_ms": 0.031209,
+        "p99_chunk_ms": 0.051208,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009654125,
+        "fsync_seconds": 0.001420209,
+        "aggregate_mib_per_second": 3314.645294110031,
+        "p50_chunk_ms": 0.010646,
+        "p95_chunk_ms": 0.039375,
+        "p99_chunk_ms": 0.067,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.017006959,
+        "fsync_seconds": 0.001547334,
+        "aggregate_mib_per_second": 3763.1654195203273,
+        "p50_chunk_ms": 0.0237295,
+        "p95_chunk_ms": 0.047625,
+        "p99_chunk_ms": 0.070916,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.011502708,
+        "fsync_seconds": 0.001438083,
+        "aggregate_mib_per_second": 5563.9072121104,
+        "p50_chunk_ms": 0.01425,
+        "p95_chunk_ms": 0.046542,
+        "p99_chunk_ms": 0.069417,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.007347916,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 4354.976295319652,
+        "p50_chunk_ms": 0.015125,
+        "p95_chunk_ms": 0.017916,
+        "p99_chunk_ms": 0.020416,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.004262708,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 7506.965056016035,
+        "p50_chunk_ms": 0.008125,
+        "p95_chunk_ms": 0.009667,
+        "p99_chunk_ms": 0.010416,
+        "pattern": "sequential-read",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.010956875,
+        "fsync_seconds": 0.001542375,
+        "aggregate_mib_per_second": 2920.5407563744225,
+        "p50_chunk_ms": 0.012667,
+        "p95_chunk_ms": 0.026209,
+        "p99_chunk_ms": 0.049792,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009465125,
+        "fsync_seconds": 0.001456875,
+        "aggregate_mib_per_second": 3380.8322658179372,
+        "p50_chunk_ms": 0.010792,
+        "p95_chunk_ms": 0.039334,
+        "p99_chunk_ms": 0.080542,
+        "pattern": "sequential-write",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.015739125,
+        "fsync_seconds": 0.001415083,
+        "aggregate_mib_per_second": 4066.2997466504653,
+        "p50_chunk_ms": 0.0204375,
+        "p95_chunk_ms": 0.045916,
+        "p99_chunk_ms": 0.061208,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.010591209,
+        "fsync_seconds": 0.001460209,
+        "aggregate_mib_per_second": 6042.747338854327,
+        "p50_chunk_ms": 0.015625,
+        "p95_chunk_ms": 0.021541,
+        "p99_chunk_ms": 0.03075,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 65536,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.005628875,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 5684.972574448713,
+        "p50_chunk_ms": 0.1562085,
+        "p95_chunk_ms": 0.279875,
+        "p99_chunk_ms": 0.28825,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.004657292,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 6870.945605300247,
+        "p50_chunk_ms": 0.139521,
+        "p95_chunk_ms": 0.177375,
+        "p99_chunk_ms": 0.183,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009079833,
+        "fsync_seconds": 0.001522292,
+        "aggregate_mib_per_second": 3524.2938939515734,
+        "p50_chunk_ms": 0.1596875,
+        "p95_chunk_ms": 0.668166,
+        "p99_chunk_ms": 0.96225,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.007126459,
+        "fsync_seconds": 0.00135925,
+        "aggregate_mib_per_second": 4490.308581021795,
+        "p50_chunk_ms": 0.146083,
+        "p95_chunk_ms": 0.422375,
+        "p99_chunk_ms": 0.432041,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.013011375,
+        "fsync_seconds": 0.001344209,
+        "aggregate_mib_per_second": 4918.772996704806,
+        "p50_chunk_ms": 0.258229,
+        "p95_chunk_ms": 0.827709,
+        "p99_chunk_ms": 0.858875,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.010005084,
+        "fsync_seconds": 0.0014275,
+        "aggregate_mib_per_second": 6396.747893371011,
+        "p50_chunk_ms": 0.2135835,
+        "p95_chunk_ms": 0.53175,
+        "p99_chunk_ms": 0.703959,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 0,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.00686875,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 4658.780709736124,
+        "p50_chunk_ms": 0.211104,
+        "p95_chunk_ms": 0.258958,
+        "p99_chunk_ms": 0.265375,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.003785458,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 8453.402468076518,
+        "p50_chunk_ms": 0.113708,
+        "p95_chunk_ms": 0.139416,
+        "p99_chunk_ms": 0.142125,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009491667,
+        "fsync_seconds": 0.001568958,
+        "aggregate_mib_per_second": 3371.3782837092785,
+        "p50_chunk_ms": 0.220271,
+        "p95_chunk_ms": 0.724334,
+        "p99_chunk_ms": 0.999667,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.006910875,
+        "fsync_seconds": 0.001286167,
+        "aggregate_mib_per_second": 4630.383272740427,
+        "p50_chunk_ms": 0.146458,
+        "p95_chunk_ms": 0.404333,
+        "p99_chunk_ms": 0.443083,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.013412833,
+        "fsync_seconds": 0.001465791,
+        "aggregate_mib_per_second": 4771.549753881227,
+        "p50_chunk_ms": 0.3065,
+        "p95_chunk_ms": 0.772375,
+        "p99_chunk_ms": 0.985625,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.00947225,
+        "fsync_seconds": 0.001617166,
+        "aggregate_mib_per_second": 6756.578426456227,
+        "p50_chunk_ms": 0.206854,
+        "p95_chunk_ms": 0.503917,
+        "p99_chunk_ms": 0.618792,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 1,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.00619975,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 5161.4984475180445,
+        "p50_chunk_ms": 0.1922295,
+        "p95_chunk_ms": 0.237458,
+        "p99_chunk_ms": 0.258541,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 0,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.004615083,
+        "fsync_seconds": null,
+        "aggregate_mib_per_second": 6933.7864562782515,
+        "p50_chunk_ms": 0.1323545,
+        "p95_chunk_ms": 0.20975,
+        "p99_chunk_ms": 0.22575,
+        "pattern": "sequential-read",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.006945375,
+        "fsync_seconds": 0.001367417,
+        "aggregate_mib_per_second": 4607.382610730162,
+        "p50_chunk_ms": 0.1346875,
+        "p95_chunk_ms": 0.4015,
+        "p99_chunk_ms": 0.416542,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 0,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.006288,
+        "fsync_seconds": 0.001220625,
+        "aggregate_mib_per_second": 5089.058524173028,
+        "p50_chunk_ms": 0.14025,
+        "p95_chunk_ms": 0.342417,
+        "p99_chunk_ms": 0.372292,
+        "pattern": "sequential-write",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.011391291,
+        "fsync_seconds": 0.001442125,
+        "aggregate_mib_per_second": 5618.327193994079,
+        "p50_chunk_ms": 0.223208,
+        "p95_chunk_ms": 0.64175,
+        "p99_chunk_ms": 0.670542,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "first",
+        "cache": "uncontrolled"
+      },
+      {
+        "logical_read_bytes": 33554432,
+        "logical_write_bytes": 33554432,
+        "process_storage_io_bytes": null,
+        "wall_seconds": 0.009558416,
+        "fsync_seconds": 0.001445708,
+        "aggregate_mib_per_second": 6695.670077552599,
+        "p50_chunk_ms": 0.187208,
+        "p95_chunk_ms": 0.506208,
+        "p99_chunk_ms": 0.547458,
+        "pattern": "mixed-read-write",
+        "chunk_bytes": 1048576,
+        "replica": 2,
+        "phase": "repeat",
+        "cache": "immediate_repeat"
+      }
+    ],
+    "scope": "Buffered single-file I/O; write rates include fsync, and cache hints do not prove a cold device"
+  },
+  "nvme_preflight": {
+    "schema_version": 1,
+    "status": "target_blocked",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "storage": {
+      "block_device": null,
+      "direct_nvme": null
+    },
+    "file_bytes": 33554432,
+    "chunk_bytes": [
+      65536,
+      1048576
+    ],
+    "repeats": 3,
+    "cooldown_s": 1,
+    "queue_depth": 1,
+    "passes": [],
+    "scope": "Buffered single-file I/O; write rates include fsync, and cache hints do not prove a cold device",
+    "error": "An identifiable direct Linux NVMe volume is required"
+  },
+  "reference_recipe": "benchmarks/budgets/hybrid-transformer-smoke.json",
+  "reference_recipe_sha256": "65c618a8fc50296b3f50aa532fdd830331177cf07ca279fbb5d66d27261dc64a",
+  "torch": "2.15.0",
+  "cpu_reference": {
+    "threads": 1,
+    "fresh_processes": 3,
+    "runs": [
+      {
+        "schedule": "sync",
+        "mode": "resident",
+        "replica": 0,
+        "status": "target_reached",
+        "parameters": 9192,
+        "optimizer_moment_bytes": 73536,
+        "scratch_file_bytes": 0,
+        "scratch_bytes_read": 0,
+        "scratch_bytes_written": 0,
+        "pinned_staging_bytes": 0,
+        "weight_shadow_bytes": 0,
+        "process_storage_io_bytes": null,
+        "gpu_peak_allocated_bytes": null,
+        "seconds_to_target": 0.4875546670082258,
+        "tokens_processed": 128,
+        "validation": [
+          {
+            "step": 0,
+            "loss": 2.1096346378326416,
+            "elapsed_seconds": 0.4620731250033714
+          },
+          {
+            "step": 2,
+            "loss": 1.2448326349258423,
+            "elapsed_seconds": 0.48453066700312775
+          },
+          {
+            "step": 4,
+            "loss": 0.6380665898323059,
+            "elapsed_seconds": 0.4855867500009481
+          },
+          {
+            "step": 6,
+            "loss": 0.28349119424819946,
+            "elapsed_seconds": 0.4865845000022091
+          },
+          {
+            "step": 8,
+            "loss": 0.10693991184234619,
+            "elapsed_seconds": 0.4875546670082258
+          }
+        ],
+        "steps": [
+          {
+            "forward_backward_seconds": 0.01819908298784867,
+            "optimizer_seconds": 0.003332042004331015,
+            "wall_seconds": 0.021531207996304147
+          },
+          {
+            "forward_backward_seconds": 0.0006047500064596534,
+            "optimizer_seconds": 0.00016450000111944973,
+            "wall_seconds": 0.0007694170053582639
+          },
+          {
+            "forward_backward_seconds": 0.00034041699836961925,
+            "optimizer_seconds": 0.0001413749996572733,
+            "wall_seconds": 0.00048187500215135515
+          },
+          {
+            "forward_backward_seconds": 0.00031733300420455635,
+            "optimizer_seconds": 0.00013675000809598714,
+            "wall_seconds": 0.00045416600187309086
+          },
+          {
+            "forward_backward_seconds": 0.0003080000024056062,
+            "optimizer_seconds": 0.0001391669939039275,
+            "wall_seconds": 0.00044720800360664725
+          },
+          {
+            "forward_backward_seconds": 0.00030412500200327486,
+            "optimizer_seconds": 0.00013708299957215786,
+            "wall_seconds": 0.0004412499984027818
+          },
+          {
+            "forward_backward_seconds": 0.0002952089998871088,
+            "optimizer_seconds": 0.00013374999980442226,
+            "wall_seconds": 0.00042899999243672937
+          },
+          {
+            "forward_backward_seconds": 0.0002970409987028688,
+            "optimizer_seconds": 0.0001320000010309741,
+            "wall_seconds": 0.000429082996561192
+          }
+        ]
+      },
+      {
+        "schedule": "sync",
+        "mode": "resident",
+        "replica": 0,
+        "status": "target_reached",
+        "parameters": 9192,
+        "optimizer_moment_bytes": 73536,
+        "scratch_file_bytes": 0,
+        "scratch_bytes_read": 0,
+        "scratch_bytes_written": 0,
+        "pinned_staging_bytes": 0,
+        "weight_shadow_bytes": 0,
+        "process_storage_io_bytes": null,
+        "gpu_peak_allocated_bytes": null,
+        "seconds_to_target": 0.32568295899545774,
+        "tokens_processed": 128,
+        "validation": [
+          {
+            "step": 0,
+            "loss": 2.1096346378326416,
+            "elapsed_seconds": 0.3138536249898607
+          },
+          {
+            "step": 2,
+            "loss": 1.2448326349258423,
+            "elapsed_seconds": 0.3225977919937577
+          },
+          {
+            "step": 4,
+            "loss": 0.6380665898323059,
+            "elapsed_seconds": 0.32368116699217353
+          },
+          {
+            "step": 6,
+            "loss": 0.28349119424819946,
+            "elapsed_seconds": 0.32469166700320784
+          },
+          {
+            "step": 8,
+            "loss": 0.10693991184234619,
+            "elapsed_seconds": 0.32568295899545774
+          }
+        ],
+        "steps": [
+          {
+            "forward_backward_seconds": 0.007206833004602231,
+            "optimizer_seconds": 0.0007817080040695146,
+            "wall_seconds": 0.007988790996023454
+          },
+          {
+            "forward_backward_seconds": 0.00045333300658967346,
+            "optimizer_seconds": 0.00015212499420158565,
+            "wall_seconds": 0.0006056249985704198
+          },
+          {
+            "forward_backward_seconds": 0.00035591699997894466,
+            "optimizer_seconds": 0.00014754199946764857,
+            "wall_seconds": 0.0005035840003984049
+          },
+          {
+            "forward_backward_seconds": 0.000321791012538597,
+            "optimizer_seconds": 0.00014191698573995382,
+            "wall_seconds": 0.0004637079982785508
+          },
+          {
+            "forward_backward_seconds": 0.00031037500593811274,
+            "optimizer_seconds": 0.00014070799807086587,
+            "wall_seconds": 0.00045112500083632767
+          },
+          {
+            "forward_backward_seconds": 0.0003056249988730997,
+            "optimizer_seconds": 0.00014004099648445845,
+            "wall_seconds": 0.0004457080067368224
+          },
+          {
+            "forward_backward_seconds": 0.0003028750070370734,
+            "optimizer_seconds": 0.00013524999667424709,
+            "wall_seconds": 0.00043820800783578306
+          },
+          {
+            "forward_backward_seconds": 0.00030587500077672303,
+            "optimizer_seconds": 0.00013529199350159615,
+            "wall_seconds": 0.00044120899110566825
+          }
+        ]
+      },
+      {
+        "schedule": "sync",
+        "mode": "resident",
+        "replica": 0,
+        "status": "target_reached",
+        "parameters": 9192,
+        "optimizer_moment_bytes": 73536,
+        "scratch_file_bytes": 0,
+        "scratch_bytes_read": 0,
+        "scratch_bytes_written": 0,
+        "pinned_staging_bytes": 0,
+        "weight_shadow_bytes": 0,
+        "process_storage_io_bytes": null,
+        "gpu_peak_allocated_bytes": null,
+        "seconds_to_target": 0.3295730420068139,
+        "tokens_processed": 128,
+        "validation": [
+          {
+            "step": 0,
+            "loss": 2.1096346378326416,
+            "elapsed_seconds": 0.31759004200284835
+          },
+          {
+            "step": 2,
+            "loss": 1.2448326349258423,
+            "elapsed_seconds": 0.32650079199811444
+          },
+          {
+            "step": 4,
+            "loss": 0.6380665898323059,
+            "elapsed_seconds": 0.32756383399828337
+          },
+          {
+            "step": 6,
+            "loss": 0.28349119424819946,
+            "elapsed_seconds": 0.32857408400741406
+          },
+          {
+            "step": 8,
+            "loss": 0.10693991184234619,
+            "elapsed_seconds": 0.3295730420068139
+          }
+        ],
+        "steps": [
+          {
+            "forward_backward_seconds": 0.007375333996606059,
+            "optimizer_seconds": 0.0007935000030556694,
+            "wall_seconds": 0.00816895900061354
+          },
+          {
+            "forward_backward_seconds": 0.0004387499939184636,
+            "optimizer_seconds": 0.0001564999984111637,
+            "wall_seconds": 0.000595374993281439
+          },
+          {
+            "forward_backward_seconds": 0.0003340419934829697,
+            "optimizer_seconds": 0.0001463329972466454,
+            "wall_seconds": 0.0004804579948540777
+          },
+          {
+            "forward_backward_seconds": 0.00031800000579096377,
+            "optimizer_seconds": 0.00014729199756402522,
+            "wall_seconds": 0.0004653329961001873
+          },
+          {
+            "forward_backward_seconds": 0.0003137500025331974,
+            "optimizer_seconds": 0.00013987500278744847,
+            "wall_seconds": 0.00045370799489319324
+          },
+          {
+            "forward_backward_seconds": 0.00030870801128912717,
+            "optimizer_seconds": 0.0001369579986203462,
+            "wall_seconds": 0.0004457500035641715
+          },
+          {
+            "forward_backward_seconds": 0.00030008300382178277,
+            "optimizer_seconds": 0.0001359169982606545,
+            "wall_seconds": 0.00043604199890978634
+          },
+          {
+            "forward_backward_seconds": 0.0003172089927829802,
+            "optimizer_seconds": 0.00013583300460595638,
+            "wall_seconds": 0.0004531250015133992
+          }
+        ]
+      }
+    ],
+    "median_seconds_to_target": 0.3295730420068139
+  },
+  "cuda_reference": {
+    "schema_version": 1,
+    "cpu_smoke": false,
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "threads": 1,
+    "runs": [],
+    "recipe_sha256": "65c618a8fc50296b3f50aa532fdd830331177cf07ca279fbb5d66d27261dc64a",
+    "status": "target_blocked",
+    "error": "CUDA-enabled PyTorch and a visible NVIDIA GPU required"
+  }
+}

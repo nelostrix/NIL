@@ -17,6 +17,8 @@ def _check_inputs(function, primals):
     if not isinstance(primals, (tuple, list)) or not primals or not all(
             isinstance(primal, Tensor) for primal in primals):
         raise TypeError('Primals must be a nonempty sequence of native tensors')
+    if any(primal.dtype != 'float64' for primal in primals):
+        raise NotImplementedError('Native reverse transforms require float64 tensors')
 
 
 @contextmanager

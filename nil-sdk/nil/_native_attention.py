@@ -1,9 +1,10 @@
 """Query-tiled attention with first-order recomputation in backward."""
 
+from array import array
 from math import isfinite, prod, sqrt
 
 from ._native_tensor import (
-    MAX_ELEMENTS, Tensor, _matrix_product, _softmax_pullback, _softmax_rows,
+    MAX_ELEMENTS, Tensor, _float32, _matrix_product, _require_fp32_kernel, _softmax_pullback, _softmax_rows,
     _tracks_grad, _transpose_matrix, broadcast_map, broadcast_shape, checked_shape,
 )
 
@@ -44,6 +45,9 @@ def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
     shape = checked_shape((*leading, heads, queries, value_width))
     _check_attention_work(prod(leading), heads, queries, sources, depth, value_width)
     parents = (query, key, value)
+    fp32 = query.dtype == 'float32'
+    if fp32:
+        _require_fp32_kernel(kernel)
     arrays = tuple(operand._flat for operand in parents)
     batches = [broadcast_map(operand.shape[:-3], leading) for operand in parents]
     group_size = heads // kv_heads
@@ -68,6 +72,9 @@ def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
         return [data[offset:offset + count] for data, (offset, count) in zip(arrays, spans)]
 
     def multiply(left, right, rows, inner, columns):
+        if fp32:
+            left = left if isinstance(left, array) else _float32(left)
+            right = right if isinstance(right, array) else _float32(right)
         return _matrix_product(left, right, rows, inner, columns, kernel)
 
     def normalize(q, kt, start, rows, columns):
@@ -79,7 +86,7 @@ def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
         probabilities, normalizers = _softmax_rows(logits, groups)
         return probabilities, groups, logits, normalizers
 
-    values = []
+    values = array('f') if fp32 else []
     for start, rows, columns, spans in tiles():
         q, k, v = tile_inputs(spans)
         probabilities, *_ = normalize(q, _transpose_matrix(k, columns, depth), start, rows, columns)
@@ -135,4 +142,4 @@ def tiled_grouped_attention(query, key, value, *, causal, kernel, tile_rows):
             result.extend(_add_terms(from_scores, from_values))
         return result
 
-    return Tensor._op_flat(values, shape, parents, backward, jvp=pushforward)
+    return Tensor._op_flat(values, shape, parents, backward, jvp=pushforward, fp32=True, kernel32=kernel)

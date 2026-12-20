@@ -5,7 +5,7 @@ credential reads and explicit periodic/final aggregate metrics. Installed
 minimum/current classical and Torch CPU profiles pass; base Linux/macOS/Windows
 Python3.10–3.12 acceptance passes. The independent float64 CPU engine adds stable
 multiclass loss, softmax and transactional Adam with JSON continuation.
-See [the live phases](PHASES.md), [backend profiles](../BACKEND_COMPATIBILITY.md)
+See [the unified TODO](TODO.md), [backend profiles](../BACKEND_COMPATIBILITY.md)
 and [native scope](../NATIVE_ENGINE.md) for current evidence and open gates.
 The dated sections below are historical records, not current completeness claims.
 
@@ -495,7 +495,7 @@ passes again. No additional dependency was installed during either wheel update.
 
 ## Ordered phases 1–2 — 2026-11-22
 
-PHASES.md defines nine ordered follow-on phases including all remaining broad
+The unified TODO contains the detailed phase acceptance ledger and defines nine ordered follow-on phases including all remaining broad
 acceptance gates plus independent-engine and advanced-RL scope. Implemented
 opt-in Linux group RSS monitoring and typed durable resource-limit failures,
 registered Run reconciliation and detached cleanup. Added explicit delegated
@@ -648,7 +648,7 @@ that negative outcome is retained, with no intelligence-equivalence claim.
 
 Installed-wheel Torch acceptance passed 163 tests with zero skips and all five
 examples. Offline resolver-enabled base installation still adds NIL only. See
-[readiness audit](../RESEARCH_READINESS.md), [ordered tasks](RESEARCH_TODO.md)
+[readiness audit](../RESEARCH_READINESS.md), [ordered tasks](TODO.md)
 and [evidence](../benchmarks/2026-11-24-compact-readiness.json). The existing scoped
 FSDP, feature-type adapters, training measurement and hardware/resource gaps are
 explicitly documented; no additional GPU or multi-host acceptance was performed.

@@ -39,7 +39,6 @@ def main():
             check=True,
         )
         files = {
-            "docs/project/PHASES.md": root / "docs/project/PHASES.md",
             "docs/WINDOWS_EXECUTION.md": root / "docs/WINDOWS_EXECUTION.md",
             "docs/DEPLOYMENT.md": root / "docs/DEPLOYMENT.md",
             f"wheels/{wheel.name}": wheel,
@@ -49,7 +48,6 @@ def main():
             "ENGINEERING_LOG.md": root / "ENGINEERING_LOG.md",
             "docs/project/TODO.md": root / "docs/project/TODO.md",
             "docs/CODEBASE.md": root / "docs/CODEBASE.md",
-            "docs/project/RESEARCH_TODO.md": root / "docs/project/RESEARCH_TODO.md",
             "docs/MODEL_DEVELOPMENT.md": root / "docs/MODEL_DEVELOPMENT.md",
             "docs/NEURAL_RL.md": root / "docs/NEURAL_RL.md",
             "docs/SHALLOW_DESIGN.md": root / "docs/SHALLOW_DESIGN.md",

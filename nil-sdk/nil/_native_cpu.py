@@ -37,7 +37,7 @@ def build_cpu_kernel(directory):
     record={'schema_version':1,'platform':sys.platform,'machine':machine,'python':sys.version,'abi':sysconfig.get_config_var('SOABI'),
             'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),
             'binary_sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'command':command,
-            'scope':'NIL-owned float64 CPU matmul kernel with no external numerical runtime'}
+            'scope':'NIL-owned float64 and float32 CPU matmul kernels with no external numerical runtime'}
     target.with_suffix(target.suffix+'.json').write_text(json.dumps(record,indent=2)+'\n')
     return target
 

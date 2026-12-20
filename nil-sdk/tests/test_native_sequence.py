@@ -59,6 +59,23 @@ def test_resume_matches_manual_minibatches_and_final_bytes(tmp_path, optimizer_t
     assert resumed.save(tmp_path / 'resume.json').read_bytes() == trainer.save(tmp_path / 'whole.json').read_bytes()
 
 
+def test_binary_checkpoint_round_trip_and_detects_shard_corruption(tmp_path):
+    tokens, targets = _batch_data()
+    trainer = _trainer(n.Adam)
+    for _ in range(3):
+        trainer.step()
+    path = trainer.save_binary(tmp_path / 'binary-checkpoint')
+    resumed = n.SequenceTrainer.load(path, tokens, targets)
+    assert resumed.steps == trainer.steps
+    assert [trainer.step() for _ in range(4)] == [resumed.step() for _ in range(4)]
+    assert resumed.model.state_dict() == trainer.model.state_dict()
+    assert resumed.optimizer.state_dict() == trainer.optimizer.state_dict()
+    shard = next(path.glob('shard-*.f64'))
+    shard.write_bytes(shard.read_bytes()[:-1])
+    with pytest.raises(ValueError, match='shard size'):
+        n.SequenceTrainer.load(path, tokens, targets)
+
+
 def test_rejects_changed_dataset_and_checkpoint_boundary(tmp_path):
     tokens, targets = _batch_data()
     trainer = _trainer(n.Adam)

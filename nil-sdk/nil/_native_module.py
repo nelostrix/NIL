@@ -1,6 +1,6 @@
 """Explicit parameter ownership for dependency-free native models."""
 
-from ._native_tensor import Tensor, unpack
+from ._native_tensor import Tensor, _float32, unpack
 
 
 class Module:
@@ -73,7 +73,10 @@ class Module:
         if not isinstance(state, dict) or state.keys() != named.keys():
             raise ValueError('Native module parameter names differ')
         for name, parameter in named.items():
-            if unpack(state[name])[0] != parameter.shape:
+            shape, flat = unpack(state[name])
+            if shape != parameter.shape:
                 raise ValueError(f'Native module parameter shape differs at {name}')
+            if parameter.dtype == 'float32':
+                _float32(flat)
         for name, parameter in named.items():
             parameter.assign(state[name])

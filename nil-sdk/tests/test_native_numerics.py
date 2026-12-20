@@ -99,11 +99,11 @@ def test_native_device_and_dtype_metadata_cannot_be_relabelled():
 
 def test_native_dtype_and_empty_dimension_contract_is_explicit():
     # Python numeric inputs, including integers mixed with floats, enter the
-    # reference engine as owned FP64 values. Other storage dtypes are refused.
+    # reference engine as owned FP64 values by default.
     value = n.Tensor([1, 2.5])
     assert value.dtype == "float64" and value.tolist() == [[1.0, 2.5]]
-    for dtype in ("float32", "int64", "bool", "complex128"):
-        with pytest.raises(ValueError, match="float64 CPU only"):
+    for dtype in ("float16", "int64", "bool", "complex128"):
+        with pytest.raises(ValueError, match="float64 and float32 on CPU"):
             n.Tensor([1], dtype=dtype)
 
     # Empty dimensions and empty inferred arrays are outside the engine's

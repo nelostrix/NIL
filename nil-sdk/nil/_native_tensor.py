@@ -1,4 +1,5 @@
-"""Owned contiguous float64 CPU tensors. No optional imports or implicit views."""
+"""Owned CPU tensors and first-order gradients. No optional imports or implicit views."""
+from array import array
 from contextlib import contextmanager
 from contextvars import ContextVar
 import itertools
@@ -80,6 +81,8 @@ def coordinates(shape):
 
 
 def _matrix_product(left, right, rows, inner, columns, kernel):
+    if isinstance(left, array):
+        return _matrix_product_f32(left, right, rows, inner, columns, kernel)
     if kernel is not None:
         return kernel.matmul(left, right, rows, inner, columns)
     return [sum(left[i*inner+p]*right[p*columns+j] for p in range(inner))
@@ -87,7 +90,39 @@ def _matrix_product(left, right, rows, inner, columns, kernel):
 
 
 def _transpose_matrix(values, rows, columns):
-    return [values[row * columns + column] for column in range(columns) for row in range(rows)]
+    transposed = (values[row * columns + column] for column in range(columns) for row in range(rows))
+    return array('f', transposed) if isinstance(values, array) else list(transposed)
+
+
+def _require_fp32_kernel(kernel):
+    if not callable(getattr(kernel, 'matmul_f32', None)) or not callable(getattr(kernel, 'add_f32', None)):
+        raise ValueError('Float32 matmul requires a newly built native CPU kernel')
+
+
+def _matrix_product_f32(left, right, rows, inner, columns, kernel, *, transpose_a=False, transpose_b=False):
+    output = array('f', [0]) * (rows * columns)
+    kernel.matmul_f32(left, right, output, rows, inner, columns, transpose_a, transpose_b)
+    return output
+
+
+def _float32(values):
+    flat = array('f', values)
+    if flat.itemsize != 4 or not all(map(math.isfinite, flat)):
+        raise ValueError('Expected finite values representable in native float32')
+    return flat
+
+
+def _copy_float32_buffer(data):
+    view = memoryview(data)
+    if view.format != 'f' or view.itemsize != 4 or view.ndim != 1 or not view.c_contiguous:
+        raise ValueError('Expected a contiguous, flat native float32 buffer')
+    if not 1 <= len(view) <= MAX_ELEMENTS:
+        raise ValueError('Float32 buffer must contain 1 to 100,000 elements')
+    flat = array('f')
+    flat.frombytes(view.cast('B'))
+    if not all(map(math.isfinite, flat)):
+        raise ValueError('Expected finite values representable in native float32')
+    return flat
 
 
 def broadcast_shape(left, right):
@@ -475,9 +510,9 @@ class _IndexedGradient:
         self.values = values
 
 
-def _reverse_gradients(output, seed, order, active=None):
+def _reverse_gradients(output, seed, order, active=None, add=None):
     """Propagate cotangents and keep only the accumulated leaf gradients."""
-    gradients = {output: list(seed)}
+    gradients = {output: list(seed) if add is None else seed}
     for node in reversed(order):
         if node._vjp is None:
             continue
@@ -493,6 +528,18 @@ def _reverse_gradients(output, seed, order, active=None):
             if not (parent.requires_grad if active is None else parent in active):
                 continue
             current = gradients.get(parent)
+            if add is not None:
+                if isinstance(values, _IndexedGradient):
+                    scattered = array('f', [0]) * parent.numel()
+                    for index, value in zip(values.indices, values.values, strict=True):
+                        scattered[index] = value
+                    values = scattered
+                elif not isinstance(values, array):
+                    values = _float32(values)
+                if len(values) != parent.numel():
+                    raise ValueError('Invalid backward shape')
+                gradients[parent] = values if current is None else add(current, values)
+                continue
             if current is None:
                 current = [0.] * parent.numel()
                 gradients[parent] = current
@@ -536,6 +583,8 @@ def jvp(function, primals, tangents):
     if not isinstance(primals, (tuple, list)) or not primals or not all(
             isinstance(primal, Tensor) for primal in primals):
         raise TypeError('JVP primals must be a nonempty sequence of native tensors')
+    if any(primal.dtype != 'float64' for primal in primals):
+        raise NotImplementedError('Native JVP requires float64 tensors')
     if not isinstance(tangents, (tuple, list)) or len(tangents) != len(primals):
         raise ValueError('Provide one JVP tangent per primal')
     state = WeakKeyDictionary()
@@ -574,6 +623,8 @@ def custom_vjp(*inputs, forward, pullback, pushforward=None):
     """
     if not inputs or any(not isinstance(tensor, Tensor) for tensor in inputs):
         raise TypeError('Custom VJP requires one or more native Tensor inputs')
+    if any(tensor.dtype != 'float64' for tensor in inputs):
+        raise NotImplementedError('Native custom VJP requires float64 tensors')
     if not callable(forward) or not callable(pullback) or (
             pushforward is not None and not callable(pushforward)):
         raise TypeError('Custom operator callbacks must be callable')
@@ -621,21 +672,34 @@ def custom_vjp(*inputs, forward, pullback, pushforward=None):
 
 class Tensor:
     def __init__(self, data, *, shape=None, requires_grad=False, dtype='float64', device='cpu'):
-        if dtype != 'float64' or device != 'cpu':
-            raise ValueError('Native reference tensors support float64 CPU only')
+        if dtype not in ('float64', 'float32') or device != 'cpu':
+            raise ValueError('Native tensors support float64 and float32 on CPU')
         if type(requires_grad) is not bool:
             raise TypeError('requires_grad must be boolean')
-        inferred, flat = unpack(data)
+        if dtype == 'float32' and shape is not None:
+            shape = checked_shape(shape)
+        from_buffer = dtype == 'float32' and isinstance(data, (array, memoryview))
+        if from_buffer:
+            flat = _copy_float32_buffer(data)
+            inferred = (len(flat),)
+        else:
+            inferred, flat = unpack(data)
         if shape is None:
             shape = (1, 1) if not inferred else (1,) + inferred if len(inferred) == 1 else inferred
         shape = checked_shape(shape)
         if math.prod(shape) != len(flat):
             raise ValueError('Shape does not match element count')
+        if dtype == 'float32' and not from_buffer:
+            flat = _float32(flat)
+        self._initialize(flat, shape, requires_grad)
+
+    def _initialize(self, flat, shape, requires_grad):
         self._shape = shape
         self._flat = flat
-        self._data = nest(flat, shape)
-        self.requires_grad, self.grad = requires_grad, None
+        self._data = None if self.dtype == 'float32' else nest(flat, shape)
+        self.requires_grad, self._grad = requires_grad, None
         self._parents, self._versions, self._vjp, self._version = (), (), None, 0
+        self._kernel32 = None
 
     def _check_value_access(self):
         if _has_tangent(self):
@@ -647,9 +711,21 @@ class Tensor:
     @property
     def data(self):
         self._check_value_access()
-        return self._data
+        return nest(self._flat, self.shape) if self.dtype == 'float32' else self._data
+
     @property
-    def dtype(self): return 'float64'
+    def grad(self):
+        if self.dtype == 'float32' and self._grad is not None:
+            return nest(self._grad, self.shape)
+        return self._grad
+
+    @grad.setter
+    def grad(self, values):
+        self._grad = (_float32(same_shape_values(values, self.shape))
+                      if values is not None and self.dtype == 'float32' else values)
+
+    @property
+    def dtype(self): return 'float32' if isinstance(self._flat, array) else 'float64'
     @property
     def device(self): return 'cpu'
     @property
@@ -678,7 +754,27 @@ class Tensor:
         if not self._is_leaf():
             raise RuntimeError('Assign requires a leaf tensor; intermediate graph values are immutable')
         flat = same_shape_values(data, self.shape)
-        self._flat, self._data = flat, nest(flat, self.shape)
+        if self.dtype == 'float32':
+            self._flat = _float32(flat)
+        else:
+            self._flat, self._data = flat, nest(flat, self.shape)
+        self._version += 1
+        _assignment_marker = object()
+
+    def _assign_owned_float32(self, values):
+        global _assignment_marker
+        if (self.dtype != 'float32' or not self._is_leaf() or not isinstance(values, array)
+                or values.typecode != 'f' or len(values) != self.numel()
+                or not all(map(math.isfinite, values))):
+            raise ValueError('Expected a finite owned FP32 leaf buffer with the matching size')
+        self._flat = values
+        self._version += 1
+        _assignment_marker = object()
+
+    def _mark_mutated(self):
+        global _assignment_marker
+        if self.dtype != 'float32' or _forward_tangents.get() is not None or _reverse_activity.get() is not None:
+            raise RuntimeError('Only owned FP32 leaves can be mutated by the native optimizer')
         self._version += 1
         _assignment_marker = object()
 
@@ -689,7 +785,7 @@ class Tensor:
 
     def detach(self):
         """Return an independent constant copy without gradient history."""
-        return Tensor(self._flat, shape=self.shape)
+        return Tensor(self._flat, shape=self.shape, dtype=self.dtype)
 
     def _is_leaf(self):
         return not self._parents and self._vjp is not _released_vjp
@@ -709,8 +805,17 @@ class Tensor:
             _assignment_marker = object()
 
     @classmethod
-    def _op_flat(cls, values, shape, parents, vjp, *, jvp=None):
+    def _op_flat(cls, values, shape, parents, vjp, *, jvp=None, fp32=False, kernel32=None):
         state = _forward_tangents.get()
+        active = _reverse_activity.get()
+        is_fp32 = any(parent.dtype == 'float32' for parent in parents)
+        if is_fp32:
+            if not fp32 or state is not None or active is not None or _custom_callback_active.get():
+                raise NotImplementedError('This operation does not support float32 in this differentiation mode')
+            if any(parent.dtype != 'float32' for parent in parents):
+                raise ValueError('Native operations require matching tensor dtypes')
+            if kernel32 is None:
+                kernel32 = next((p._kernel32 for p in parents if p._kernel32 is not None), None)
         if state is not None:
             result = cls(values, shape=shape)
             directions = tuple(state.get(parent) for parent in parents)
@@ -722,9 +827,13 @@ class Tensor:
                     raise ValueError('Native forward derivative changed the output element count')
                 state[result] = derivative
             return result
-        active = _reverse_activity.get()
         needs_grad = any(p.requires_grad for p in parents) if active is None else any(p in active for p in parents)
-        result = cls(values, shape=shape, requires_grad=needs_grad)
+        if is_fp32:
+            result = cls.__new__(cls)
+            result._initialize(values if isinstance(values, array) else _float32(values), shape, needs_grad)
+            result._kernel32 = kernel32
+        else:
+            result = cls(values, shape=shape, requires_grad=needs_grad)
         if result.requires_grad:
             result._parents = tuple(parents)
             result._versions = tuple(p._version for p in parents)
@@ -736,6 +845,8 @@ class Tensor:
     @classmethod
     def _op(cls, data, parents, vjp):
         # Compatibility for existing public native losses and extension code.
+        if any(parent.dtype == 'float32' for parent in parents):
+            raise NotImplementedError('This operation does not support float32')
         if _forward_tangents.get() is not None:
             if any(_has_tangent(tensor) for tensor in parents):
                 raise NotImplementedError('This native operation has no forward derivative rule')
@@ -752,10 +863,12 @@ class Tensor:
                 active.add(result)
         return result
 
-    def _binary(self, other, function, left_vjp, right_vjp, direction=None):
+    def _binary(self, other, function, left_vjp, right_vjp, direction=None, *, fp32=False):
         if not isinstance(other, Tensor):
             shape, values = unpack(other)
-            other = Tensor(values, shape=shape)
+            other = Tensor(values, shape=shape, dtype=self.dtype)
+        if self.dtype != other.dtype:
+            raise ValueError('Native operations require matching tensor dtypes')
         shape = broadcast_shape(self.shape, other.shape)
         left, right = broadcast_map(self.shape, shape), broadcast_map(other.shape, shape)
         values = [function(self._flat[a], other._flat[b]) for a, b in zip(left, right)]
@@ -784,10 +897,10 @@ class Tensor:
             return [left_vjp(da[a], a_values[a], b_values[b]) +
                     right_vjp(db[b], a_values[a], b_values[b]) for a, b in zip(left, right)]
 
-        return Tensor._op_flat(values, shape, (self, other), backward, jvp=propagate)
+        return Tensor._op_flat(values, shape, (self, other), backward, jvp=propagate, fp32=fp32)
 
     def __add__(self, other):
-        return self._binary(other, lambda a, b: a + b, lambda g, a, b: g, lambda g, a, b: g)
+        return self._binary(other, lambda a, b: a + b, lambda g, a, b: g, lambda g, a, b: g, fp32=True)
     __radd__ = __add__
     def __neg__(self): return self * -1
     def __sub__(self, other):
@@ -795,14 +908,14 @@ class Tensor:
     def __rsub__(self, other): return -self + other
     def __mul__(self, other):
         return self._binary(other, lambda a, b: a * b, lambda g, a, b: g * b, lambda g, a, b: g * a,
-                            _multiplication_jvp)
+                            _multiplication_jvp, fp32=True)
     __rmul__ = __mul__
     def __truediv__(self, other):
         return self._binary(other, lambda a, b: a / b, lambda g, a, b: g / b, _divisor_vjp,
-                            _division_jvp)
+                            _division_jvp, fp32=True)
     def __rtruediv__(self, other):
         shape, values = unpack(other)
-        return Tensor(values, shape=shape) / self
+        return Tensor(values, shape=shape, dtype=self.dtype) / self
 
     def __pow__(self, power):
         if type(power) not in (int, float) or not math.isfinite(power):
@@ -810,15 +923,15 @@ class Tensor:
         return self._unary(lambda x: x**power,
                            lambda g, x: g * (power * x**(power-1)) if g and power else 0.)
 
-    def _unary(self, function, pullback):
+    def _unary(self, function, pullback, *, fp32=False):
         data = self._flat
         def propagate(direction):
             return [pullback(v, x) for v, x in zip(direction, data)]
         return Tensor._op_flat([function(x) for x in data], self.shape, (self,),
-                               lambda g: [(self, propagate(g))], jvp=propagate)
+                               lambda g: [(self, propagate(g))], jvp=propagate, fp32=fp32)
 
     def relu(self): return self._unary(lambda x: max(0, x), lambda g, x: g if x > 0 else 0.)
-    def tanh(self): return self._unary(math.tanh, lambda g, x: _activation_vjp(g, -2*abs(x), 4))
+    def tanh(self): return self._unary(math.tanh, lambda g, x: _activation_vjp(g, -2*abs(x), 4), fp32=True)
     def sigmoid(self):
         def sigmoid(x): return 1/(1+math.exp(-x)) if x >= 0 else math.exp(x)/(1+math.exp(x))
         return self._unary(sigmoid, lambda g, x: _activation_vjp(g, -abs(x), 1))
@@ -928,7 +1041,7 @@ class Tensor:
             return _softmax_pullback(gradient, groups, logits, probabilities, normalizers)
 
         return Tensor._op_flat(probabilities, self.shape, (self,),
-                               lambda g: [(self, propagate(g))], jvp=propagate)
+                               lambda g: [(self, propagate(g))], jvp=propagate, fp32=True)
 
     def take(self, indices, axis=0):
         """Gather a nonempty list of integer indices along an axis. Duplicate gradients sum."""
@@ -954,7 +1067,7 @@ class Tensor:
             return [(self, values)]
 
         return Tensor._op_flat([self._flat[i] for i in mapping], shape, (self,), backward,
-                               jvp=lambda direction: [direction[i] for i in mapping])
+                               jvp=lambda direction: [direction[i] for i in mapping], fp32=True)
 
     def reshape(self, *shape):
         if len(shape) == 1 and isinstance(shape[0], (tuple, list)): shape = tuple(shape[0])
@@ -966,8 +1079,9 @@ class Tensor:
             shape = tuple(self.numel()//known if size == -1 else size for size in shape)
         shape = checked_shape(shape)
         if math.prod(shape) != self.numel(): raise ValueError('Reshape element count differs')
-        return Tensor._op_flat(self._flat, shape, (self,), lambda g: [(self, g)],
-                               jvp=lambda direction: direction)
+        flat = self._flat[:] if self.dtype == 'float32' else self._flat
+        return Tensor._op_flat(flat, shape, (self,), lambda g: [(self, g)],
+                               jvp=lambda direction: direction, fp32=True)
 
     def permute(self, *axes):
         if len(axes) == 1 and isinstance(axes[0], (tuple, list)): axes = tuple(axes[0])
@@ -991,7 +1105,7 @@ class Tensor:
         def backward(gradient):
             return [(self, _IndexedGradient(mapping, gradient))]
 
-        return Tensor._op_flat(select(self._flat), shape, (self,), backward, jvp=select)
+        return Tensor._op_flat(select(self._flat), shape, (self,), backward, jvp=select, fp32=True)
 
     def transpose(self, first, second):
         if any(type(a) is not int or not -self.ndim <= a < self.ndim for a in (first, second)):
@@ -1036,6 +1150,12 @@ class Tensor:
     def matmul(self, other, *, kernel=None):
         if not isinstance(other, Tensor) or not self.ndim or not other.ndim:
             raise ValueError('Matmul requires tensors of rank >=1')
+        if self.dtype != other.dtype:
+            raise ValueError('Matmul requires matching tensor dtypes')
+        if self.dtype == 'float32':
+            _require_fp32_kernel(kernel)
+            if self.ndim == other.ndim == 2:
+                return self._matmul_f32(other, kernel)
         a_shape = (1,) + self.shape if self.ndim == 1 else self.shape
         b_shape = other.shape + (1,) if other.ndim == 1 else other.shape
         m, k = a_shape[-2:];bk, n = b_shape[-2:]
@@ -1047,7 +1167,7 @@ class Tensor:
         a_batches, b_batches = broadcast_map(a_shape[:-2], batch), broadcast_map(b_shape[:-2], batch)
         a, b = self._flat, other._flat
         def batched_product(left, right):
-            values = []
+            values = array('f') if isinstance(left, array) else []
             for ai, bi in zip(a_batches, b_batches):
                 values.extend(_matrix_product(left[ai*m*k:(ai+1)*m*k], right[bi*k*n:(bi+1)*k*n],
                                               m, k, n, kernel))
@@ -1076,9 +1196,27 @@ class Tensor:
                         gb[bi*k*n+index] += value
             return [(parent, result) for parent, result in ((self, ga), (other, gb))
                     if result is not None]
-        return Tensor._op_flat(batched_product(a, b), shape, (self, other), backward, jvp=propagate)
+        return Tensor._op_flat(batched_product(a, b), shape, (self, other), backward, jvp=propagate,
+                               fp32=True, kernel32=kernel)
 
     __matmul__ = matmul
+
+    def _matmul_f32(self, other, kernel):
+        m, k = self.shape
+        inner, n = other.shape
+        if k != inner:
+            raise ValueError('Matrix multiplication dimensions differ')
+        shape = checked_shape((m, n))
+        a, b = self._flat, other._flat
+
+        def backward(gradient):
+            if self.requires_grad:
+                yield self, _matrix_product_f32(gradient, b, m, n, k, kernel, transpose_b=True)
+            if other.requires_grad:
+                yield other, _matrix_product_f32(a, gradient, k, m, n, kernel, transpose_a=True)
+
+        return Tensor._op_flat(_matrix_product_f32(a, b, m, k, n, kernel), shape, (self, other),
+                               backward, fp32=True, kernel32=kernel)
 
     def backward(self, gradient=None, *, retain_graph=True):
         """Accumulate a first-order VJP and optionally release this result's graph."""
@@ -1096,10 +1234,24 @@ class Tensor:
         order = _reverse_order(self)
         assignment_marker = _assignment_marker
         _check_saved_versions(order)
-        gradients = _reverse_gradients(self, seed, order)
+        add = None
+        if self.dtype == 'float32':
+            def add(left, right):
+                if self._kernel32 is None:
+                    return _float32(a + b for a, b in zip(left, right, strict=True))
+                output = array('f', [0]) * len(left)
+                self._kernel32.add_f32(left, right, output, len(left))
+                return output
+
+            if not isinstance(seed, array):
+                seed = _float32(seed)
+        gradients = _reverse_gradients(self, seed, order, add=add)
         updates = []
         for node, values in gradients.items():
             if not node._is_leaf() or not node.requires_grad: continue
+            if add is not None:
+                updates.append((node, values if node._grad is None else add(values, node._grad)))
+                continue
             previous = same_shape_values(node.grad, node.shape) if node.grad is not None else [0.] * node.numel()
             combined = [a+b for a, b in zip(values, previous)]
             # Validate every accumulated leaf before committing any gradients.
@@ -1108,6 +1260,6 @@ class Tensor:
         # Recheck edges if a pullback performed an assignment after preflight.
         if _assignment_marker is not assignment_marker:
             _check_saved_versions(order)
-        for node, values in updates: node.grad = values
+        for node, values in updates: node._grad = values
         if not retain_graph:
             self._release_graph()
