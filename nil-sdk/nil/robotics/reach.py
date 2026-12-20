@@ -23,9 +23,26 @@ def _valid_trace(trial, pose):
     return samples[-1][1:] == pose
 
 
-def score_reach(report, model_id, target_m):
+def _valid_conditions(value):
+    if not isinstance(value, dict) or value.keys() - {"payload_kg", "obstacle"}:
+        return False
+    mass = value.get("payload_kg")
+    if not _finite(mass) or not (mass == 0 or 0.001 <= mass <= 100):
+        return False
+    if "obstacle" not in value:
+        return mass > 0
+    box = value["obstacle"]
+    return (isinstance(box, dict) and set(box) == {"center_m", "size_m"}
+            and _xyz(box["center_m"]) and all(abs(x) <= 1e6 for x in box["center_m"])
+            and _xyz(box["size_m"]) and all(0.001 <= x <= 100 for x in box["size_m"]))
+
+
+def score_reach(report, model_id, target_m, conditions=None):
     """Only recommend a controller with matching, settled simulation evidence."""
     if (not isinstance(report, dict) or report.get("schema") != "stacc.reach.v1"
+            or ("conditions" in report) != (conditions is not None)
+            or (conditions is not None and (not _valid_conditions(conditions)
+                or not _valid_conditions(report.get("conditions")) or report["conditions"] != conditions))
             or report.get("mode") != "simulation" or report.get("engine") != "mujoco"
             or report.get("frame") != "world" or report.get("site") != "rss_flange"
             or not re.fullmatch(r"[a-f0-9]{64}", str(report.get("mjcf_sha256")))
@@ -54,7 +71,10 @@ def score_reach(report, model_id, target_m):
                 or not isinstance(trial.get("violations"), list) or "settled_s" not in trial
                 or (settled is not None and (not _finite(settled) or settled < 0))):
             raise ValueError("Invalid measured position, settling time or constraint record")
+        # The last 100 ms includes the penultimate exported sample. A reported
+        # settling time alone cannot overrule a contradictory trajectory.
         if (not trial["violations"] and trial["error_m"] <= report["tolerance_m"]
+                and math.dist(trial["trace_txyz"][-2][1:], target_m) <= report["tolerance_m"] + 1e-12
                 and settled is not None and settled <= report["duration_s"] - report["hold_s"] + 1e-9):
             accepted.append(trial)
     # Prefer the first controller to settle, breaking ties by final error.

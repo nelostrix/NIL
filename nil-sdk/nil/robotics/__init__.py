@@ -3,6 +3,7 @@
 from importlib import import_module
 
 _EXPORTS = {
+    'ArmAdvisor': ('nil.robotics.arm_advisor', 'ArmAdvisor'),
     'score_reach': ('nil.robotics.reach', 'score_reach'),
     'EmbodiedSensorium': ('nil.robotics.sensorium', 'EmbodiedSensorium'),
     'SensorFrame': ('nil.robotics.sensorium', 'SensorFrame'),

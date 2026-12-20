@@ -95,14 +95,19 @@ try:
         return status
 
     @tool
-    def evaluate_arm_reach(model_id: str, target_m: List[float]) -> dict:
+    def evaluate_arm_reach(model_id: str, target_m: List[float], conditions: Optional[dict] = None,
+                           include_motion: bool = False) -> dict:
         """Test a world XYZ position in metres on the current fixed RSS arm.
         Get model_id from get_robot_status first. Isolated simulations only.
         Report measured errors and the verdict, never physical readiness.
         """
-        report = _stacc_request("/v1/robot/evaluate_reach",
-                                {"model_id": model_id, "target_m": target_m})
-        return score_reach(report, model_id, target_m)
+        request = {"model_id": model_id, "target_m": target_m}
+        if conditions is not None:
+            request["conditions"] = conditions
+        if include_motion:
+            request["include_motion"] = True
+        report = _stacc_request("/v1/robot/evaluate_reach", request)
+        return score_reach(report, model_id, target_m, conditions)
 
     @tool
     def move_robot_joints(joints_deg: List[float]) -> dict:
@@ -473,8 +478,12 @@ class NILRequestHandler(BaseHTTPRequestHandler):
             if not NIL_SDK_AVAILABLE:
                 return self._send_json(503, {"error": "NIL robotics tools unavailable"})
             try:
-                if not isinstance(req_data, dict) or set(req_data) != {"model_id", "target_m"}:
-                    raise ValueError("Expected model_id and target_m")
+                if (not isinstance(req_data, dict)
+                        or not {"model_id", "target_m"} <= req_data.keys()
+                        or req_data.keys() - {"model_id", "target_m", "conditions", "include_motion"}
+                        or type(req_data.get("include_motion", False)) is not bool
+                        or ("conditions" in req_data and not isinstance(req_data["conditions"], dict))):
+                    raise ValueError("Expected model_id, target_m and optional test conditions")
                 result = evaluate_arm_reach.invoke(req_data)
                 result["nil_version"] = nil.__version__
             except urllib.error.HTTPError as exc:

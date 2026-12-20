@@ -49,3 +49,24 @@ def test_bad_trace(evidence, index, value):
     evidence["trials"][0]["trace_txyz"][-1][index] = value
     with pytest.raises(ValueError):
         score_reach(evidence, MODEL, TARGET)
+
+
+def test_loaded_evidence_must_match_request(evidence):
+    case = {"payload_kg": 0.5, "obstacle": {"center_m": [0, 0, 0.5], "size_m": [0.1] * 3}}
+    report = {**evidence, "conditions": case}
+    assert score_reach(report, MODEL, TARGET, case)["recommended"] == "pd"
+    for other in (None, {"payload_kg": 0.5}, {**case, "payload_kg": 0.2}):
+        with pytest.raises(ValueError):
+            score_reach(report, MODEL, TARGET, other)
+    with pytest.raises(ValueError):
+        score_reach(evidence, MODEL, TARGET, case)
+    for bad in ({"payload_kg": True}, {"payload_kg": -1}, {"payload_kg": 0, "obstacle": {}}):
+        with pytest.raises(ValueError):
+            score_reach({**evidence, "conditions": bad}, MODEL, TARGET, bad)
+
+
+def test_early_settling_claim_cannot_hide_a_late_excursion(evidence):
+    evidence["trials"][0]["trace_txyz"][-2][2] = 0.08
+    assert score_reach(evidence, MODEL, TARGET)["recommended"] == "bias_pd"
+    evidence["trials"][1]["violations"] = ["obstacle"]
+    assert not score_reach(evidence, MODEL, TARGET)["eligible"]
